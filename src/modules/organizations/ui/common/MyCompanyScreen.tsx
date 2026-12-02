@@ -98,7 +98,7 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
   );
   const { update, isSaving } = useOrganizationUpdate(kind);
 
-  const canEdit = hasPermission(user?.permissions, 'organization:update');
+  const canEdit = hasPermission(user, 'organization:update');
   const organization = data?.data;
 
   /* Los enlaces del Resumen traen el panel en el ancla —#cuenta-pagos— y aqui

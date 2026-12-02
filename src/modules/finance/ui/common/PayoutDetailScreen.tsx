@@ -43,7 +43,7 @@ export const PayoutDetailScreen = ({
   side: "staff" | "supplier";
 }) => {
   const hydrated = useAppSelector((state) => state.auth.hydrated);
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
+  const sessionUser = useAppSelector((state) => state.auth.user);
   const { data, isLoading, isError, error } = useGetPayoutQuery(payoutId, {
     skip: !hydrated,
   });
@@ -63,7 +63,7 @@ export const PayoutDetailScreen = ({
   const puedePagar =
     side === "staff" &&
     payout.status === "PENDING" &&
-    hasPermission(permissions, "finance:manage");
+    hasPermission(sessionUser, "finance:manage");
 
   const archivo = (titulo: string, file: Payout["receipt"], vacio: string) => (
     <div

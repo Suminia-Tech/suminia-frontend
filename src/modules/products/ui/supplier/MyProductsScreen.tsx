@@ -171,9 +171,9 @@ export const MyProductsScreen = () => {
   /* El backend bloquea las altas si la empresa no esta aprobada
      (ActiveOrganizationGuard), de modo que ofrecerlas seria ofrecer un 403. */
   const isOperational = canOperate(user?.organizationStatus);
-  const canCreate = hasPermission(user?.permissions, 'product:create') && isOperational;
-  const canUpdate = hasPermission(user?.permissions, 'product:update') && isOperational;
-  const canDelete = hasPermission(user?.permissions, 'product:delete') && isOperational;
+  const canCreate = hasPermission(user, 'product:create') && isOperational;
+  const canUpdate = hasPermission(user, 'product:update') && isOperational;
+  const canDelete = hasPermission(user, 'product:delete') && isOperational;
 
   const openCreate = () => {
     setEditing(null);

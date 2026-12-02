@@ -38,8 +38,8 @@ export const OrderPayoutPanel = ({
   supplierOrganizationId,
   payout,
 }: OrderPayoutPanelProps) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const puedeLiquidar = hasPermission(permissions, 'finance:manage');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const puedeLiquidar = hasPermission(sessionUser, 'finance:manage');
 
   if (payout) return <GeneratedPayout payoutId={payout.id} canPay={puedeLiquidar} />;
   if (!puedeLiquidar) return null;

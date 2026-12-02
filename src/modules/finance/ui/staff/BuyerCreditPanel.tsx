@@ -21,8 +21,8 @@ import OrganizationChanges from './OrganizationChanges';
    —lo que puede deber a la vez— y un plazo —los dias desde la entrega para
    pagar—. Quitarlo no borra lo que debe: eso sigue en la cartera. */
 export const BuyerCreditPanel = ({ buyerId }: { buyerId: string }) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const editable = hasPermission(permissions, 'finance:manage');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const editable = hasPermission(sessionUser, 'finance:manage');
   const { data } = useGetOrganizationFinanceQuery(buyerId);
 
   if (!data) return null;

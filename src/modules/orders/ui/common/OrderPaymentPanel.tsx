@@ -57,9 +57,9 @@ interface OrderPaymentPanelProps {
 }
 
 export const OrderPaymentPanel = ({ order, side }: OrderPaymentPanelProps) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const puedeVerificar = side === 'staff' && hasPermission(permissions, 'payment:verify');
-  const puedeDevolver = side === 'staff' && hasPermission(permissions, 'finance:manage');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const puedeVerificar = side === 'staff' && hasPermission(sessionUser, 'payment:verify');
+  const puedeDevolver = side === 'staff' && hasPermission(sessionUser, 'finance:manage');
   const resumen = paymentSummary(order, side === 'staff' ? 'staff' : side);
   const files = useOrderFiles(order.id);
 

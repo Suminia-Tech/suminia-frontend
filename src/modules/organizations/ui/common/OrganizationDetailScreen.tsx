@@ -80,7 +80,7 @@ const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.sli
 type Props = { kind: OrganizationKind; organizationId: string };
 
 export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
+  const sessionUser = useAppSelector((state) => state.auth.user);
   const hydrated = useAppSelector((state) => state.auth.hydrated);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   /* Rechazar y suspender piden el motivo antes de ejecutarse, en el mismo
@@ -100,7 +100,7 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
   const { approve, reject, suspend, reactivate, isBusy } =
     useOrganizationDecisions(kind);
 
-  const canDecide = hasPermission(permissions, 'organization:approve');
+  const canDecide = hasPermission(sessionUser, 'organization:approve');
   const historial = useOrganizationStatusHistory(kind, organizationId, {
     skip: !hydrated || !canDecide,
   });

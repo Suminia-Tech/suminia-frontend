@@ -57,7 +57,7 @@ export const OrderInvoicePanel = ({
   side: OrderSide;
   variant: Variant;
 }) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
+  const sessionUser = useAppSelector((state) => state.auth.user);
   const files = useOrderFiles(order.id);
   const [attachSupplier, supplierState] = useAttachInvoiceMutation();
   const [attachSuminia, suminiaState] = useAttachSuminiaInvoiceMutation();
@@ -73,7 +73,7 @@ export const OrderInvoicePanel = ({
     variant === 'supplier'
       ? side === 'supplier' && supplierCanInvoice(order)
       : side === 'staff' &&
-        hasPermission(permissions, 'payment:verify') &&
+        hasPermission(sessionUser, 'payment:verify') &&
         supplierCanInvoice(order) &&
         cobrado;
   /* Lo que falta se dice a quien lo espera: al comprador, que su factura viene

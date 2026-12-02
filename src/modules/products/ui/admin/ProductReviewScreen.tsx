@@ -33,7 +33,7 @@ import type { ReviewDecision } from '../../model/product.types';
    con el certificado es la mitad del trabajo. En un medicamento no lo declara
    el proveedor: se lee del maestro del INVIMA, y se dice de donde sale. */
 export const ProductReviewScreen = ({ productId }: { productId: string }) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
+  const sessionUser = useAppSelector((state) => state.auth.user);
   const hydrated = useAppSelector((state) => state.auth.hydrated);
 
   const { data, isLoading, isError, error } = useGetProductQuery(productId, {
@@ -72,7 +72,7 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
     (type) => !product.documents.some((document) => document.type === type),
   );
   const canDecide =
-    hasPermission(permissions, 'product:approve') && product.status === 'PENDING_REVIEW';
+    hasPermission(sessionUser, 'product:approve') && product.status === 'PENDING_REVIEW';
 
   const decide = async (decision: ReviewDecision) => {
     setErrorMessage(null);

@@ -27,8 +27,8 @@ import OrganizationChanges from './OrganizationChanges';
    grande, un precio regulado— piden otro margen se pacta aqui, solo el. Vacio
    es "el de su linea", y cambiar la linea lo alcanza. */
 export const SupplierProductMarkupsPanel = ({ supplierId }: { supplierId: string }) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const editable = hasPermission(permissions, 'finance:manage');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const editable = hasPermission(sessionUser, 'finance:manage');
   const { data } = useGetSupplierProductMarkupsQuery(supplierId);
   const { data: lineas } = useGetCommercialLinesQuery();
   const { data: ajustes } = useGetFinanceSettingsQuery();

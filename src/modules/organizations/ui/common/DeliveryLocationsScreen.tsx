@@ -36,7 +36,7 @@ import { LocationDocuments } from './LocationDocuments';
 export const DeliveryLocationsScreen = () => {
   const user = useAppSelector((state) => state.auth.user);
   const hydrated = useAppSelector((state) => state.auth.hydrated);
-  const puedeEditar = hasPermission(user?.permissions, 'organization:update');
+  const puedeEditar = hasPermission(user, 'organization:update');
 
   /* `null` es "no hay formulario abierto"; una cadena vacia, "estoy creando";
      un id, "estoy editando esa". */

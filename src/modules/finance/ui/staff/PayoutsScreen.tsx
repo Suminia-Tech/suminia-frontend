@@ -24,8 +24,8 @@ import PayoutsList from '../common/PayoutsList';
    Abajo, las ya generadas. */
 export const PayoutsScreen = () => {
   const hydrated = useAppSelector((state) => state.auth.hydrated);
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const puedeLiquidar = hasPermission(permissions, 'finance:manage');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const puedeLiquidar = hasPermission(sessionUser, 'finance:manage');
   const { data, isLoading } = useGetPayableQuery(undefined, {
     skip: !hydrated || !puedeLiquidar,
   });

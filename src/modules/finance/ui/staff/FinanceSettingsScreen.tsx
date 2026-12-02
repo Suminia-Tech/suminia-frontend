@@ -51,8 +51,8 @@ const SECCIONES: { key: Seccion; label: string; soloEditor?: boolean }[] = [
 export const FinanceSettingsScreen = () => {
   const [seccion, setSeccion] = useState<Seccion>('incrementos');
   const hydrated = useAppSelector((state) => state.auth.hydrated);
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const editable = hasPermission(permissions, 'finance:manage');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const editable = hasPermission(sessionUser, 'finance:manage');
   const { data, isLoading, isError, error } = useGetFinanceSettingsQuery(undefined, {
     skip: !hydrated,
   });

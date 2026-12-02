@@ -34,8 +34,8 @@ import type { OrderSide } from './OrdersListScreen';
 
    El panel no aparece si no hay reclamos ni se puede hacer nada. */
 export const OrderClaimPanel = ({ order, side }: { order: Order; side: OrderSide }) => {
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
-  const puedeResolver = side === 'staff' && hasPermission(permissions, 'payment:verify');
+  const sessionUser = useAppSelector((state) => state.auth.user);
+  const puedeResolver = side === 'staff' && hasPermission(sessionUser, 'payment:verify');
   const abierto = order.claims.some((claim) => claim.status === 'OPEN');
   const enPlazo =
     order.status === 'DELIVERED' &&

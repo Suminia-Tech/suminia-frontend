@@ -41,7 +41,7 @@ const PanelNav = ({ groups }: { groups: PanelGroup[] }) => {
   const user = useAppSelector((state) => state.auth.user);
 
   const allowed = (item: { permission?: string }) =>
-    !item.permission || hasPermission(user?.permissions, item.permission);
+    !item.permission || hasPermission(user, item.permission);
   const inside = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   /* Lo que el usuario abrio o cerro a mano. Sin entrada, un grupo esta abierto
      mientras se esta dentro de el. */

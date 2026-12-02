@@ -34,8 +34,8 @@ export const MyTeamScreen = () => {
   /* El backend bloquea el alta si la empresa no esta aprobada
      (ActiveOrganizationGuard), de modo que ofrecerla seria ofrecer un 403. */
   const isOperational = canOperate(user?.organizationStatus);
-  const canCreate = hasPermission(user?.permissions, 'user:create') && isOperational;
-  const canUpdate = hasPermission(user?.permissions, 'user:update');
+  const canCreate = hasPermission(user, 'user:create') && isOperational;
+  const canUpdate = hasPermission(user, 'user:update');
   const currentUserRoles = (user?.roles ?? []).map((role) =>
     typeof role === 'string' ? role : role.name,
   );

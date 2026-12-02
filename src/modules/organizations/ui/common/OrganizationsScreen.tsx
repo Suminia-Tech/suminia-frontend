@@ -48,7 +48,7 @@ export const OrganizationsScreen = ({ kind }: { kind: OrganizationKind }) => {
   const { search, status, page } = useAppSelector((state) => state.organizations);
   /* Los permisos vienen del login. El boton se oculta si no los tiene, pero
      quien decide de verdad es el backend: el PermissionGuard responde 403. */
-  const permissions = useAppSelector((state) => state.auth.user?.permissions);
+  const sessionUser = useAppSelector((state) => state.auth.user);
   const copy = KIND_COPY[kind];
 
   const { data, isFetching, isError, error } = useOrganizationList(kind, {
@@ -78,7 +78,7 @@ export const OrganizationsScreen = ({ kind }: { kind: OrganizationKind }) => {
 
   const organizations = data?.data.data ?? [];
   const meta = data?.data.meta;
-  const puedeDecidir = hasPermission(permissions, 'organization:approve');
+  const puedeDecidir = hasPermission(sessionUser, 'organization:approve');
 
   return (
     <>

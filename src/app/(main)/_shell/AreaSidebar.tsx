@@ -125,7 +125,7 @@ const AreaSidebar = ({
         <nav className='area-sidebar-nav'>
           {groups.map((group) => {
             const visible = group.items.filter(
-              (item) => !item.permission || hasPermission(user?.permissions, item.permission),
+              (item) => !item.permission || hasPermission(user, item.permission),
             );
 
             if (visible.length === 0) return null;
@@ -140,7 +140,7 @@ const AreaSidebar = ({
                       isActive(item.href) || (item.matches ?? []).some(isActive);
                     const children = (item.children ?? []).filter(
                       (child) =>
-                        !child.permission || hasPermission(user?.permissions, child.permission),
+                        !child.permission || hasPermission(user, child.permission),
                     );
 
                     /* Una entrada con subsecciones es un grupo que se abre y
