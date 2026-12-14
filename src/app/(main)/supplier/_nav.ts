@@ -1,11 +1,10 @@
 import {
   Briefcase,
+  TrendingUp,
   Clipboard,
   DollarSign,
-  FileText,
   Home,
   Package,
-  Shield,
   User,
   Users,
 } from 'react-feather';
@@ -24,6 +23,8 @@ export const SUPPLIER_SIDEBAR: SidebarGroup[] = [
      comprador: le compra Suminia, con una orden de compra. */
   {
     label: 'Ventas',
+    icon: TrendingUp,
+    defaultOpen: true,
     /* Las liquidaciones junto a los pedidos: son lo que el proveedor cobra
        por lo que vendio. */
     items: [
@@ -33,18 +34,24 @@ export const SUPPLIER_SIDEBAR: SidebarGroup[] = [
   },
   {
     label: 'Productos',
+    icon: Package,
+    defaultOpen: true,
     items: [{ label: 'Mis productos', href: '/supplier/products', icon: Package }],
   },
   {
     label: 'Mi cuenta',
+    icon: User,
+    defaultOpen: true,
     items: [
       { label: 'Resumen', href: '/supplier/account', icon: Home },
       {
         label: 'Mi empresa',
         href: '/supplier/account/company',
         icon: Briefcase,
-        /* Las mismas de COMPANY_SECTIONS en el modulo organizations. Quien
-           solo lee no tiene contactos que ver. */
+        matches: ['/supplier/account/declaration'],
+        /* Las mismas de COMPANY_SECTIONS en el modulo organizations, y la
+           declaracion, que es de la empresa. Quien solo lee no tiene
+           contactos que ver. */
         children: [
           { label: 'Datos generales', href: '/supplier/account/company' },
           { label: 'Documentos', href: '/supplier/account/company/documents' },
@@ -53,20 +60,19 @@ export const SUPPLIER_SIDEBAR: SidebarGroup[] = [
             href: '/supplier/account/company/contacts',
             permission: 'organization:update',
           },
-          { label: 'Condiciones y pagos', href: '/supplier/account/company/terms' },
+          { label: 'Condiciones comerciales', href: '/supplier/account/company/terms' },
+          { label: 'Condiciones logísticas', href: '/supplier/account/company/logistics' },
+          /* Lo que firma para que lo aprueben. Se queda despues, en solo
+             lectura, para que pueda consultar lo que declaro. */
+          { label: 'Declaración', href: '/supplier/account/declaration' },
         ],
       },
-      /* Lo que firma para que lo aprueben. Se queda despues, en solo lectura,
-         para que pueda consultar lo que declaro. */
-      { label: 'Declaración', href: '/supplier/account/declaration', icon: FileText },
       {
         label: 'Mi equipo',
         href: '/supplier/account/team',
         icon: Users,
         permission: 'user:list',
       },
-      { label: 'Mi perfil', href: '/supplier/account/profile', icon: User },
-      { label: 'Seguridad', href: '/supplier/account/security', icon: Shield },
     ],
   },
 ];

@@ -49,11 +49,15 @@ const WarehouseCcaaSlot = ({
     ? { ...WAREHOUSE_CCAA_OPTION, label }
     : WAREHOUSE_CCAA_OPTION;
 
+  const subir = async (file: File) => {
+    if (await upload('CCAA', file)) toast.success('CCAA cargado');
+  };
+
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (await upload('CCAA', file)) toast.success('CCAA cargado');
+    await subir(file);
   };
 
   return (
@@ -70,6 +74,10 @@ const WarehouseCcaaSlot = ({
         onUpload={() => {
           clearError();
           inputRef.current?.click();
+        }}
+        onDropFile={(file) => {
+          clearError();
+          void subir(file);
         }}
         onOpen={open}
         onReview={async (documentId, data) => {

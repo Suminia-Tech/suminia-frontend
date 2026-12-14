@@ -163,7 +163,7 @@ export const ResetPasswordScreen = () => {
               </div>
               <p className='text-muted'>{errorMessage}</p>
               <p className='text-muted'>
-                Los enlaces caducan a las 2 horas y solo se pueden usar una vez. Solicita uno nuevo.
+                El enlace enviado a tu correo caduca en 2 horas. Solicita uno nuevo.
               </p>
               <button
                 type='button'

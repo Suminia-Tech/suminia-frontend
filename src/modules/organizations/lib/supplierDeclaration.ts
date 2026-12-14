@@ -35,15 +35,16 @@ export const PEP_QUESTION =
    no en un "Ver politica" suelto al final: se acepta lo que se puede abrir
    ahi mismo. Va en tres tramos para que la pantalla ponga el enlace en
    medio. */
+/* Cortos y sin titulo: dos casillas seguidas que se leen de un vistazo. La
+   comercial dice que es opcional, para que no se tome por una condicion. */
 export const DATA_POLICY_TEXT = {
-  before: 'He leído y acepto la ',
+  before: 'He leído la ',
   link: 'Política de Tratamiento de Datos Personales de Suminia',
-  after:
-    ' y autorizo de manera previa, expresa e informada el tratamiento de mis datos personales para las finalidades allí descritas.',
+  after: ' y autorizo el tratamiento de mis datos para las finalidades allí descritas.',
 };
 
 export const MARKETING_TEXT =
-  'Autorizo a Suminia para enviarme información sobre nuevos productos, promociones, ofertas, lanzamientos, novedades, contenidos y otros beneficios comerciales relacionados con sus servicios, a través de los canales que seleccione.';
+  'Deseo recibir novedades, ofertas, lanzamientos y beneficios de Suminia. (Opcional)';
 
 export const INTERNATIONAL_OPERATION_OPTIONS: {
   value: InternationalOperationType;

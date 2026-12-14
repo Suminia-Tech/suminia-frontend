@@ -136,10 +136,39 @@ export interface OrderItem {
   expiresAt: string | null;
 }
 
-/* Una observacion del pedido: una devolucion, una nota credito, un reporte
-   de calidad. La escriben el comprador y el proveedor; Suminia ve las de los dos. */
+/* El tipo de una novedad del pedido. Las nueve primeras son comerciales; las
+   tres ultimas, eventos de calidad o seguridad: medicamentos, dispositivos
+   medicos y reactivos de diagnostico in vitro. */
+export type OrderNoteCategory =
+  | 'SHORTAGE'
+  | 'WRONG_PRODUCT'
+  | 'DAMAGED'
+  | 'QUALITY_ISSUE'
+  | 'LOT_EXPIRY'
+  | 'LATE_DELIVERY'
+  | 'BILLING'
+  | 'RETURN'
+  | 'OTHER'
+  | 'PHARMACOVIGILANCE'
+  | 'TECHNOVIGILANCE'
+  | 'REACTIVOVIGILANCE';
+
+/* Una novedad del pedido: una devolucion, una nota credito, un evento de
+   farmacovigilancia. La escriben el comprador y el proveedor; Suminia ve
+   las de los dos. */
+export interface OrderNoteAttachment {
+  storageKey: string;
+  filename: string | null;
+}
+
 export interface OrderNote {
   id: string;
+  category: OrderNoteCategory;
+  /** El producto al que se refiere; null si es del pedido entero. */
+  item: { id: string; productName: string; presentationName: string } | null;
+  /** Unidades de venta afectadas. */
+  quantity: number | null;
+  attachments: OrderNoteAttachment[];
   body: string;
   authorName: string;
   authorSide: 'buyer' | 'supplier';
@@ -156,6 +185,27 @@ export interface OrderDelivery {
   phone: string | null;
   hours: string | null;
   notes: string | null;
+}
+
+/* La compra: lo que el comprador confirmo de una vez. Un carrito con tres
+   proveedores sale en tres pedidos, uno por envio, que comparten compra. */
+export interface OrderGroupRef {
+  id: string;
+  /** CMP-2026-001834. */
+  code: string;
+  /** La orden de compra interna de la clinica, si la escribio. */
+  buyerReference: string | null;
+  /** Cuantos envios lleva la compra. */
+  shipments: number;
+}
+
+export interface OrderGroup {
+  id: string;
+  code: string;
+  buyerReference: string | null;
+  createdAt: string;
+  /** Sus envios, completos como en el listado. */
+  orders: Order[];
 }
 
 export interface Order {
@@ -177,6 +227,10 @@ export interface Order {
   backorderOf: { id: string; code: string } | null;
   /** Los pendientes que salieron de este. */
   backorders: { id: string; code: string; status: OrderStatus }[];
+  /** La compra de la que hace parte y cuantos envios lleva. Null para el
+      proveedor: no sabe con cuales salio su orden. Opcional mientras un
+      backend anterior no lo mande. */
+  group?: OrderGroupRef | null;
 
   /* Comprador y proveedor no saben nada el uno del otro: para cada uno, al
      otro lado esta Suminia. El backend manda null en los datos de la otra
@@ -294,11 +348,20 @@ export interface PlaceOrdersRequest {
   /** Sin ella se usa la sede predeterminada de la empresa. */
   deliveryLocationId?: string;
   notes?: string;
+  /** La orden de compra interna de la clinica. */
+  buyerReference?: string;
   paymentMethod?: PaymentMethod;
 }
 
 /* Que archivo del pedido: el comprobante, la factura o la devolucion. */
-export type OrderFileKind = 'payment' | 'invoice' | 'refund' | 'suminia_invoice' | 'delivery';
+export type OrderFileKind =
+  | 'payment'
+  | 'invoice'
+  | 'refund'
+  | 'suminia_invoice'
+  | 'delivery'
+  | 'buyer_note'
+  | 'supplier_note';
 
 /* Con que soporta el proveedor que entrego. */
 export type DeliveryProofType = 'REMISSION' | 'CARRIER' | 'DIGITAL' | 'PHOTO';
@@ -440,6 +503,7 @@ export interface ConvertQuoteRequest {
   id: string;
   deliveryLocationId?: string;
   notes?: string;
+  buyerReference?: string;
   paymentMethod?: PaymentMethod;
 }
 
@@ -493,6 +557,15 @@ export interface MonthlyBilling {
 /* Lo que suma un filtro de pedidos, para el personal de Suminia, y con que se
    puede filtrar. El dinero y las unidades cuentan solo lo que no se anulo ni
    se rechazo; `orders` cuenta todos los que deja ver el filtro. */
+/* Cuantos pedidos tiene el comprador en cada paso: las tarjetas de arriba de
+   "Mis pedidos". */
+export interface OrderSummary {
+  preparing: number;
+  shipped: number;
+  delivered: number;
+  closed: number;
+}
+
 export interface OrderMetrics {
   orders: number;
   billed: number;
@@ -522,6 +595,14 @@ export interface OrderPreview {
     freeShippingFrom: number | null;
     /** Lo que falta para el envio gratis, si lo ofrece y no se llega. */
     missingForFreeShipping: number | null;
+    /** Las categorias de lo que lleva: describen el envio sin nombrar al proveedor. */
+    categories: string[];
+    /** En dias habiles; nulo si el proveedor no lo ha indicado. */
+    deliveryDays: { min: number; max: number } | null;
+    /** Un producto del envio: el catalogo enseña los que suman a este mismo envio. */
+    anchorProductId: string;
+    /** La misma clave que trae cada producto del catalogo, sin nombrar al proveedor. */
+    shipmentKey: string;
   }[];
   subtotal: number;
   tax: number;

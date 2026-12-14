@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ExternalLink } from 'react-feather';
+import { Eye } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
@@ -203,7 +203,7 @@ const GeneratedPayout = ({ payoutId, canPay }: { payoutId: string; canPay: boole
                     disabled={files.opening === payout.receipt.storageKey}
                     onClick={() => payout.receipt && files.open(payout.receipt.storageKey)}
                   >
-                    <ExternalLink size={14} /> Ver
+                    <Eye size={14} /> Ver
                   </button>
                 </div>
               </div>

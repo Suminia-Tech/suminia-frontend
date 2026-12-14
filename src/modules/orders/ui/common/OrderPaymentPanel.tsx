@@ -1,13 +1,13 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent } from 'react';
-import { ExternalLink, Upload } from 'react-feather';
+import { Eye, Upload } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { formatDate, formatDateTime } from '@/shared/lib/dates';
 import { hasPermission } from '@/shared/lib/permissions';
-import { Panel } from '@/shared/ui';
+import { MoneyInput, Panel } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
 import {
@@ -147,7 +147,7 @@ export const OrderPaymentPanel = ({ order, side }: OrderPaymentPanelProps) => {
                     disabled={files.opening === order.refund.storageKey}
                     onClick={() => files.open(order.refund!.storageKey!)}
                   >
-                    <ExternalLink size={14} /> Ver
+                    <Eye size={14} /> Ver
                   </button>
                 </div>
               )}
@@ -296,13 +296,11 @@ const BuyerPaymentForm = ({ order, files }: { order: Order; files: Files }) => {
           <label className='form-label' htmlFor='pago-valor'>
             Valor transferido
           </label>
-          <input
+          <MoneyInput
             id='pago-valor'
-            type='number'
-            min={1}
-            className='form-control'
+            decimals
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={setAmount}
           />
         </div>
         <div>
@@ -423,7 +421,7 @@ const PaymentSlot = ({
             disabled={opening}
             onClick={onOpen}
           >
-            <ExternalLink size={14} /> Ver
+            <Eye size={14} /> Ver
           </button>
         </div>
       </div>

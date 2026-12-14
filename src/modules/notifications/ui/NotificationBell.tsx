@@ -1,22 +1,19 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'react-feather';
-import { Dropdown, DropdownMenu, DropdownToggle } from 'reactstrap';
 
 import { useMounted } from '@/shared/hooks/useMounted';
 import { useAppSelector } from '@/store/hooks';
 
 import {
   useGetNotificationsQuery,
-  useMarkAllNotificationsReadMutation,
-  useMarkNotificationReadMutation,
   useMarkNotificationsSeenMutation,
 } from '../api/notificationsApi';
 import { useNotificationStream } from '../hooks/useNotificationStream';
-import { timeAgo } from '../lib/relativeTime';
+import { useOpenNotification } from '../hooks/useOpenNotification';
 import type { AppNotification } from '../model/notification.types';
+import { NotificationPanel } from './NotificationPanel';
 
 /* Los avisos llegan en tiempo real por useNotificationStream. Esto es la red
    de seguridad por si la conexion se cae sin que el navegador se entere: una
@@ -24,80 +21,92 @@ import type { AppNotification } from '../model/notification.types';
 const POLLING_MS = 120_000;
 
 interface NotificationBellProps {
-  /* "panel" va en la barra superior del proveedor y del personal interno;
-     "store", en la cabecera de la tienda, junto al carrito del comprador. */
+  /* "panel" va en la barra superior de las areas de trabajo; "store", en la
+     cabecera de la tienda, junto al carrito del comprador. */
   variant: 'panel' | 'store';
 }
 
-/* La campana de arriba a la derecha: cuantos avisos hay sin leer y, al
-   abrirla, los ultimos. Pulsar uno lo marca leido y lleva a donde se
-   resuelve. */
+/* La campana de arriba a la derecha: cuantos avisos nuevos hay y, al abrirla,
+   el panel con los contadores, los filtros y la lista. Pulsar un aviso lo
+   marca leido y lleva a donde se resuelve.
+
+   Es un panel propio y no un Dropdown de reactstrap: lleva listas
+   desplegables de filtro, y el Dropdown se queda con las flechas del teclado
+   para moverse entre sus opciones. Se cierra con un clic fuera o Escape. */
 export const NotificationBell = ({ variant }: NotificationBellProps) => {
-  const router = useRouter();
   /* La sesion se lee del store y no de useAuth: un modulo no importa otro. */
   const hydrated = useAppSelector((state) => state.auth.hydrated);
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const [open, setOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement & HTMLLIElement>(null);
   /* `hydrated` solo no basta: en la tienda la campana puede pintarse por
      primera vez despues de que AuthInitializer ya lo encendio, y el servidor
      la habia pintado vacia —React tiraba la cabecera y la volvia a pintar—.
      Con useMounted las dos partes arrancan sin campana. Ver useMounted. */
   const mounted = useMounted();
   const skip = !mounted || !hydrated || !isAuthenticated;
-  const { data } = useGetNotificationsQuery(undefined, {
-    skip,
-    pollingInterval: POLLING_MS,
-    skipPollingIfUnfocused: true,
-    refetchOnFocus: true,
-  });
+  /* El numero de la campana. */
+  const { data } = useGetNotificationsQuery(
+    {},
+    {
+      skip,
+      pollingInterval: POLLING_MS,
+      skipPollingIfUnfocused: true,
+      refetchOnFocus: true,
+    },
+  );
   const [markSeen] = useMarkNotificationsSeenMutation();
   useNotificationStream(!skip);
-  const [markRead] = useMarkNotificationReadMutation();
-  const [markAllRead] = useMarkAllNotificationsReadMutation();
+  const openNotification = useOpenNotification();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   if (skip) return null;
 
-  const items = data?.data.items ?? [];
-  const unread = data?.data.unreadCount ?? 0;
   /* El numero de la campana son las que no ha visto: abrirla lo pone en
      cero, como en cualquier red social. Las no leidas siguen resaltadas. */
   const unseen = data?.data.unseenCount ?? 0;
 
-  const select = (notification: AppNotification) => {
-    setOpen(false);
-    if (!notification.readAt) markRead(notification.id);
-    if (!notification.href) return;
-    /* A un ancla de la misma pagina se va cambiando el ancla: la navegacion de
-       Next no dispara `hashchange`, y la pantalla no se enteraria de que debe
-       abrir otra pestaña. */
-    const destino = new URL(notification.href, window.location.origin);
-    if (destino.pathname === window.location.pathname && destino.hash) {
-      window.location.assign(destino.hash);
-      return;
-    }
-    router.push(notification.href);
+  const toggle = () => {
+    if (!open && unseen > 0) markSeen();
+    setOpen(!open);
   };
 
+  const select = (notification: AppNotification) => {
+    setOpen(false);
+    openNotification(notification);
+  };
+
+  const Tag = variant === 'store' ? 'li' : 'div';
+
   return (
-    <Dropdown
-      tag={variant === 'store' ? 'li' : 'div'}
-      className={`notification-bell is-${variant}`}
-      isOpen={open}
-      toggle={() => {
-        if (!open && unseen > 0) markSeen();
-        setOpen(!open);
-      }}
-    >
-      <DropdownToggle
-        tag='button'
+    <Tag ref={wrapper} className={`notification-bell is-${variant}`}>
+      <button
         type='button'
         className={
           variant === 'store' ? 'btn btn-solid-default btn-spacing' : 'notification-bell-toggle'
         }
         aria-label={unseen === 0 ? 'Notificaciones' : `Notificaciones, ${unseen} nuevas`}
+        aria-expanded={open}
+        aria-haspopup='dialog'
+        onClick={toggle}
       >
         <Bell size={variant === 'store' ? undefined : 19} />
-      </DropdownToggle>
+      </button>
       {/* Fuera del boton: `.btn` recorta con `overflow: hidden`, como en el
           carrito. */}
       {unseen > 0 && (
@@ -106,40 +115,12 @@ export const NotificationBell = ({ variant }: NotificationBellProps) => {
         </span>
       )}
 
-      <DropdownMenu end className='notification-menu'>
-        <div className='notification-menu-head'>
-          <strong>Notificaciones</strong>
-          {unread > 0 && (
-            <button type='button' onClick={() => markAllRead()}>
-              Marcar todas como leídas
-            </button>
-          )}
+      {open && (
+        <div className='notification-menu notification-popover' role='dialog' aria-label='Notificaciones'>
+          <NotificationPanel onSelect={select} />
         </div>
-
-        {items.length === 0 ? (
-          <p className='notification-empty font-light'>No tienes notificaciones.</p>
-        ) : (
-          <div className='notification-list'>
-            {items.map((notification) => (
-              <button
-                type='button'
-                key={notification.id}
-                className={`notification-item${notification.readAt ? '' : ' is-unread'}`}
-                onClick={() => select(notification)}
-              >
-                <span className='notification-title'>{notification.title}</span>
-                {notification.body && (
-                  <span className='notification-body font-light'>{notification.body}</span>
-                )}
-                <span className='notification-time font-light'>
-                  {timeAgo(notification.createdAt)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </DropdownMenu>
-    </Dropdown>
+      )}
+    </Tag>
   );
 };
 

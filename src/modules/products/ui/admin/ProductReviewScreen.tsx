@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { AlertTriangle, ChevronLeft, ExternalLink, FileText } from 'react-feather';
+import { AlertTriangle, ChevronLeft, Eye, FileText } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
@@ -364,12 +364,12 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
                           <div className='row-actions'>
                             <button
                               type='button'
-                              title='Abrir documento'
-                              aria-label='Abrir documento'
+                              title='Ver documento'
+                              aria-label='Ver documento'
                               disabled={opening === document.id}
                               onClick={() => open(document.id)}
                             >
-                              <ExternalLink size={15} />
+                              <Eye size={15} />
                             </button>
                           </div>
                         )}
@@ -402,12 +402,12 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
                         <div className='row-actions'>
                           <button
                             type='button'
-                            title='Abrir documento'
-                            aria-label='Abrir documento'
+                            title='Ver documento'
+                            aria-label='Ver documento'
                             disabled={opening === study.id}
                             onClick={() => open(study.id)}
                           >
-                            <ExternalLink size={15} />
+                            <Eye size={15} />
                           </button>
                         </div>
                       </div>

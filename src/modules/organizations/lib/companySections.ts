@@ -12,6 +12,7 @@ export const SECTION = {
   contacts: 'contactos',
   orderEmails: 'correos-ordenes',
   bank: 'cuenta-pagos',
+  coverage: 'cobertura',
   buyerNature: 'naturaleza',
   buyerPayment: 'medio-de-pago',
 } as const;
@@ -26,7 +27,13 @@ type SectionId = (typeof SECTION)[keyof typeof SECTION];
    documentos que se suben, las personas a quienes se escribe, y en el
    proveedor las condiciones con que vende y la cuenta donde cobra. Las rutas
    del menu, en el `_nav.ts` de cada area, tienen que coincidir con estas. */
-export type CompanySection = 'empresa' | 'documentos' | 'contacto' | 'condiciones' | 'perfil';
+export type CompanySection =
+  | 'empresa'
+  | 'documentos'
+  | 'contacto'
+  | 'condiciones'
+  | 'logistica'
+  | 'perfil';
 
 export interface CompanySectionMeta {
   id: CompanySection;
@@ -49,7 +56,7 @@ export const COMPANY_SECTIONS: Record<OrganizationKind, CompanySectionMeta[]> = 
       title: 'Mi empresa',
       description: 'Información empresarial y estado de tu solicitud.',
       progressText:
-        'Completa la información general de tu empresa, su actividad comercial, facturación electrónica y las categorías de productos que comercializa.',
+        'Completa la información sobre facturación electrónica, actividad comercial y categorías de productos.',
     },
     {
       id: 'documentos',
@@ -57,7 +64,7 @@ export const COMPANY_SECTIONS: Record<OrganizationKind, CompanySectionMeta[]> = 
       title: 'Documentos',
       description: 'Los soportes legales que Suminia revisa y la declaración de autocontrol.',
       progressText:
-        'Adjunta y mantén actualizados los documentos requeridos para la validación legal y sanitaria de tu empresa.',
+        'Adjunta los documentos requeridos para continuar con la validación de tu empresa.',
     },
     {
       id: 'contacto',
@@ -65,15 +72,25 @@ export const COMPANY_SECTIONS: Record<OrganizationKind, CompanySectionMeta[]> = 
       title: 'Contactos',
       description: 'Las personas de cada área y los correos donde recibes las órdenes de compra.',
       progressText:
-        'Completa la información de contacto de las áreas Comercial, Logística, Facturación, Cartera y Gerencia para continuar con la validación de tu empresa.',
+        'Registra el correo de recepción de órdenes de compra y los contactos de las áreas Gerencia, Comercial, Logística, Facturación y Cartera.',
     },
     {
       id: 'condiciones',
       segment: 'terms',
-      title: 'Condiciones y pagos',
-      description: 'Lo que exiges para despachar un pedido y la cuenta donde recibes tus pagos.',
+      title: 'Condiciones comerciales',
+      description: 'El monto mínimo de pedido, la modalidad de pago y la cuenta donde recibes tus pagos.',
       progressText:
-        'Define las condiciones comerciales y logísticas de tu empresa y registra la información bancaria para recibir tus pagos.',
+        'Configura tus condiciones comerciales y registra la información bancaria para recibir tus pagos.',
+    },
+    /* Aparte de las comerciales: el pago y el envio son asuntos distintos, y
+       los atienden areas distintas de la empresa. */
+    {
+      id: 'logistica',
+      segment: 'logistics',
+      title: 'Condiciones logísticas',
+      description: 'Los destinos que atiendes, con el tiempo de entrega y el costo de envío de cada uno.',
+      progressText:
+        'Define tu cobertura de distribución, con el tiempo de entrega y el costo de envío de cada destino.',
     },
   ],
   buyer: [
@@ -121,6 +138,7 @@ const SECTION_OF: Record<SectionId, CompanySection> = {
   [SECTION.contacts]: 'contacto',
   [SECTION.orderEmails]: 'contacto',
   [SECTION.bank]: 'condiciones',
+  [SECTION.coverage]: 'logistica',
   [SECTION.buyerNature]: 'perfil',
   [SECTION.buyerPayment]: 'perfil',
 };
@@ -139,3 +157,11 @@ export const sectionHref = (kind: OrganizationKind, section: SectionId): string 
    a los enlaces viejos, que llevaban todo a /company#<panel>. */
 export const sectionOfAnchor = (anchor: string): CompanySection | null =>
   SECTION_OF[anchor as SectionId] ?? null;
+
+/* La declaracion de autocontrol no es una subseccion de Mi empresa —tiene su
+   propia pagina—, pero si un paso del registro: sin ella Suminia no aprueba. */
+export const DECLARATION_STEP = {
+  title: 'Declaración de autocontrol',
+  progressText: 'Diligencia la declaración de autocontrol de riesgos.',
+  href: (kind: OrganizationKind) => `/${kind}/account/declaration`,
+};

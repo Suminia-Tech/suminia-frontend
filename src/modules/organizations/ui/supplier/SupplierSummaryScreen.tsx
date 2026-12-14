@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, Check } from 'react-feather';
+import { useState } from 'react';
+import { AlertTriangle, Check, PlayCircle } from 'react-feather';
 
+import { DATA_RESPONSIBLE } from '@/shared/config/legal';
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { PageHeader, PageSkeleton, Panel } from '@/shared/ui';
+import { PageHeader, PageSkeleton, Panel, VideoDock } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
 import { useGetSupplierQuery } from '../../api/suppliersApi';
@@ -13,6 +15,7 @@ import {
   describeExporter,
   contactAreaLabel,
 } from '../../lib/commercialProfile';
+import { companyPath } from '../../lib/companySections';
 import { supplierPendings } from '../../lib/pendings';
 import RegistrationProgress from '../common/RegistrationProgress';
 import { formatTaxId } from '../../lib/taxId';
@@ -37,6 +40,7 @@ export const SupplierSummaryScreen = () => {
   const user = useAppSelector((state) => state.auth.user);
   const hydrated = useAppSelector((state) => state.auth.hydrated);
   const organizationId = user?.organizationId ?? null;
+  const [verRecorrido, setVerRecorrido] = useState(false);
 
   const { data, isLoading, isError, error } = useGetSupplierQuery(
     organizationId as string,
@@ -71,21 +75,63 @@ export const SupplierSummaryScreen = () => {
      paneles con la misma lista. */
   const pendientes = supplierPendings(supplier);
 
+  /* Mientras llena el registro —antes de enviar la solicitud— la pantalla
+     recibe a la empresa y la lleva al siguiente paso. Despues ya no hay nada
+     que empezar, y la bienvenida sobraria. */
+  const registrando = supplier.status === 'PENDING' && !supplier.validationRequestedAt;
+  const etiquetaEstado = supplier.status === 'PENDING' ? 'En validación' : undefined;
+
   return (
     <>
       <PageHeader
         title='Resumen'
-        description='Conoce el estado de tu empresa en Suminia y completa los pasos para comenzar a operar.'
-      />
-
-      <Panel
-        title={supplier.name}
         description={
           isActive
-            ? 'Tu empresa está aprobada: puedes publicar productos y recibir pedidos.'
-            : 'El equipo de Suminia está revisando tus datos. Te avisamos en cuanto quede activa.'
+            ? 'Consulta el estado de tu empresa y gestiona tu actividad comercial en Suminia.'
+            : 'Conoce el estado de tu empresa en Suminia y completa los pasos para comenzar a operar.'
         }
-        aside={<StatusBadge status={supplier.status} />}
+      />
+
+      {registrando && (
+        <section className='welcome-banner'>
+          <span className='welcome-banner-eyebrow'>Te damos la bienvenida a Suminia</span>
+          <h2>Comencemos, {supplier.name}</h2>
+          <div className='welcome-banner-actions'>
+            <Link
+              href={pendientes[0]?.href ?? companyPath('supplier', 'empresa')}
+              className='btn welcome-banner-primary'
+            >
+              Continuar registro
+            </Link>
+            <button
+              type='button'
+              className='btn welcome-banner-secondary btn-with-icon'
+              onClick={() => setVerRecorrido(true)}
+            >
+              <PlayCircle size={16} /> Ver recorrido
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Mientras se llena el registro, el panel es solo el progreso: el
+          nombre ya lo dice la bienvenida, y el estado, los pasos pendientes.
+          Que Suminia esta revisando solo se dice despues de enviar la
+          solicitud; antes se leia incluso con el registro en 0 %. */}
+      <Panel
+        title={registrando ? undefined : supplier.name}
+        description={
+          isActive
+            ? 'Tu empresa ha sido aprobada. Ya formas parte de nuestra red de proveedores.'
+            : supplier.validationRequestedAt
+              ? 'El equipo de Suminia está revisando tus datos. Te avisamos en cuanto quede activa.'
+              : undefined
+        }
+        aside={
+          registrando ? undefined : (
+            <StatusBadge status={supplier.status} label={etiquetaEstado} />
+          )
+        }
       >
         {/* Mientras la empresa esta en revision, el avance del registro: cuanto
             lleva, que paso le falta y a donde ir a llenarlo. Al quedar
@@ -96,7 +142,11 @@ export const SupplierSummaryScreen = () => {
             hacer desde esta pantalla. Cuando no falta nada tampoco se calla
             —decirlo es la mitad de la respuesta a "¿ya puedo operar?"—. */}
         {supplier.status === 'PENDING' ? (
-          <RegistrationProgress kind='supplier' pendientes={pendientes} />
+          <RegistrationProgress
+            kind='supplier'
+            pendientes={pendientes}
+            submitted={Boolean(supplier.validationRequestedAt)}
+          />
         ) : pendientes.length > 0 ? (
           <ul className='summary-todo'>
             {pendientes.map((pendiente) => (
@@ -110,14 +160,29 @@ export const SupplierSummaryScreen = () => {
         ) : (
           <p className='summary-ready'>
             <Check size={17} />
-            No falta nada: tu perfil, tus contactos, tus documentos y tus datos de cobro están completos.
+            {isActive
+              ? 'La información y la documentación de tu empresa fueron validadas correctamente.'
+              : 'No falta nada: tu perfil, tus contactos, tus documentos y tus datos de cobro están completos.'}
           </p>
         )}
       </Panel>
 
+      {supplier.status === 'PENDING' && (
+        <Panel
+          className='help-panel'
+          title='¿Necesitas ayuda con tu registro?'
+          description='Nuestro equipo está disponible para acompañarte.'
+          aside={
+            <a href={`mailto:${DATA_RESPONSIBLE.email}`} className='btn btn-outline-secondary btn-sm'>
+              Contactar soporte
+            </a>
+          }
+        />
+      )}
+
       <Panel
         title='Información de la empresa'
-        description='Con estos datos te identifica Suminia. Tus contactos y tu dirección no se muestran a los compradores.'
+        description='Consulta y actualiza los datos de identificación de tu empresa en Suminia.'
         aside={
           <Link href='/supplier/account/company' className='btn btn-outline-secondary btn-sm'>
             Editar
@@ -179,6 +244,10 @@ export const SupplierSummaryScreen = () => {
           </li>
         </ul>
       </Panel>
+
+      {verRecorrido && (
+        <VideoDock title='Recorrido por Suminia' onClose={() => setVerRecorrido(false)} />
+      )}
     </>
   );
 };

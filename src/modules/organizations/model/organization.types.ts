@@ -88,6 +88,36 @@ export interface SupplierShippingCost {
   cost: number;
 }
 
+/* Como se cobra el envio en una zona: gratis, gratis desde un monto o con
+   costo. */
+export type ZoneShipping = 'FREE' | 'FREE_FROM_AMOUNT' | 'PAID';
+
+/* Una zona de la cobertura del proveedor con sus condiciones: todo el pais
+   (sin departamento), un departamento (sin municipio) o un municipio. Para
+   un destino vale la mas concreta. */
+export interface SupplierZone {
+  department: string | null;
+  city: string | null;
+  daysMin: number;
+  daysMax: number;
+  shipping: ZoneShipping;
+  freeShippingFrom: number | null;
+  shippingCost: number | null;
+}
+
+/* Un descuento por pronto pago: si paga dentro de `days` dias, `rate` por
+   ciento menos. */
+export interface EarlyPaymentDiscount {
+  rate: number;
+  days: number;
+}
+
+/* Un municipio con su departamento. */
+export interface Place {
+  department: string;
+  city: string;
+}
+
 /* Una bodega o punto de inventario del proveedor: por donde sale la
    mercancia y a donde va Suminia en una visita de calidad. */
 export interface SupplierWarehouse {
@@ -122,7 +152,8 @@ export type OrganizationDocumentType =
   | 'CCAA'
   | 'GMP_CERTIFICATE'
   | 'GSP_CERTIFICATE'
-  | 'HEALTH_AUTHORITY_VISIT';
+  | 'HEALTH_AUTHORITY_VISIT'
+  | 'CREDIT_LIMIT_LETTER';
 
 /* Quien es el comprador: decide que documentos se le piden. Los tipos y sus
    opciones viven en shared, porque el registro tambien los pide. */
@@ -180,14 +211,26 @@ export type IdentificationType = 'CC' | 'CE' | 'NIT' | 'PASSPORT' | 'OTHER';
 
 /* Un accionista o beneficiario final: quien es, de que sociedad es accionista
    y con cuanto. */
+/* Por que una persona es beneficiaria final: los criterios de la Resolucion
+   164 de 2021 de la DIAN. La misma lista que BeneficialOwnerCriteria del
+   backend. */
+export type BeneficialOwnerCriterion = 'OWNERSHIP' | 'BENEFIT' | 'CONTROL' | 'MANAGEMENT';
+
 export interface BeneficialOwner {
+  name: string;
   idType: IdentificationType;
   idNumber: string;
-  name: string;
-  companyName: string;
-  companyTaxId: string;
-  /** De 0 a 100. */
-  ownership: number;
+  /* Opcionales: una declaracion firmada antes de este cambio traia accionista,
+     sociedad y NIT, y no estos. */
+  /** ISO 3166-1 alfa-2. */
+  nationality?: string;
+  criteria?: BeneficialOwnerCriterion[];
+  /** De 0 a 100; nulo si no es beneficiario por participacion. */
+  ownership: number | null;
+  isPep?: boolean;
+  /* Solo en las declaraciones anteriores. */
+  companyName?: string;
+  companyTaxId?: string;
 }
 
 export interface SupplierDeclaration {
@@ -236,12 +279,20 @@ export interface Organization {
   freeShippingFrom?: number | null;
   shippingCost?: number | null;
   shippingCosts?: SupplierShippingCost[];
+  /* A donde despacha y en que condiciones, por zona, y los municipios
+     excluidos. Sin zonas rigen los campos de arriba. Opcionales: un backend
+     anterior no los manda. */
+  zones?: SupplierZone[];
+  coverageExclusions?: Place[];
   /* Las areas propias de la empresa, ademas de las sugeridas. */
   customContactAreas?: string[];
   /* Descuento financiero por pronto pago. Null: no lo ha dicho. */
   offersEarlyPaymentDiscount?: boolean | null;
-  earlyPaymentDiscountRate?: number | null;
-  earlyPaymentDiscountDays?: number | null;
+  /* Los descuentos que ofrece, del que pide pagar antes al que da mas plazo. */
+  earlyPaymentDiscounts?: EarlyPaymentDiscount[];
+  /* El cupo de credito que el proveedor otorga a Suminia. Null: no lo ha
+     dicho, o vende de contado. */
+  supplierCreditLimit?: number | null;
   /* El plazo neto en dias: cero es de contado, null no lo ha dicho. */
   paymentTermDays?: number | null;
   /* A donde Suminia le consigna al proveedor. Null mientras no la registre; en
@@ -284,6 +335,8 @@ export interface Organization {
   /* Nula mientras el proveedor no la envie. */
   declaration?: SupplierDeclaration | null;
   approvedAt: string | null;
+  /* Cuando la empresa envio su registro a validacion. Nulo mientras no. */
+  validationRequestedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -28,6 +28,16 @@
 
   --suminia-navy: #0d2e5c;
   --suminia-teal-light: #00c8ca;
+  /* El verde de la marca: esmeralda tirando a turquesa, para que conviva con
+     el azul del tema en vez de chocar con el. El de Bootstrap (#198754) es un
+     verde de semaforo, saturado y ajeno a la paleta.
+
+     Es mas claro que el azul a proposito: oscuro se leia pesado al lado del
+     boton primario. El precio es el contraste del texto blanco, 3:1, que
+     alcanza para la etiqueta en negrita de un boton pero no para texto
+     corrido: no se usa como color de texto sobre blanco. */
+  --suminia-verde: #13a983;
+
   --suminia-gradient: linear-gradient(
     90deg,
     #077fad 0%,
@@ -238,6 +248,31 @@ textarea.form-control {
   }
 }
 
+/* El boton verde, con el verde de la marca y la misma forma que el primario
+   —hover y pulsado oscurecidos sobre el mismo color— para que los dos botones
+   de una cabecera respondan igual. Hoy lo usa "Importar productos". */
+.btn-success {
+  background-color: var(--suminia-verde);
+  border-color: var(--suminia-verde);
+  color: $white;
+
+  &:hover,
+  &:focus,
+  &:active,
+  &:first-child:active,
+  &.active {
+    background-color: color-mix(in srgb, var(--suminia-verde) 86%, #000);
+    border-color: color-mix(in srgb, var(--suminia-verde) 80%, #000);
+    color: $white;
+  }
+
+  &:disabled,
+  &.disabled {
+    background-color: var(--suminia-verde);
+    border-color: var(--suminia-verde);
+  }
+}
+
 /* Las etiquetas de estado.
 
    `bg-primary` y `bg-info` son los azules de Bootstrap, no los de la marca, y
@@ -266,12 +301,34 @@ textarea.form-control {
 
 /* El formulario de login se reutiliza dentro de un modal: conserva los estilos
    anidados de .login-section pero anula las propiedades de pagina completa. */
-/* El registro pide los datos de la empresa ademas de los del administrador, de
-   modo que se reparte en dos columnas. El contenedor de .login-section esta
-   limitado a 460px, pensado para el formulario de acceso. */
+/* El registro pide los datos de la empresa ademas de los del administrador, y
+   tiene que caber en una pantalla: se reparte en tres columnas. El contenedor
+   de .login-section esta limitado a 460px, pensado para el formulario de
+   acceso. */
 .register-section {
   .materialContainer {
-    max-width: 820px;
+    max-width: 1100px;
+  }
+
+  /* El tema da a la caja hasta 60px de relleno vertical: en una pantalla que
+     debe caber entera, se lo come el aire. */
+  .materialContainer .box {
+    padding-top: 28px;
+    padding-bottom: 24px;
+  }
+
+  /* Entre fila y fila queda el hueco de una linea de ayuda o de error, que
+     se pinta ahi sin empujar nada: el modal no cambia de tamaño al aparecer
+     el NIT completo o los errores. */
+  .row {
+    row-gap: 24px;
+  }
+
+  /* La fila de la cuenta es la ultima y sus columnas son angostas: el
+     requisito de la contrasena no cabe en una linea. Ahi la nota puede ocupar
+     dos, y el boton baja lo justo para dejarles sitio. */
+  .button.login {
+    margin-top: 44px;
   }
 
   .box {
@@ -281,20 +338,95 @@ textarea.form-control {
   /* El tema define .login-section .materialContainer .box p con color gris
      translucido, centrado y flotado. Esa regla tiene mas especificidad que una
      clase suelta, de modo que hay que igualarla para poder sobreescribirla. */
-  .materialContainer .box p.register-note {
-    float: none;
-    margin: 4px 0 0;
-    color: rgba(0, 0, 0, 0.55);
-    font-size: 13px;
-    text-align: left;
-  }
-
   .materialContainer .box p.form-section-title {
     color: #222;
     font-size: 15px;
     font-weight: 600;
-    margin: 22px 0 6px;
+    /* Por encima, el hueco de la ultima linea de ayuda de la seccion
+       anterior y aire para que el titulo se lea como el comienzo de otra. */
+    margin: 36px 0 10px;
   }
+
+  /* La primera seccion arranca pegada al titulo del formulario. */
+  .materialContainer .box form > p.form-section-title:first-child {
+    margin-top: 12px;
+  }
+
+  /* La confirmacion del registro. El tema pinta todo parrafo de la caja en
+     gris al 40%, y `text-muted` es mas oscuro que eso: el mensaje principal
+     quedaba mas apagado que los secundarios. Se ordena: lo que paso, en el
+     color del texto; los detalles, un paso por debajo. */
+  .materialContainer .box p.register-lead {
+    color: $theme-font-color;
+    font-size: 15px;
+  }
+
+  .materialContainer .box p.register-detail {
+    margin-top: 10px;
+    color: rgba($theme-font-color, 0.7);
+  }
+
+  /* El enlace de acceso, al pie: el margen fluido del tema llega a 23px. */
+  .materialContainer .box > p:last-child {
+    margin-top: 12px;
+  }
+}
+
+/* El titulo de cada campo del registro. Va siempre a la vista: el placeholder
+   desaparece al escribir o pegar un dato, y ya no se sabe que campo era. Mas
+   pequeño que el del tema para que el formulario siga cabiendo en una
+   pantalla. */
+.register-section .form-label {
+  margin-bottom: 4px;
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: $theme-font-color;
+}
+
+/* Las preguntas de dos opciones del registro —tipo de cuenta, naturaleza—
+   ocupan el alto de un campo, para que la fila quede alineada con el
+   desplegable de al lado. */
+.register-section .register-choice {
+  min-height: 48px;
+  padding-left: 4px;
+
+  .form-check {
+    margin-bottom: 0;
+  }
+
+  .form-check-label {
+    font-size: 14px;
+    cursor: pointer;
+  }
+}
+
+/* La ayuda o el error de un campo de registro, en el hueco de debajo. Va
+   posicionada para no empujar la fila siguiente, y en una sola linea: si no
+   cabe se corta, y el texto completo queda en el `title`. */
+.register-section .register-field {
+  position: relative;
+}
+
+.register-section .register-account .field-note {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.register-section .field-note {
+  position: absolute;
+  top: 100%;
+  left: calc(var(--bs-gutter-x) * 0.5);
+  right: calc(var(--bs-gutter-x) * 0.5);
+  margin-top: 3px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* El NIT y su digito de verificacion en la misma celda: el digito, angosto,
@@ -498,6 +630,12 @@ textarea.form-control {
     padding-right: 42px;
   }
 
+  /* El icono de error de Bootstrap va a la derecha, debajo del ojo: el borde
+     rojo ya marca el error. */
+  .form-control.is-invalid {
+    background-image: none;
+  }
+
   .password-field-toggle {
     position: absolute;
     top: 0;
@@ -566,6 +704,21 @@ textarea.form-control {
       color: var(--theme-color);
     }
   }
+}
+
+/* El hueco del boton de entrar mientras se lee la sesion de quien ya la
+   tiene: mismo tamaño que el boton, para que el menu no se mueva al cambiarlo
+   por su nombre. */
+.header-session-pending {
+  display: inline-block;
+  width: 130px;
+  height: 40px;
+}
+
+/* Lo mismo con el menu de la tienda, que al comprador le suma sus pedidos y su
+   cuenta: se oculta ese instante en vez de cambiar de tamaño a la vista. */
+.main-navbar.is-session-pending .nav-menu {
+  visibility: hidden;
 }
 
 /* El menu de la tienda: pastillas suaves y juntas. Texto gris normal con su
@@ -747,6 +900,50 @@ textarea.form-control {
     font-size: 12px;
   }
 
+  .catalog-card-category {
+    margin-bottom: 2px;
+    font-size: 11.5px;
+  }
+
+  .catalog-card-presentation {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+
+  .catalog-card-foot strong small {
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  /* `li { display: inline-block }` es global en el tema. */
+  .catalog-card-shipping {
+    margin: 10px 0 0;
+    padding: 8px 0 0;
+    border-top: 1px solid $border-color;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: rgba($theme-font-color, 0.75);
+
+      & + li {
+        margin-top: 3px;
+      }
+
+      &.is-free {
+        font-weight: 600;
+        color: var(--chart-tone-3);
+      }
+
+      svg {
+        flex: 0 0 auto;
+      }
+    }
+  }
+
   .catalog-card-sale-unit {
     align-self: flex-start;
     margin: 2px 0 4px;
@@ -759,63 +956,325 @@ textarea.form-control {
   }
 }
 
-/* El modal de producto pide bastantes campos: los 500px por defecto de Bootstrap
-   lo estiraban en una columna larguisima. Con mas ancho caben dos columnas —los
-   datos del producto y su primer formato de venta— y se lee de un vistazo.
+/* El registro es mas alto que la ventana. El tema fija `.modal-dialog` a la
+   altura de la pantalla y centra el contenido dentro, de modo que lo que
+   sobresale se reparte arriba y abajo, y la mitad de arriba —el titulo, el tipo
+   de empresa, el NIT— queda fuera de la vista sin forma de llegar a ella.
 
-   El ancho se fija aqui y no con size="lg" porque el "lg" de Bootstrap se queda
-   en 800px, justo por debajo de lo que necesitan dos columnas con sus campos
-   partidos por la mitad.
+   Con altura minima en vez de fija sigue centrado cuando cabe, y cuando no
+   cabe crece hacia abajo y se recorre con el desplazamiento del modal. */
+.modal.show .modal-dialog.register-modal {
+  height: auto;
+  min-height: calc(100% - 3.5rem);
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
+}
+
+/* El modal de producto se llena por pasos, de modo que cada paso cabe en una
+   sola columna y la ventana ya no necesita ocupar la pantalla entera. El
+   ancho alcanza para dos campos por fila y para la vista previa del ultimo
+   paso.
 
    Ojo con el selector: reactstrap pone el className del Modal en .modal-dialog,
    no en el .modal de fuera. Buscar ".product-form-modal .modal-dialog" no
    encuentra nada y el modal se queda con el ancho por defecto. */
 .product-form-modal {
-  max-width: 980px;
+  max-width: 820px;
+
+  .modal-content {
+    border-radius: var(--suminia-radio-modal);
+  }
 
   .modal-body {
-    /* Mas aire que el del tema: son once campos y con su padding responsive
-       quedaban pegados al borde. */
-    padding: 32px 36px 24px;
+    padding: 28px 32px 20px;
 
     /* El cuerpo se desplaza solo si el alto no alcanza, en vez de empujar el
        pie del modal fuera de la pantalla. */
-    max-height: calc(100vh - 220px);
+    max-height: calc(100vh - 200px);
     overflow-y: auto;
   }
 
-  .modal-footer {
-    padding: 0 36px 28px;
-  }
+  .product-form-head {
+    margin-bottom: 18px;
 
-  /* Separacion real entre las dos columnas: sin esto el texto de la derecha
-     queda pegado a la linea divisoria. */
-  .product-form-aside {
-    border-left: 1px solid $border-color;
-    padding-left: 36px;
+    h3 {
+      margin-bottom: 4px;
+      font-size: 20px;
+      font-weight: 600;
+    }
 
-    @media (max-width: 991.98px) {
-      border-left: none;
-      border-top: 1px solid $border-color;
-      padding-left: calc(var(--bs-gutter-x) * 0.5);
-      padding-top: 24px;
-      margin-top: 12px;
+    p {
+      margin: 0;
+      font-size: 13.5px;
     }
   }
 
   .form-label {
     margin-bottom: 6px;
+    font-size: 13.5px;
+    font-weight: 500;
   }
 
-  /* La pregunta de temperatura: la leyenda hace de etiqueta, como en el
+  /* Las preguntas con leyenda: la leyenda hace de etiqueta, como en el
      formulario de empresa. Sin esto Bootstrap la pinta al tamaño de un
      titulo. */
   fieldset legend {
     float: none;
     width: auto;
     padding: 0;
-    font-size: 14px;
+    font-size: 13.5px;
   }
+
+  .form-subtitle {
+    margin: 4px 0 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .form-step-note {
+    margin-bottom: 10px;
+    font-size: 12.5px;
+  }
+}
+
+/* El pie de un modal por pasos: atras, el avance y la accion principal en
+   una sola linea. El avance ocupa el centro y empuja la accion a la derecha. */
+.modal-footer.steps-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 32px 24px;
+  border-top: 1px solid $border-color;
+
+  .steps-footer-progress {
+    flex: 1;
+    font-size: 13px;
+    text-align: center;
+  }
+}
+
+/* La franja de pasos de un formulario largo: numero y nombre de cada uno,
+   unidos por una linea. El abierto lleva el color del tema; los superados, el
+   verde del avance y una marca. Con <ol> y display explicito: el tema pone
+   todo li en linea. */
+ol.form-steps {
+  display: flex;
+  margin: 0 0 20px;
+  padding: 14px 8px;
+  list-style: none;
+  background-color: rgba(var(--theme-color-rgb), 0.04);
+  border-radius: var(--suminia-radio-caja);
+
+  li {
+    display: block;
+    flex: 1;
+    position: relative;
+
+    /* La linea que une cada paso con el siguiente, a la altura del circulo. */
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 15px;
+      left: calc(50% + 22px);
+      right: calc(-50% + 22px);
+      height: 2px;
+      border-radius: 2px;
+      background-color: $border-color;
+    }
+
+    &:has(.is-done)::after {
+      background-color: var(--chart-tone-3);
+    }
+  }
+
+  .form-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: rgba($theme-font-color, 0.6);
+    font-size: 12.5px;
+    text-align: center;
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &:not(:disabled):not(.is-current):hover .form-step-number {
+      border-color: var(--theme-color);
+    }
+  }
+
+  .form-step-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 2px solid $border-color;
+    border-radius: var(--suminia-radio-control);
+    background-color: $white;
+    font-weight: 600;
+    font-size: 13px;
+    transition: border-color 0.15s;
+  }
+
+  .is-current {
+    color: var(--theme-color);
+    font-weight: 600;
+
+    .form-step-number {
+      border-color: var(--theme-color);
+      background-color: var(--theme-color);
+      color: $white;
+    }
+  }
+
+  .is-done {
+    color: $theme-font-color;
+
+    .form-step-number {
+      border-color: var(--chart-tone-3);
+      background-color: var(--chart-tone-3);
+      color: $white;
+    }
+  }
+}
+
+/* Las categorias como tarjetas para elegir de un vistazo: el icono de su
+   grupo, el nombre y, la elegida, con el color del tema y su marca. */
+.category-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 6px;
+
+  @media (max-width: 575.98px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.category-option {
+  @include pastilla(42px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-control);
+  background-color: $white;
+  color: $theme-font-color;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  > svg:first-child {
+    flex-shrink: 0;
+    color: var(--theme-color);
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &:hover {
+    border-color: rgba(var(--theme-color-rgb), 0.45);
+  }
+
+  &.is-selected {
+    border-color: var(--theme-color);
+    background-color: rgba(var(--theme-color-rgb), 0.07);
+    color: var(--theme-color);
+  }
+
+  .category-option-check {
+    flex-shrink: 0;
+  }
+
+  /* Con su descripcion ocupa dos lineas: deja de ser una pastilla y pasa a
+     caja, que es lo que es. */
+  &.is-described {
+    align-items: flex-start;
+    padding: 10px 14px;
+    border-radius: var(--suminia-radio-caja);
+
+    > svg:first-child {
+      margin-top: 2px;
+    }
+
+    small {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 400;
+    }
+  }
+}
+
+/* Un ejemplo resuelto de unidad de venta, contenido y unidad de medida, con
+   lo que resulta: los tres conceptos se entienden juntos o no se entienden. */
+.presentation-example {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px dashed rgba(var(--theme-color-rgb), 0.4);
+  border-radius: var(--suminia-radio-caja);
+  background-color: rgba(var(--theme-color-rgb), 0.04);
+
+  .presentation-example-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--theme-color);
+  }
+
+  .presentation-example-parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+
+    > span {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    small {
+      font-size: 11.5px;
+      color: rgba($theme-font-color, 0.6);
+    }
+
+    strong {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .is-result strong {
+      color: var(--theme-color);
+    }
+  }
+
+  .presentation-example-arrow {
+    color: rgba($theme-font-color, 0.45);
+  }
+}
+
+.presentation-result {
+  margin: -4px 0 16px;
+  font-size: 13.5px;
 }
 
 /* Recarga con datos ya en pantalla: se atenua en vez de vaciarse, para que la
@@ -895,6 +1354,219 @@ textarea.form-control {
 }
 
 /* ---------------------------------------------------------------------------
+   Importar productos desde Excel
+
+   Mas ancho que el dialogo por defecto porque la revision lleva una tabla de
+   cinco columnas. Mismo padding que el modal de producto.
+
+   Ojo con el selector: reactstrap pone el className del Modal en .modal-dialog.
+   --------------------------------------------------------------------------- */
+.import-products-modal {
+  max-width: 820px;
+
+  .modal-content {
+    border-radius: var(--suminia-radio-modal);
+  }
+
+  .modal-body {
+    padding: 28px 32px 20px;
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+  }
+
+  .box-head {
+    margin-bottom: 6px;
+  }
+
+  .import-intro {
+    margin-bottom: 18px;
+  }
+
+  /* El primer paso: la plantilla, centrada, con su archivo en el mismo
+     hueco que cualquier documento de la app. */
+  .import-template {
+    text-align: center;
+
+    h4 {
+      margin: 8px 0 6px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    p {
+      max-width: 560px;
+      margin: 0 auto 18px;
+      font-size: 13.5px;
+    }
+
+    .document-slots {
+      text-align: left;
+    }
+  }
+
+  .import-template-icon {
+    color: var(--chart-tone-3);
+  }
+
+  .steps-footer-spacer {
+    width: 120px;
+  }
+
+  /* El area de soltar: punteada como el hueco de un documento pendiente, que
+     es lo que es hasta que llega el archivo. */
+  .import-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 36px 20px;
+    border: 1.5px dashed $border-color;
+    border-radius: var(--suminia-radio-caja);
+    background-color: rgba(var(--theme-color-rgb), 0.025);
+    text-align: center;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    .btn {
+      margin-top: 8px;
+    }
+
+    &.is-dragging {
+      border-color: var(--theme-color);
+      background-color: rgba(var(--theme-color-rgb), 0.07);
+    }
+
+    &.is-busy {
+      border-style: solid;
+    }
+  }
+
+  .import-dropzone-icon {
+    color: var(--theme-color);
+  }
+
+  /* El archivo leido, como un documento ya cargado, con el recuento al lado. */
+  .import-file {
+    margin-bottom: 16px;
+  }
+
+  .import-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px 14px;
+  }
+
+  .import-table {
+    max-height: 340px;
+    overflow-y: auto;
+    border: 1px solid $border-color;
+    border-radius: var(--suminia-radio-caja);
+
+    .catalog-table {
+      margin: 0;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background-color: $white;
+    }
+
+    td {
+      vertical-align: top;
+    }
+
+    .col-row {
+      width: 56px;
+    }
+
+    tr.has-errors td {
+      background-color: rgba(#c62828, 0.03);
+    }
+
+    /* Lo ya registrado se atenua: esta en la lista para que el proveedor sepa
+       que se leyo, no para que haga algo con ello. */
+    tr.is-existing td {
+      opacity: 0.6;
+    }
+  }
+
+  /* Lista vertical explicita: el tema pone `li` en linea. */
+  .import-errors {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    list-style: disc;
+
+    li {
+      display: list-item;
+      font-size: 13px;
+      color: #c62828;
+      line-height: 1.45;
+    }
+  }
+
+  .alert-danger .import-errors li {
+    color: inherit;
+  }
+
+  .import-declaration {
+    margin-top: 18px;
+    padding: 14px 16px 14px 44px;
+    border: 1px solid $border-color;
+    border-radius: var(--suminia-radio-caja);
+
+    .form-check-input {
+      margin-left: -28px;
+    }
+  }
+
+  .import-progress,
+  .import-result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 12px;
+    text-align: center;
+
+    p {
+      margin: 0;
+      max-width: 520px;
+    }
+  }
+
+  .import-progress-bar {
+    width: 100%;
+    max-width: 420px;
+    height: 8px;
+    overflow: hidden;
+    border-radius: var(--suminia-radio-control);
+    background-color: rgba(var(--theme-color-rgb), 0.12);
+
+    span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background-color: var(--theme-color);
+      transition: width 0.25s ease;
+    }
+  }
+
+  .import-result-icon {
+    color: #2e7d32;
+  }
+
+  .import-result.is-empty .import-result-icon {
+    color: #c62828;
+  }
+
+  .import-result h4 {
+    margin: 4px 0 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
    El aire de arriba de las pantallas de tienda
 
    El tema le da 70px de padding vertical a `.section-b-space` y 80px a todo
@@ -930,6 +1602,22 @@ section.left-sidebar-section {
    solo coloca la caja, y el color vive en su pseudoelemento. */
 .home-news .product-style-4 .blog-header .blog-image .blog-date.gradient-color::after {
   background: var(--suminia-gradient);
+}
+
+/* El titulo. El tema lo pone en absoluto sobre la marca de agua, pensado para
+   una linea; los del blog ocupan dos o tres, y en absoluto bajaban encima de
+   la categoria. Pasa al flujo, subido sobre la marca con margen negativo, con
+   tope de dos lineas y alto fijo para que las tarjetas sigan alineadas. */
+.home-news .product-style-4 .blog-footer h5.home-news-title {
+  position: static;
+  transform: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.6em;
+  margin: -46px 0 10px;
+  line-height: 1.3;
 }
 
 /* El resumen del articulo. `brand-name` del tema es para un nombre de marca
@@ -1358,25 +2046,49 @@ $estado-error: #dc3545;
   }
 
   /* El precio, con el tamaño de `.price-detail` del tema. */
+  /* El precio sin IVA manda, en grande y en el color de la marca: en B2B se
+     compara y se negocia antes de impuestos. Debajo, lo que se paga con IVA,
+     y la moneda. */
   .product-detail-price {
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
     padding-bottom: 16px;
     margin-bottom: 16px;
     border-bottom: 1px dashed $border-color;
 
-    strong {
-      font-size: 26px;
-      font-weight: 600;
-      line-height: 1;
-      color: $black1;
+    .product-detail-price-label {
+      font-size: 14px;
+      color: rgba($theme-font-color, 0.7);
     }
 
-    .product-detail-price-from,
+    .product-detail-price-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px;
+
+      strong {
+        font-size: 30px;
+        font-weight: 600;
+        line-height: 1.1;
+        color: var(--theme-color);
+      }
+
+      span {
+        font-size: 15px;
+        color: rgba($theme-font-color, 0.75);
+      }
+    }
+
+    .product-detail-price-tax {
+      font-size: 15px;
+      color: $theme-font-color;
+    }
+
     .font-light {
-      font-size: 14px;
+      font-size: 13px;
     }
 
     /* La cifra difuminada de `Price` viene pensada para una celda de tabla. */
@@ -2040,7 +2752,10 @@ $estado-error: #dc3545;
   align-items: center;
   gap: 4px;
 
-  button {
+  /* Tambien los enlaces: "Editar" lleva a otra pantalla y es un <a>, pero en
+     la fila se tiene que ver igual que las acciones que son botones. */
+  button,
+  a {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -2368,7 +3083,10 @@ $estado-error: #dc3545;
   text-align: center;
   color: rgba($theme-font-color, 0.55);
 
-  svg {
+  /* Solo el icono del mensaje, hijo directo. Con `svg` a secas la regla
+     alcanzaba tambien el icono del boton "Nuevo producto": lo bajaba 14px y
+     lo desteñia, y el boton crecia hasta verse distinto de los demas. */
+  > svg {
     margin-bottom: 14px;
     color: rgba($theme-font-color, 0.25);
   }
@@ -2380,9 +3098,17 @@ $estado-error: #dc3545;
   }
 
   p {
-    max-width: 420px;
+    max-width: 460px;
     margin: 0 auto 18px;
     font-size: 14px;
+  }
+
+  /* Las dos formas de dar de alta, juntas y centradas. */
+  .catalog-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
   }
 }
 
@@ -2650,6 +3376,11 @@ $area-bg: #f1f4f9;
     padding: 18px 24px;
     border-bottom: 1px solid $border-color;
 
+    /* Un panel sin contenido es solo su cabecera: sin la linea de abajo. */
+    &:last-child {
+      border-bottom: none;
+    }
+
     h2 {
       margin-bottom: 2px;
       font-size: 16.5px;
@@ -2665,6 +3396,30 @@ $area-bg: #f1f4f9;
       font-size: 13.5px;
       line-height: 1.5;
     }
+  }
+
+  /* Con icono, el icono y el titulo van juntos a la izquierda. */
+  .panel-head.has-icon {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 14px;
+
+    .panel-head-aside {
+      margin-left: auto;
+    }
+  }
+
+  .panel-head-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--suminia-radio-control);
+    background-color: rgba(var(--theme-color-rgb), 0.1);
+    color: var(--theme-color);
   }
 
   .panel-head-aside {
@@ -3076,6 +3831,14 @@ ul.activity-lines {
     border-top: 1px solid rgba($theme-font-color, 0.09);
   }
 
+  /* Las autorizaciones de datos: dos casillas seguidas, sin titulo ni linea
+     entre ellas. */
+  .declaration-consents .declaration-item + .declaration-item {
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
   .declaration-item .form-check-label {
     strong {
       display: block;
@@ -3179,6 +3942,19 @@ ul.activity-lines {
   border-color: #e0a94a;
 }
 
+/* El hueco con un archivo arrastrado encima: el borde y el fondo del tema
+   dicen que ahi se puede soltar. Va despues de `is-missing` para ganarle el
+   borde al hueco que falta, que es justo donde mas se arrastra. */
+.document-slot.is-dragover {
+  border-style: dashed;
+  border-color: var(--theme-color);
+  background-color: rgba(var(--theme-color-rgb), 0.05);
+
+  .document-slot-text small {
+    color: var(--theme-color);
+  }
+}
+
 /* Una pregunta de pocas opciones en una sola fila: Si/No, juridica/natural,
    publica/mixta/privada. */
 /* Las areas propias, arriba de los contactos y separadas de ellos por una
@@ -3187,8 +3963,8 @@ ul.activity-lines {
    la app; el campo para nombrar otra, con su boton al lado como en los
    correos de las ordenes. */
 .contact-custom-areas {
-  padding-bottom: 20px;
-  border-bottom: 1px solid rgba($theme-font-color, 0.09);
+  padding-top: 20px;
+  border-top: 1px solid rgba($theme-font-color, 0.09);
 }
 
 .contact-custom-areas-list {
@@ -3256,39 +4032,6 @@ ul.activity-lines {
   }
 }
 
-/* Las ciudades con otro tiempo: una fila por ciudad, con el nombre, el
-   tiempo y el boton para quitarla. */
-.delivery-cities {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.delivery-city {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-
-.delivery-city-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-
-  .delivery-city-name {
-    width: 220px;
-  }
-
-  /* El costo de envio de una ciudad: en la misma fila que su nombre, como
-     el tiempo de entrega. */
-  .delivery-city-cost {
-    width: 180px;
-  }
-}
-
 .order-emails {
   display: flex;
   flex-direction: column;
@@ -3304,6 +4047,35 @@ ul.activity-lines {
   small {
     display: block;
     margin-top: 5px;
+    font-size: 12.5px;
+  }
+
+  .btn-with-icon {
+    align-self: flex-start;
+  }
+}
+
+/* Los descuentos por pronto pago, uno por fila y escritos como la frase que
+   lee el comprador: "2 % si paga dentro de 15 días". Los campos son cortos
+   porque llevan dos o tres cifras. */
+.discount-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .discount-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    .form-control {
+      width: 96px;
+    }
+  }
+
+  small {
+    display: block;
     font-size: 12.5px;
   }
 
@@ -3398,7 +4170,7 @@ ul.activity-lines {
 }
 
 .area-sidebar-group {
-  margin-bottom: 22px;
+  margin-bottom: 2px;
 
   /* Columna explicita: el tema declara `li { display: inline-block }` para todo
      el documento, de modo que sin esto las entradas fluyen en linea. Expandidas
@@ -3414,6 +4186,115 @@ ul.activity-lines {
 
   li {
     display: block;
+  }
+}
+
+/* Los grupos del panel lateral se abren y se cierran como un acordeon: con
+   todos abiertos el menu era una columna larga que obligaba a bajar para
+   llegar a Mi cuenta.
+
+   Cerrados, los titulos son lo unico que se ve, de modo que ya no se pintan
+   como etiqueta —gris, pequeña, en mayusculas, que se leia como texto
+   desactivado— sino como una fila mas del menu: con icono, el mismo tamaño
+   que las entradas y la flecha a la derecha. Las entradas del grupo abierto
+   cuelgan de el sangradas y con una linea guia, igual que las subsecciones
+   de Mi empresa: un mismo elemento, un mismo diseño.
+
+   La lista se despliega animando la altura con grid (0fr -> 1fr), que no
+   necesita medirla. Los selectores llevan .area-sidebar-nav delante para
+   pesar mas que las reglas generales de los enlaces, que van despues. */
+.area-sidebar-nav .area-sidebar-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 2px;
+  border: 0;
+  border-radius: var(--suminia-radio-control);
+  background: none;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgba($theme-font-color, 0.78);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+
+  svg {
+    flex: 0 0 auto;
+    color: rgba($theme-font-color, 0.45);
+    transition: color 0.12s ease;
+  }
+
+  &:hover {
+    background-color: rgba($theme-font-color, 0.04);
+    color: $theme-font-color;
+  }
+
+  &[aria-expanded='true'] {
+    color: $theme-font-color;
+  }
+
+  &.has-active {
+    color: var(--theme-color);
+
+    svg {
+      color: var(--theme-color);
+    }
+  }
+
+  .area-sidebar-chevron {
+    margin-left: auto;
+    color: rgba($theme-font-color, 0.35);
+    transition: transform 0.2s ease;
+  }
+
+  &[aria-expanded='true'] .area-sidebar-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+.area-sidebar-group-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s ease;
+
+  > ul {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .is-open > & {
+    grid-template-rows: 1fr;
+  }
+}
+
+/* Desplegado, las entradas son subsecciones del grupo: sangradas hasta el
+   texto del titulo, con la linea guia y sin su propio icono, que repetiria
+   al del grupo en cada fila. Contraido el panel no hay grupos que abrir y los
+   iconos de las entradas vuelven a ser lo unico que se ve. */
+.area-layout:not(.is-collapsed) .area-sidebar-group-body > ul {
+  margin: 0 0 6px 21px;
+  padding-left: 10px;
+  border-left: 1px solid $border-color;
+
+  > li > a,
+  > li > .area-sidebar-parent {
+    padding: 8px 12px;
+    font-size: 14.5px;
+
+    > svg:first-child {
+      display: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .area-sidebar-group-body,
+  .area-sidebar-group-toggle .area-sidebar-chevron {
+    transition: none;
   }
 }
 
@@ -3439,7 +4320,11 @@ ul.activity-lines {
   gap: 12px;
   padding: 10px 12px;
   margin-bottom: 2px;
-  border-radius: var(--suminia-radio-control);
+  /* Media altura de una entrada de una linea, y no el radio de pastilla: en
+     una linea se ve igual, pero un nombre que ocupa dos —"Condiciones
+     comerciales y logísticas"— con 999px se volvia un ovalo. Asi conserva
+     las mismas esquinas que las demas. */
+  border-radius: 21px;
   font-size: 15px;
   color: rgba($theme-font-color, 0.72);
   transition:
@@ -3517,6 +4402,8 @@ ul.activity-lines {
   a {
     padding: 8px 12px;
     font-size: 14.5px;
+    /* La misma regla de arriba, para su altura. */
+    border-radius: 19px;
   }
 }
 
@@ -4114,8 +5001,13 @@ ul.activity-lines {
 
    La flecha va como imagen de fondo y no como pseudo-elemento porque un select
    no admite ::after. Se incrusta en el propio CSS para no pedir un archivo mas
-   por una figura de doce bytes. */
+   por una figura de doce bytes.
+
+   Con `is-invalid` Bootstrap pone su icono de error en esa misma imagen de
+   fondo y la flecha desaparece: el borde rojo ya marca el error, y la flecha
+   tiene que seguir diciendo que se despliega. */
 select.form-control,
+select.form-control.is-invalid,
 .filter-select {
   appearance: none;
   cursor: pointer;
@@ -4522,7 +5414,8 @@ select.form-control,
 /* Aviso y llamada del catalogo publico. Se explica por que no hay precios antes
    de que el visitante lo note: encontrarse cifras borrosas sin explicacion se
    lee como un fallo de la pagina, no como una regla. */
-.public-price-notice {
+.public-price-notice,
+.catalog-filter-notice {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -4543,6 +5436,12 @@ select.form-control,
     font-weight: 600;
     text-decoration: underline;
   }
+}
+
+/* Desde el resumen del carrito: el boton para quitar el filtro va al final. */
+.catalog-filter-notice .btn {
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .public-price-cta {
@@ -5490,7 +6389,9 @@ select.form-control,
 .location-default {
   padding: 2px 8px;
   border-radius: var(--suminia-radio-control);
-  background-color: var(--theme-color);
+  /* El rojo del contador de la campana: lo sin leer se marca igual en toda
+     la app, y el rojo es lo que dice "pendiente" de un vistazo. */
+  background-color: #e03a2f;
   color: $white;
   font-size: 11px;
   font-weight: 500;
@@ -5734,10 +6635,194 @@ select.form-control,
   }
 }
 
-/* Las observaciones del pedido usan la linea del historial; debajo, el campo
-   para agregar otra. */
+/* Las novedades del pedido: arriba las dos puertas para reportar, debajo lo
+   registrado sobre la linea del historial. Las puertas son filas como las de
+   los pasos del registro, separadas por una linea en lugar de una caja cada
+   una, porque viven dentro de un panel. */
+ul.order-report-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  /* La cabecera del panel ya trae su linea: la primera fila no lleva otra y
+     arranca mas arriba. */
+  li {
+    display: block;
+    border-bottom: 1px solid $border-color;
+
+    &:first-child .order-report-option {
+      padding-top: 0;
+    }
+  }
+}
+
+.order-report-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: $theme-font-color;
+
+  &:hover .order-report-option-go,
+  &:focus-visible .order-report-option-go {
+    color: var(--theme-color);
+    transform: translateX(2px);
+  }
+
+  &:hover strong {
+    color: var(--theme-color);
+  }
+}
+
+.order-report-option-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: rgba(var(--theme-color-rgb), 0.1);
+  color: var(--theme-color);
+
+  .is-quality & {
+    background-color: rgba(var(--bs-success-rgb), 0.12);
+    color: var(--bs-success);
+  }
+}
+
+.order-report-option-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  strong {
+    font-size: 14.5px;
+    font-weight: 600;
+    transition: color 0.15s;
+  }
+
+  small {
+    font-size: 13px;
+  }
+}
+
+.order-report-option-go {
+  flex-shrink: 0;
+  color: rgba($theme-font-color, 0.45);
+  transition:
+    color 0.15s,
+    transform 0.15s;
+}
+
+.order-note-form {
+  .order-subhead {
+    margin: 0;
+  }
+
+  textarea.form-control {
+    resize: vertical;
+  }
+
+  .form-question .form-check {
+    margin-bottom: 6px;
+  }
+
+  .order-note-evidence {
+    margin-top: 12px;
+  }
+}
+
+.order-note-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+/* El area para adjuntar las evidencias: punteada como el de importar
+   productos, porque es un hueco que espera archivos. */
+.order-evidence-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 20px 16px;
+  border: 1.5px dashed $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: rgba(var(--theme-color-rgb), 0.025);
+  color: $theme-font-color;
+  text-align: center;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  svg {
+    color: var(--theme-color);
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: var(--theme-color);
+    background-color: rgba(var(--theme-color-rgb), 0.06);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
 .order-history.order-notes {
-  margin-bottom: 20px;
+  margin: 22px 0 0;
+
+  .order-note-category {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--theme-color);
+
+    &.is-quality {
+      color: var(--bs-success);
+    }
+  }
+
+  .order-note-product {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .order-note-evidence {
+    margin-top: 10px;
+  }
+}
+
+.order-notes-empty {
+  margin: 0;
+  padding-top: 18px;
+  text-align: center;
+  font-size: 13.5px;
 }
 
 /* Los filtros del personal de Suminia, encima de sus cifras. */
@@ -5832,6 +6917,679 @@ select.form-control,
   small {
     margin-top: 2px;
     font-size: 12.5px;
+  }
+}
+
+/* ---- Mis pedidos del comprador ----
+   Arriba, cuantos hay en cada paso; luego busqueda y filtros; y cada pedido en
+   una tarjeta que se lee sin abrirla. */
+.buyer-orders-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+
+  @media (max-width: 767px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.buyer-orders-stat {
+  --tono: var(--theme-color-rgb);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  color: $theme-font-color;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &.is-preparing {
+    --tono: 217, 119, 6;
+  }
+
+  &.is-shipped {
+    --tono: 7, 127, 173;
+  }
+
+  &.is-delivered {
+    --tono: 22, 138, 82;
+  }
+
+  &.is-closed {
+    --tono: 100, 116, 139;
+  }
+
+  .buyer-orders-stat-icon {
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background-color: rgba(var(--tono), 0.1);
+    color: rgb(var(--tono));
+  }
+
+  strong {
+    font-size: 22px;
+    line-height: 1.1;
+    color: rgb(var(--tono));
+  }
+
+  span:last-child {
+    font-size: 13px;
+    color: $font-light;
+  }
+
+  &:hover {
+    border-color: rgba(var(--tono), 0.5);
+  }
+
+  &.is-chosen {
+    border-color: rgb(var(--tono));
+    box-shadow: 0 0 0 3px rgba(var(--tono), 0.12);
+  }
+}
+
+.buyer-orders-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.buyer-orders-search {
+  position: relative;
+  flex: 1;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: 18px;
+    transform: translateY(-50%);
+    color: $font-light;
+    pointer-events: none;
+  }
+
+  .form-control {
+    padding-left: 44px;
+  }
+}
+
+.buyer-orders-filters-toggle {
+  @include pastilla(46px);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 46px;
+  gap: 8px;
+  border: 1px solid $border-color;
+  background-color: $white;
+  font-size: 14px;
+  font-weight: 500;
+  color: $theme-font-color;
+  transition: border-color 0.15s;
+
+  &:hover,
+  &.is-open {
+    border-color: var(--theme-color);
+    color: var(--theme-color);
+  }
+}
+
+.buyer-orders-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--suminia-radio-control);
+  background-color: var(--theme-color);
+  font-size: 11.5px;
+  color: $white;
+}
+
+.buyer-orders-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 14px;
+  align-items: end;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: rgba(var(--theme-color-rgb), 0.03);
+
+  .form-label {
+    margin-bottom: 4px;
+    font-size: 13px;
+  }
+
+  .catalog-filter-more {
+    justify-self: start;
+    padding-bottom: 12px;
+  }
+}
+
+/* `li { display: inline-block }` es global en el tema. */
+.buyer-orders-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 0.15s;
+
+  &.is-fetching {
+    opacity: 0.6;
+  }
+
+  > li {
+    display: block;
+    margin-bottom: 12px;
+  }
+}
+
+.buyer-order-card {
+  position: relative;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  color: $theme-font-color;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &:hover {
+    border-color: rgba(var(--theme-color-rgb), 0.5);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+
+    .buyer-order-open {
+      color: var(--theme-color);
+    }
+  }
+}
+
+.buyer-order-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Por encima del enlace que cubre la tarjeta. */
+.buyer-order-again {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--theme-color);
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.buyer-order-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px 0;
+  font-size: 13px;
+
+  .buyer-order-code {
+    font-weight: 700;
+    color: var(--theme-color);
+  }
+
+  .badge {
+    margin-left: auto;
+  }
+}
+
+.buyer-order-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 12px 18px 14px;
+
+  @media (max-width: 575px) {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    .buyer-order-total {
+      grid-column: 2;
+      align-items: flex-start;
+    }
+  }
+}
+
+.buyer-order-thumb {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background-color: rgba(var(--theme-color-rgb), 0.08);
+  color: var(--theme-color);
+}
+
+.buyer-order-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  > span {
+    font-size: 13px;
+  }
+}
+
+.buyer-order-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.buyer-order-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+
+  strong {
+    font-size: 17px;
+  }
+
+  small {
+    font-size: 12px;
+  }
+}
+
+/* El pie: a donde va, cuando llega y en que paso va, en una franja. */
+.buyer-order-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 12px 18px;
+  border-top: 1px solid $border-color;
+  border-radius: 0 0 var(--suminia-radio-caja) var(--suminia-radio-caja);
+  background-color: rgba(var(--theme-color-rgb), 0.025);
+
+  @media (max-width: 991px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .buyer-order-steps {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+.buyer-order-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 1px;
+    font-size: 12px;
+    font-weight: 400;
+    color: $font-light;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+/* Los cuatro pasos, en pequeño: un punto por paso unido por una linea. */
+.buyer-order-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    text-align: center;
+    color: $font-light;
+
+    /* La linea hacia el paso anterior. */
+    &:not(:first-child)::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 50%;
+      width: 100%;
+      height: 2px;
+      background-color: $border-color;
+    }
+
+    &.is-done {
+      color: $theme-font-color;
+
+      &::before {
+        background-color: var(--theme-color);
+      }
+    }
+
+    &.is-current {
+      font-weight: 600;
+      color: var(--theme-color);
+    }
+  }
+}
+
+.buyer-order-step-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid $border-color;
+  border-radius: 50%;
+  background-color: $white;
+
+  .is-done & {
+    border-color: var(--theme-color);
+    background-color: var(--theme-color);
+    color: $white;
+  }
+}
+
+.buyer-order-open {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: $theme-font-color;
+  white-space: nowrap;
+  transition: color 0.15s;
+
+  /* El enlace cubre toda la tarjeta: cualquier punto de ella abre el pedido. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: var(--suminia-radio-caja);
+  }
+}
+
+/* Una compra con varios envios: la barra de avance, una fila por envio y el
+   pie con el total. Cada fila abre su pedido; la tarjeta entera no abre nada,
+   porque no hay una ficha de la compra. */
+.buyer-purchase-card:hover {
+  border-color: $border-color;
+  box-shadow: none;
+}
+
+.buyer-purchase-count {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: $font-light;
+}
+
+/* El color de cada paso, el mismo de su etiqueta (ver `.badge` arriba). */
+@mixin color-de-etapa($propiedad) {
+  &.is-awaitingPayment {
+    #{$propiedad}: var(--bs-warning);
+  }
+  &.is-received,
+  &.is-preparing {
+    #{$propiedad}: var(--theme-color);
+  }
+  &.is-shipped {
+    #{$propiedad}: var(--suminia-navy);
+  }
+  &.is-delivered {
+    #{$propiedad}: var(--bs-success);
+  }
+  &.is-cancelled {
+    #{$propiedad}: var(--bs-secondary);
+  }
+  &.is-rejected {
+    #{$propiedad}: var(--bs-danger);
+  }
+}
+
+.buyer-purchase-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 4px;
+  font-size: 13px;
+  font-weight: 600;
+
+  > span {
+    white-space: nowrap;
+  }
+}
+
+/* Un tramo por envio. */
+.buyer-purchase-bar {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: block;
+    flex: 1;
+    height: 6px;
+    border-radius: var(--suminia-radio-control);
+    background-color: $border-color;
+    @include color-de-etapa(background-color);
+  }
+}
+
+.buyer-purchase-shipments {
+  margin: 8px 0 0;
+  padding: 0 8px 8px;
+  list-style: none;
+}
+
+.buyer-purchase-shipment {
+  display: block;
+  border-radius: 12px;
+  transition: background-color 0.15s;
+
+  & + & {
+    border-top: 1px solid $border-color;
+  }
+
+  &:hover,
+  &.is-open {
+    background-color: rgba(var(--theme-color-rgb), 0.04);
+  }
+}
+
+/* La fila entera es el boton que despliega el envio. */
+.buyer-purchase-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+
+  @media (max-width: 767px) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    .badge {
+      grid-column: 2;
+      justify-self: start;
+    }
+
+    .buyer-purchase-amount {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .buyer-purchase-chevron {
+      grid-column: 3;
+      justify-self: end;
+    }
+  }
+}
+
+.buyer-purchase-chevron {
+  color: $font-light;
+  transition: transform 0.2s;
+
+  .is-open & {
+    transform: rotate(180deg);
+  }
+}
+
+/* El enlace a la ficha del envio, en el color de la marca como las demas
+   acciones de la tarjeta. El gris del boton secundario se leia apagado,
+   como deshabilitado, sobre el fondo de la fila desplegada. */
+.buyer-purchase-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  @include pastilla(34px);
+  border: 1px solid var(--theme-color);
+  background-color: $white;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--theme-color);
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--theme-color);
+    color: $white;
+  }
+}
+
+/* Lo desplegado: los pasos del envio y, al lado, el enlace a su ficha.
+
+   El enlace se alinea con la linea de los puntos y no con el bloque entero:
+   centrado en el bloque caia a la altura de las etiquetas. Los puntos miden
+   18px, de modo que su centro esta a 9px del borde de arriba; el enlace, de
+   34px, sube la diferencia. */
+.buyer-purchase-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  padding: 18px 24px 20px 34px;
+
+  .buyer-purchase-details {
+    margin-top: -8px;
+  }
+
+  .buyer-order-steps {
+    flex: 1;
+  }
+
+  @media (max-width: 767px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    padding-left: 10px;
+    padding-right: 10px;
+
+    .buyer-purchase-details {
+      margin-top: 0;
+    }
+  }
+}
+
+.buyer-purchase-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: $border-color;
+  @include color-de-etapa(background-color);
+}
+
+.buyer-purchase-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  > span {
+    font-size: 13px;
+  }
+
+  .buyer-order-tags {
+    margin-top: 4px;
+  }
+}
+
+.buyer-purchase-label {
+  font-weight: 600;
+  color: var(--theme-color);
+}
+
+.buyer-purchase-amount {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.buyer-purchase-foot {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  small {
+    font-weight: 400;
   }
 }
 
@@ -6388,7 +8146,9 @@ select.form-control,
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
+
 
 .notification-bell {
   position: relative;
@@ -6506,25 +8266,85 @@ select.form-control,
     background-color: $light-blue;
   }
 
-  /* Lo no leido, con un punto a la izquierda y el titulo en negrita. */
+  /* El punto de la izquierda es del color de la prioridad, leido o no: lo
+     critico se distingue de un vistazo. Lo no leido, con fondo y el titulo
+     en negrita. */
+  --notification-priority: var(--theme-color);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 17px;
+    left: 13px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--notification-priority);
+  }
+
+  &.is-critical {
+    --notification-priority: #e03a2f;
+  }
+
+  &.is-high {
+    --notification-priority: #e8890c;
+  }
+
+  &.is-low {
+    --notification-priority: #9aa3ad;
+  }
+
   &.is-unread {
     background-color: rgba(var(--theme-color-rgb), 0.04);
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: 18px;
-      left: 13px;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background-color: var(--theme-color);
-    }
 
     .notification-title {
       font-weight: 600;
     }
   }
+}
+
+/* El icono del desenlace ocupa el lugar del punto de prioridad. */
+.notification-item.has-icon {
+  &::before {
+    display: none;
+  }
+
+  .notification-icon {
+    position: absolute;
+    top: 13px;
+    left: 9px;
+
+    &.is-success {
+      color: var(--chart-tone-3);
+    }
+
+    &.is-danger {
+      color: #e03a2f;
+    }
+  }
+}
+
+/* Categoria, prioridad y "Nuevo", sobre el titulo. */
+.notification-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.notification-priority {
+  color: var(--notification-priority);
+  font-weight: 600;
+}
+
+.notification-new {
+  padding: 1px 7px;
+  border-radius: var(--suminia-radio-control);
+  background-color: rgba($theme-font-color, 0.07);
+  color: $theme-font-color;
+  font-weight: 600;
 }
 
 .notification-title {
@@ -6541,6 +8361,159 @@ select.form-control,
 .notification-time {
   font-size: 12px;
 }
+
+/* ---------------------------------------------------------------------------
+   Las vistas del panel de notificaciones: Todas, Prioritarias, No leidas.
+
+   Tienen la forma de las etiquetas de filtro del resto de la app —pastilla,
+   borde suave— y la elegida se pinta con el azul de la marca, como se pinta
+   lo seleccionado en todo el sitio.
+   --------------------------------------------------------------------------- */
+
+.notification-tag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  @include pastilla(34px);
+  border: 1px solid $border-color;
+  background-color: $white;
+  color: $theme-font-color;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    border-color: var(--theme-color);
+    color: var(--theme-color);
+  }
+
+  &.is-active {
+    border-color: var(--theme-color);
+    background-color: var(--theme-color);
+    color: $white;
+  }
+}
+
+/* El panel de la campana, abierto bajo ella y alineado a su borde derecho. */
+.notification-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1030;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  background-color: $white;
+  animation: notification-popover-in 0.16s ease-out both;
+
+  .notification-list {
+    max-height: min(420px, calc(100vh - 360px));
+  }
+}
+
+@keyframes notification-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Contadores, vistas y listas de filtro, entre la cabecera y los avisos. */
+.notification-panel-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba($theme-font-color, 0.07);
+}
+
+.notification-counters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.notification-counter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid rgba($theme-font-color, 0.08);
+  border-radius: var(--suminia-radio-caja);
+
+  span {
+    font-size: 11.5px;
+    color: rgba($theme-font-color, 0.65);
+  }
+
+  strong {
+    font-size: 18px;
+    line-height: 1.2;
+    color: $theme-font-color;
+  }
+
+  &.is-critical strong {
+    color: #e03a2f;
+  }
+
+  &.is-high strong {
+    color: #e8890c;
+  }
+}
+
+.notification-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .notification-tag {
+    height: 30px;
+    @include pastilla(30px);
+    font-size: 12.5px;
+  }
+}
+
+.notification-selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  select.form-control {
+    height: 34px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 12.5px;
+  }
+}
+
+.notification-menu-foot {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid rgba($theme-font-color, 0.07);
+  background: none;
+  color: var(--theme-color);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+
+  &:hover {
+    background-color: $light-blue;
+    color: var(--theme-color);
+  }
+}
+
 
 /* ==========================================================================
    El dinero del pedido: pago, factura, historial
@@ -6851,21 +8824,267 @@ select.form-control,
   margin-top: 16px;
 }
 
-/* El envio y el total con envio, debajo del resumen del carrito en el
-   checkout. Mientras se recalcula para otra sede, se atenua. */
-.shipping-preview {
-  margin-top: 10px;
-  padding-top: 10px;
+/* El resumen del pedido, un bloque por envio: su costo, su entrega y lo que
+   le falta para el envio gratuito. Mientras se recalcula para otra sede, se
+   atenua. */
+.order-summary {
+  &.is-loading {
+    opacity: 0.55;
+  }
+}
+
+.order-summary-city,
+.order-summary-note {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+
+.shipment-list {
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+/* `li { display: inline-block }` es global en el tema. */
+.shipment {
+  display: block;
+  padding: 12px 0;
+  border-bottom: 1px solid $border-color;
+
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
+.shipment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+
+  svg {
+    flex: 0 0 auto;
+    color: var(--theme-color);
+  }
+
+  strong {
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+}
+
+.shipment-cost {
+  margin-left: auto;
+  font-weight: 600;
+  color: $theme-font-color;
+
+  &.is-free {
+    color: var(--chart-tone-3);
+  }
+}
+
+/* Sangradas bajo el nombre del envio, a la altura del texto y no del icono. */
+.shipment-meta {
+  margin: 2px 0 0 24px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.shipment-free {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 24px;
+  font-size: 12.5px;
+  color: var(--chart-tone-3);
+}
+
+.shipment-progress {
+  margin: 10px 0 0 24px;
+
+  p {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: $theme-font-color;
+  }
+}
+
+.shipment-progress-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--suminia-radio-control);
+  background-color: rgba($theme-font-color, 0.08);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--chart-tone-3);
+    transition: width 0.4s ease;
+  }
+}
+
+.shipment-progress-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+
+/* En el grupo del carrito, entre las lineas y el subtotal. */
+.cart-group-shipping {
+  padding: 12px 16px;
   border-top: 1px solid $border-color;
 
-  li small {
-    margin-top: 2px;
-    font-size: 12px;
-    color: #b26a00;
+  .shipment-free,
+  .shipment-progress {
+    margin: 0;
+  }
+
+  .shipment-progress-bar {
+    max-width: 420px;
+  }
+
+  .shipment-progress-scale {
+    max-width: 420px;
+  }
+}
+
+.shipment-progress-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--theme-color);
+}
+
+/* "Completa tu pedido": el panel con los productos que salen en el mismo
+   envio. */
+.complete-shipment-intro {
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+
+.complete-shipment-status {
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $light-blue;
+
+  p {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    color: $theme-font-color;
+  }
+
+  .shipment-free {
+    margin: 0;
+    color: var(--chart-tone-3);
   }
 
   &.is-loading {
     opacity: 0.55;
+  }
+}
+
+.complete-shipment-subhead {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.complete-shipment-totals {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid $border-color;
+}
+
+/* `li { display: inline-block }` es global en el tema. */
+.eligible-list {
+  margin: 0;
+  padding: 0;
+}
+
+.eligible-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid $border-color;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  .btn {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}
+
+.eligible-item-image {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+  background-color: #fff;
+  color: rgba($theme-font-color, 0.4);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.eligible-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+
+  strong {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+
+  small {
+    font-size: 12px;
+  }
+
+  span {
+    margin-top: 2px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+}
+
+/* En la tarjeta del catalogo: el producto suma al envio gratuito de un envio
+   del carrito. */
+.catalog-card-shipment {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--chart-tone-3);
+
+  svg {
+    flex: 0 0 auto;
+    margin-top: 2px;
   }
 }
 
@@ -8293,6 +10512,105 @@ ul.availability-items {
   }
 }
 
+/* La franja de avance arriba de cada subseccion de Mi empresa: los pasos en
+   una linea, como pastillas que llevan a su pagina. La abierta se marca con el
+   color del tema; las completas, con el verde del avance. */
+ul.registration-steps.is-compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+
+  li {
+    display: block;
+  }
+
+  a {
+    @include pastilla(32px);
+    padding-top: 0;
+    padding-bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    border-radius: var(--suminia-radio-control);
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba($theme-font-color, 0.75);
+
+    svg {
+      color: #b45309;
+    }
+
+    &.is-done svg {
+      color: var(--chart-tone-3);
+    }
+
+    /* Lo que falta se marca como en el resto de la app —el campo o el
+       documento por completar—: borde ambar y fondo crema. Un circulo vacio
+       se leia como casilla sin marcar, no como algo por resolver. */
+    &.is-pending {
+      border-color: #e0a94a;
+      background-color: #fffaf0;
+    }
+
+    &.is-current {
+      border-color: var(--theme-color);
+      background-color: rgba(var(--theme-color-rgb), 0.06);
+      color: var(--theme-color);
+    }
+  }
+}
+
+/* Lo que hay que hacer y, mientras no se ha enviado, el boton de la
+   solicitud de validacion, en la misma linea. */
+.registration-progress-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+
+  .registration-progress-note {
+    margin: 0;
+  }
+}
+
+.registration-progress-note {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+}
+
+/* La confirmacion del registro completo y enviado: centrada bajo la barra,
+   con el verde del avance, como cierre del tramite. */
+.registration-complete {
+  margin: 20px 0 4px;
+  text-align: center;
+
+  > svg {
+    margin-bottom: 10px;
+    color: var(--chart-tone-3);
+  }
+
+  h3 {
+    margin-bottom: 8px;
+    font-size: 17px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+
+  p {
+    max-width: 560px;
+    margin: 0 auto 10px;
+    font-size: 14px;
+  }
+
+  .btn {
+    margin-top: 6px;
+  }
+}
+
 /* El tema pone todo li en linea. */
 ul.registration-steps {
   display: flex;
@@ -8624,25 +10942,8 @@ ul.status-history {
 /* La vista previa del producto, encima del formulario: la ficha que vera el
    comprador, con las clases de la ficha publica, y debajo los datos internos.
    Con margen arriba y abajo; si no cabe, se desplaza por dentro. */
-.product-preview-modal {
-  &.modal-dialog {
-    margin-top: 40px;
-    margin-bottom: 40px;
-  }
-
-  .modal-content {
-    max-height: calc(100vh - 80px);
-    border-radius: var(--suminia-radio-modal);
-  }
-
-  .modal-body {
-    padding: 0 32px 8px;
-  }
-
-  .product-preview-note {
-    margin-bottom: 20px;
-  }
-
+/* La vista previa del producto, ultimo paso de su formulario. */
+.product-preview {
   /* Donde ira la foto: la misma proporcion que la galeria, con el borde
      punteado de lo que todavia no esta. */
   /* Mas pequeña que en la ficha: aqui solo dice donde va la foto, y a tamaño
@@ -8686,10 +10987,6 @@ ul.status-history {
   .is-empty {
     font-weight: 400;
     color: rgba($theme-font-color, 0.45);
-  }
-
-  .modal-footer {
-    padding: 12px 32px 24px;
   }
 }
 
@@ -8750,6 +11047,48 @@ ul.status-history {
 
   @media (max-width: 767px) {
     grid-template-columns: 1fr;
+  }
+}
+
+/* El aviso de que los documentos se pueden arrastrar, bajo la introduccion
+   de la ventana. */
+.document-drop-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 16px;
+  font-size: 13px;
+  color: var(--theme-color);
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+/* El recuadro para agregar un estudio: punteado, porque ademas de llenarse
+   acepta el archivo soltado encima. */
+.study-dropzone {
+  padding: 14px 16px;
+  border: 1px dashed $border-color;
+  border-radius: var(--suminia-radio-caja);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  .study-dropzone-hint {
+    display: block;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: rgba($theme-font-color, 0.6);
+  }
+
+  &.is-dragover {
+    border-color: var(--theme-color);
+    background-color: rgba(var(--theme-color-rgb), 0.05);
+
+    .study-dropzone-hint {
+      color: var(--theme-color);
+    }
   }
 }
 
@@ -8896,5 +11235,1784 @@ legend.form-label {
   .modal-footer {
     padding-top: 14px;
     border-top: 1px solid $border-color;
+  }
+}
+
+
+/* ===========================================================================
+   Blog — panel de edicion
+   =========================================================================== */
+
+/* La barra del editor: volver, el titulo con su estado y las acciones. */
+.blog-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+
+  .blog-editor-bar-title {
+    flex: 1 1 280px;
+    min-width: 0;
+
+    strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .blog-editor-bar-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-top: 4px;
+    font-size: 13px;
+  }
+
+  .blog-editor-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* El estado del guardado: discreto mientras todo va bien, en color cuando
+   hay algo que atender. */
+.blog-save-state {
+  font-size: 13px;
+  color: rgba($theme-font-color, 0.6);
+
+  &.is-pending,
+  &.is-saving {
+    color: #b26a00;
+  }
+
+  &.is-error,
+  &.is-conflict {
+    color: #c62828;
+  }
+}
+
+/* Formulario y vista previa lado a lado. La vista previa se queda a la vista
+   al bajar por el formulario. */
+.blog-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 1199px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.blog-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.blog-code-editor {
+  border: 1px solid $border-color;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 13px;
+
+  &.is-loading {
+    height: 560px;
+    background-color: $light-blue;
+  }
+}
+
+.blog-live-preview {
+  position: sticky;
+  top: 20px;
+  padding: 0;
+  background-color: $white;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  overflow: hidden;
+
+  .blog-live-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid $border-color;
+    font-size: 13px;
+  }
+
+  .blog-live-preview-widths {
+    display: inline-flex;
+    gap: 4px;
+
+    button {
+      display: inline-flex;
+      padding: 6px 9px;
+      border: 1px solid transparent;
+      border-radius: var(--suminia-radio-control);
+      background: none;
+      color: rgba($theme-font-color, 0.6);
+      cursor: pointer;
+
+      &.active {
+        border-color: $border-color;
+        background-color: $light-blue;
+        color: var(--theme-color);
+      }
+    }
+  }
+
+  .blog-live-preview-error {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 12px 16px 0;
+    font-size: 13px;
+  }
+
+  .blog-live-preview-frame {
+    display: flex;
+    justify-content: center;
+    padding: 12px;
+    background-color: $light-blue;
+
+    iframe {
+      width: 100%;
+      height: calc(100vh - 170px);
+      min-height: 520px;
+      border: 1px solid $border-color;
+      border-radius: 8px;
+      background-color: $white;
+      transition: width 0.2s ease;
+    }
+
+    &.is-mobile iframe {
+      width: 390px;
+      max-width: 100%;
+    }
+  }
+}
+
+/* Portada: vacia, un area grande para elegirla; con imagen, la miniatura y
+   su texto alternativo al lado. */
+.blog-cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 28px 16px;
+  border: 1px dashed $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $light-blue;
+  color: $theme-font-color;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--theme-color);
+  }
+}
+
+.blog-cover-field {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+
+  img {
+    width: 200px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid $border-color;
+  }
+
+  .blog-cover-field-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .blog-cover-field-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  @media (max-width: 575px) {
+    flex-direction: column;
+
+    img {
+      width: 100%;
+    }
+  }
+}
+
+.blog-tags-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  .form-control {
+    flex: 1 1 200px;
+  }
+}
+
+.blog-slug-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Plantillas: tarjetas que se eligen, con un boceto de como se ordena la
+   pagina. */
+.blog-template-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+
+  @media (max-width: 767px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.blog-template-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  color: $theme-font-color;
+  text-align: left;
+  cursor: pointer;
+
+  &.is-selected {
+    border-color: var(--theme-color);
+    box-shadow: 0 0 0 1px var(--theme-color);
+  }
+
+  small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+
+.blog-template-sketch {
+  display: grid;
+  gap: 5px;
+  height: 64px;
+  padding: 8px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  background-color: $light-blue;
+
+  i {
+    display: block;
+    border-radius: 3px;
+    background-color: rgba(var(--theme-color-rgb), 0.25);
+  }
+
+  &.sketch-classic {
+    grid-template-rows: 8px 1fr 8px;
+    padding-inline: 28px;
+  }
+
+  &.sketch-magazine {
+    grid-template-rows: 1fr 8px 8px;
+  }
+
+  &.sketch-guide {
+    grid-template-columns: 1fr 3fr;
+    grid-template-rows: 1fr 1fr;
+
+    i:first-child {
+      grid-row: span 2;
+    }
+  }
+}
+
+.blog-accent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.blog-accent-picker {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+  background-color: $white;
+  cursor: pointer;
+}
+
+.blog-accent-swatch {
+  width: 26px;
+  height: 26px;
+  border: 2px solid $white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px $border-color;
+  cursor: pointer;
+
+  &.is-selected {
+    box-shadow: 0 0 0 2px $theme-font-color;
+  }
+}
+
+/* Comprobaciones SEO: una por linea, con su indicacion debajo cuando falla. */
+.blog-seo-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid $border-color;
+    font-size: 14px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    &.is-ok svg {
+      color: #2e7d32;
+    }
+
+    &.is-missing svg {
+      color: #c62828;
+    }
+  }
+}
+
+.blog-seo-score {
+  font-weight: 600;
+}
+
+/* Como se veria el resultado en Google. */
+.blog-serp-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 600px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+  font-family: Arial, sans-serif;
+
+  .blog-serp-url {
+    font-size: 12px;
+    color: #4d5156;
+  }
+
+  .blog-serp-title {
+    font-size: 19px;
+    line-height: 1.3;
+    color: #1a0dab;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .blog-serp-description {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #4d5156;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* Casilla o radio con su texto: el texto se alinea con la primera linea. */
+.blog-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+
+  .form-check-input {
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+}
+
+.blog-publish-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.blog-problem-list {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  list-style: disc;
+
+  li {
+    display: list-item;
+  }
+}
+
+.blog-revision-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: block;
+    border-bottom: 1px solid $border-color;
+  }
+
+  button {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    width: 100%;
+    padding: 12px 4px;
+    border: 0;
+    background: none;
+    color: $theme-font-color;
+    text-align: left;
+    cursor: pointer;
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 3px;
+      color: rgba($theme-font-color, 0.5);
+    }
+
+    &.is-selected strong {
+      color: var(--theme-color);
+    }
+  }
+
+  .blog-revision-detail {
+    padding: 0 4px 14px 29px;
+    font-size: 13px;
+
+    p {
+      margin: 4px 0 0;
+    }
+  }
+}
+
+/* ===========================================================================
+   Blog — sitio publico
+   =========================================================================== */
+
+.blog-index-head {
+  max-width: 720px;
+  margin-bottom: 20px;
+
+  h1 {
+    font-size: calc(26px + 0.6vw);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+}
+
+.blog-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+
+  @media (max-width: 991px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 575px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.blog-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  color: $theme-font-color;
+  overflow: hidden;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+
+  &:hover {
+    color: $theme-font-color;
+    box-shadow: 0 10px 28px rgba(13, 46, 92, 0.1);
+    transform: translateY(-2px);
+  }
+
+  /* La foto va en absoluto dentro de la caja. En el flujo, una imagen mas
+     alta que 16:9 estiraba la caja —aspect-ratio es un minimo cuando el
+     contenido no cabe— y cada tarjeta de la fila salia con su propia altura. */
+  .blog-card-cover {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background-color: $light-blue;
+    color: rgba($theme-font-color, 0.35);
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .blog-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+  }
+
+  .blog-card-category {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--theme-color);
+  }
+
+  .blog-card-title {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+
+  .blog-card-excerpt {
+    font-size: 14px;
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .blog-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    font-size: 13px;
+  }
+}
+
+/* El tiempo de lectura en pastilla: el azul de la marca sobre su tinte, como
+   la categoria elegida en los filtros. */
+.blog-reading-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  @include pastilla(26px);
+  background-color: color-mix(in srgb, var(--theme-color) 10%, #fff);
+  color: var(--theme-color);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.blog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.blog-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: rgba($theme-font-color, 0.7);
+}
+
+.blog-related {
+  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px solid $border-color;
+
+  h2 {
+    font-size: 22px;
+    margin-bottom: 20px;
+  }
+}
+
+.blog-preview-waiting {
+  padding: 40px 20px;
+  text-align: center;
+}
+
+/* --- El articulo, en sus tres plantillas --- */
+
+.blog-article {
+  --article-accent: var(--theme-color);
+  color: $theme-font-color;
+
+  .article-column {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .article-head {
+    margin-bottom: 24px;
+  }
+
+  .article-category {
+    display: inline-block;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--article-accent);
+  }
+
+  .article-title {
+    font-size: calc(28px + 0.9vw);
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 14px;
+  }
+
+  .article-excerpt {
+    font-size: 19px;
+    line-height: 1.55;
+    color: rgba($theme-font-color, 0.75);
+    margin-bottom: 14px;
+  }
+
+  .article-byline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 0;
+    margin: 0;
+    font-size: 14px;
+
+    span + span:not(.blog-reading-time)::before {
+      content: '·';
+      margin: 0 8px;
+    }
+
+    .blog-reading-time {
+      margin-left: 12px;
+    }
+  }
+
+  .article-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--suminia-radio-caja);
+    margin-bottom: 32px;
+  }
+
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Revista: la portada ocupa el ancho y el titulo va encima, sobre un
+     degradado que lo hace legible con cualquier foto. */
+  &.template-magazine {
+    .article-hero {
+      position: relative;
+      margin-bottom: 36px;
+      border-radius: var(--suminia-radio-caja);
+      overflow: hidden;
+      background-color: var(--suminia-navy);
+
+      .article-cover {
+        aspect-ratio: 21 / 9;
+        margin: 0;
+        border-radius: 0;
+      }
+    }
+
+    .article-hero-text {
+      position: absolute;
+      inset: auto 0 0;
+      padding: 32px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
+      color: $white;
+
+      .article-title,
+      .article-excerpt,
+      .article-byline {
+        color: $white;
+      }
+
+      /* Sobre la foto, la pastilla pasa a blanco translucido: el tinte azul
+         no se leeria sobre el degradado oscuro. */
+      .blog-reading-time {
+        background-color: rgba($white, 0.18);
+        color: $white;
+      }
+
+      .article-category {
+        color: $white;
+        background-color: var(--article-accent);
+        padding: 3px 10px;
+        border-radius: var(--suminia-radio-control);
+      }
+    }
+
+    /* Sin portada, el texto va sobre el color de la marca. */
+    .article-hero:not(:has(.article-cover)) .article-hero-text {
+      position: static;
+    }
+
+    @media (max-width: 767px) {
+      .article-cover {
+        aspect-ratio: 4 / 3;
+      }
+
+      .article-hero-text {
+        padding: 20px;
+
+        .article-excerpt {
+          display: none;
+        }
+      }
+    }
+  }
+
+  /* Guia: indice fijo a la izquierda y el texto a la derecha. */
+  &.template-guide {
+    .article-guide {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 40px;
+      max-width: 1100px;
+      margin: 0 auto;
+
+      @media (max-width: 991px) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+    }
+
+    .article-guide-aside {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+    }
+
+    .article-head {
+      max-width: 1100px;
+    }
+  }
+
+  .article-toc {
+    padding: 16px 18px;
+    margin-bottom: 24px;
+    border-left: 3px solid var(--article-accent);
+    background-color: $light-blue;
+    border-radius: 0 8px 8px 0;
+
+    .article-toc-title {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    ol {
+      margin: 0;
+      padding-left: 18px;
+      list-style: decimal;
+    }
+
+    li {
+      display: list-item;
+      padding: 3px 0;
+      font-size: 14px;
+    }
+
+    a {
+      color: $theme-font-color;
+
+      &:hover {
+        color: var(--article-accent);
+      }
+    }
+  }
+}
+
+/* El cuerpo del articulo. Estilos de lectura de base; el CSS propio del
+   articulo, confinado a esta misma clase, puede cambiarlos.
+
+   El tema declara li { display: inline-block } para todo el documento: aqui
+   las listas vuelven a ser listas. */
+.article-html {
+  font-size: 17px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+
+  p,
+  ul,
+  ol,
+  blockquote,
+  figure,
+  table,
+  pre,
+  details {
+    margin: 0 0 1.25em;
+  }
+
+  h2 {
+    font-size: 1.6em;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 1.8em 0 0.6em;
+    scroll-margin-top: 90px;
+  }
+
+  h3 {
+    font-size: 1.3em;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 1.5em 0 0.5em;
+    scroll-margin-top: 90px;
+  }
+
+  h4 {
+    font-size: 1.1em;
+    font-weight: 600;
+    margin: 1.3em 0 0.4em;
+  }
+
+  a {
+    color: var(--article-accent, var(--theme-color));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.4em;
+  }
+
+  ul {
+    list-style: disc;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  li {
+    display: list-item;
+    margin-bottom: 0.4em;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+  }
+
+  iframe {
+    max-width: 100%;
+    border: 0;
+    border-radius: 8px;
+  }
+
+  figcaption {
+    margin-top: 6px;
+    font-size: 14px;
+    color: rgba($theme-font-color, 0.65);
+    text-align: center;
+  }
+
+  blockquote {
+    padding: 4px 0 4px 18px;
+    border-left: 3px solid var(--article-accent, var(--theme-color));
+    font-style: italic;
+    color: rgba($theme-font-color, 0.8);
+  }
+
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 15px;
+
+    th,
+    td {
+      padding: 8px 12px;
+      border: 1px solid $border-color;
+      text-align: left;
+    }
+
+    th {
+      background-color: $light-blue;
+    }
+  }
+
+  pre,
+  code {
+    font-size: 0.9em;
+    background-color: $light-blue;
+    border-radius: 6px;
+  }
+
+  code {
+    padding: 1px 5px;
+  }
+
+  pre {
+    padding: 14px;
+    overflow-x: auto;
+
+    code {
+      padding: 0;
+    }
+  }
+
+  details {
+    padding: 12px 16px;
+    border: 1px solid $border-color;
+    border-radius: 8px;
+
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+  }
+
+  hr {
+    margin: 2em 0;
+    border: 0;
+    border-top: 1px solid $border-color;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Editores del blog: formulario y lista lado a lado
+
+   El formulario son dos campos; a lo ancho dejaba media pantalla vacia y la
+   lista arrancaba pegada debajo. En columna estrecha los campos van uno sobre
+   otro, y la lista se queda con el resto del ancho. Por debajo de 1200px se
+   apilan, con el mismo hueco que separa dos paneles.
+   --------------------------------------------------------------------------- */
+.blog-editors-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+
+  @media (max-width: 1199px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-panel {
+    margin: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Blog: el articulo en panel lateral
+
+   Entra desde la derecha sobre la lista, con un velo que la oscurece y que
+   cierra al pulsarlo. Ancho de lectura —el texto del articulo mide 760px— mas
+   el aire del panel; en movil ocupa la pantalla entera. El radio es el de los
+   modales, solo en el borde que queda a la vista.
+   --------------------------------------------------------------------------- */
+.blog-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+
+  .blog-drawer-veil {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(13, 46, 92, 0.45);
+    animation: blog-drawer-fade 0.26s ease both;
+  }
+
+  .blog-drawer-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(880px, 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: $white;
+    border-radius: var(--suminia-radio-modal) 0 0 var(--suminia-radio-modal);
+    box-shadow: -18px 0 48px rgba(13, 46, 92, 0.18);
+    animation: blog-drawer-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+    @media (max-width: 575px) {
+      border-radius: 0;
+    }
+  }
+
+  /* La barra se queda arriba mientras se lee: cerrar siempre esta a mano. */
+  .blog-drawer-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 24px;
+    background-color: rgba($white, 0.94);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid $border-color;
+  }
+
+  .blog-drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid $border-color;
+    border-radius: var(--suminia-radio-control);
+    background-color: $white;
+    color: $theme-font-color;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background-color: $light-blue;
+    }
+  }
+
+  .blog-drawer-body {
+    padding: 28px 40px 48px;
+
+    @media (max-width: 575px) {
+      padding: 20px 18px 36px;
+    }
+  }
+
+  /* Dentro del panel no hay ancho para el indice al lado del texto: en la
+     plantilla guia pasa arriba, como en una pantalla estrecha. */
+  .blog-article.template-guide .article-guide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .blog-article.template-guide .article-guide-aside {
+    position: static;
+  }
+
+  .blog-related .blog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    @media (max-width: 575px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &.is-closing {
+    pointer-events: none;
+
+    .blog-drawer-veil {
+      animation: blog-drawer-fade-out 0.26s ease both;
+    }
+
+    .blog-drawer-panel {
+      animation: blog-drawer-out 0.26s ease-in both;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blog-drawer-veil,
+    .blog-drawer-panel {
+      animation-duration: 0.01s !important;
+    }
+  }
+}
+
+.blog-drawer-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  .sk-cover {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--suminia-radio-caja);
+  }
+
+  .sk-title {
+    height: 28px;
+    width: 75%;
+  }
+
+  .sk-line {
+    height: 14px;
+  }
+
+  .sk-short {
+    height: 14px;
+    width: 40%;
+  }
+}
+
+.blog-drawer-empty {
+  padding: 40px 0;
+  text-align: center;
+
+  h2 {
+    font-size: 20px;
+    margin-bottom: 8px;
+  }
+}
+
+@keyframes blog-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes blog-drawer-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes blog-drawer-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes blog-drawer-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* La bienvenida del Resumen mientras la empresa llena su registro. Fondo
+   marino con botones claros, como las laminas del manual de marca: es la
+   unica superficie oscura del panel, y por eso se reserva para esto. */
+.welcome-banner {
+  margin-bottom: 20px;
+  padding: 22px 26px;
+  border-radius: var(--suminia-radio-caja);
+  background-color: var(--suminia-navy);
+  color: $white;
+
+  .welcome-banner-eyebrow {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--suminia-teal-light);
+  }
+
+  h2 {
+    margin-bottom: 16px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: $white;
+    text-transform: none;
+  }
+
+}
+
+.welcome-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  .btn {
+    @include pastilla(38px);
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: var(--suminia-radio-control);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .welcome-banner-primary {
+    border: 1px solid $white;
+    background-color: $white;
+    color: var(--suminia-navy);
+
+    &:hover {
+      background-color: rgba($white, 0.9);
+      color: var(--suminia-navy);
+    }
+  }
+
+  .welcome-banner-secondary {
+    border: 1px solid rgba($white, 0.55);
+    background-color: transparent;
+    color: $white;
+
+    &:hover {
+      border-color: $white;
+      background-color: rgba($white, 0.08);
+      color: $white;
+    }
+  }
+}
+
+/* El video del recorrido, abajo a la izquierda y por encima de todo; al
+   ampliarlo pasa al centro sobre un velo. */
+.video-dock {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 1060;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+  /* Es un `<section>`: sin esto hereda los 70px del reset del tema. */
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  box-shadow: 0 12px 40px rgba(13, 46, 92, 0.22);
+
+  &.is-expanded {
+    left: 50%;
+    bottom: 50%;
+    width: min(960px, calc(100vw - 48px));
+    border-radius: var(--suminia-radio-modal);
+    transform: translate(-50%, 50%);
+  }
+}
+
+.video-dock-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1055;
+  background-color: rgba(13, 46, 92, 0.45);
+}
+
+.video-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid $border-color;
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+}
+
+.video-dock-actions {
+  display: flex;
+  gap: 6px;
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+}
+
+.video-dock-screen {
+  aspect-ratio: 16 / 9;
+  background-color: var(--suminia-navy);
+
+  video {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.video-dock-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 16px;
+  font-size: 13px;
+  text-align: center;
+  color: rgba($white, 0.8);
+}
+
+/* Opciones de una sola eleccion que no caben en una linea —la cobertura, la
+   modalidad de envio—: una debajo de otra. `.yes-no` las pone en fila, que
+   sirve para dos respuestas cortas. */
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  /* La explicacion de cada opcion, debajo de su nombre. */
+  .form-check-label small {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+}
+
+/* Lo que leera el comprador, mientras el proveedor configura su cobertura:
+   el mismo texto de la ficha del producto. */
+.buyer-preview {
+  padding: 14px 18px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background: #f7f9fc;
+
+  .buyer-preview-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6c757d;
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  p + p {
+    margin-top: 4px;
+  }
+}
+
+/* Lugares elegidos de la lista del DANE: las etiquetas arriba y, debajo, los
+   desplegables con su boton. */
+.place-picker {
+  .place-picker-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .place-picker-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+
+    .form-control {
+      flex: 1;
+      min-width: 200px;
+      max-width: 320px;
+    }
+  }
+}
+
+/* ==========================================================================
+   Catalogo: panel de filtros a la izquierda y resultados a la derecha
+   ========================================================================== */
+
+.store-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 991px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+/* En escritorio el panel acompaña al bajar; en movil se abre con el boton
+   "Filtros", encima de los resultados. */
+.store-sidebar {
+  position: sticky;
+  top: 20px;
+
+  @media (max-width: 991px) {
+    position: static;
+    display: none;
+
+    &.is-open {
+      display: block;
+    }
+  }
+}
+
+.catalog-filters {
+  padding: 16px 18px 6px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+}
+
+.catalog-filters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+
+.catalog-filter-group {
+  padding: 14px 0;
+  border-top: 1px solid $border-color;
+
+  &:first-of-type {
+    border-top: 0;
+  }
+
+  h4 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+}
+
+/* `li { display: inline-block }` es global en el tema. */
+.catalog-filter-options {
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 0;
+  }
+
+  .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  label {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: $theme-font-color;
+    cursor: pointer;
+  }
+}
+
+.catalog-filter-count {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: rgba($theme-font-color, 0.55);
+}
+
+/* Acciones de texto: "Ver todas", "Limpiar filtros". */
+.catalog-filter-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--theme-color);
+}
+
+.store-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.store-filters-toggle {
+  @media (min-width: 992px) {
+    display: none;
+  }
+}
+
+.store-toolbar-count {
+  font-size: 13.5px;
+}
+
+.store-toolbar-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 auto;
+  font-size: 13.5px;
+  white-space: nowrap;
+
+  .form-control {
+    width: 180px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 13.5px;
+  }
+}
+
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  .catalog-filter-more {
+    margin: 0 0 0 4px;
+  }
+}
+
+.store-chip {
+  @include pastilla(30px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  border: 1px solid rgba($theme-font-color, 0.15);
+  background-color: $light-blue;
+  font-size: 12.5px;
+  color: $theme-font-color;
+
+  svg {
+    color: rgba($theme-font-color, 0.6);
+  }
+
+  &:hover svg {
+    color: $theme-font-color;
+  }
+}
+
+.store-empty {
+  padding: 32px 0;
+  text-align: center;
+
+  p {
+    margin-bottom: 12px;
+  }
+}
+
+/* Con IVA / Sin IVA, junto al titulo del catalogo. Dos botones en una
+   pastilla: se lee como un interruptor, no como dos acciones. */
+.price-tax-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-control);
+  background: #fff;
+
+  button {
+    @include pastilla(32px);
+    height: 32px;
+    border: 0;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: $font-light;
+
+    &.is-active {
+      background: var(--theme-color);
+      color: #fff;
+    }
+  }
+}
+
+.catalog-card .catalog-card-tax {
+  font-size: 12px;
+}
+
+/* "Entregar en", en la cabecera de la tienda junto a las categorias. Es a
+   donde se compra: todo lo de envio del catalogo se calcula para esa sede. */
+.delivery-city {
+  margin-left: 18px;
+
+  .delivery-city-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    color: $theme-font-color;
+    text-align: left;
+
+    > svg:first-child {
+      flex-shrink: 0;
+      color: var(--theme-color);
+    }
+
+    > svg:last-child {
+      color: $font-light;
+    }
+  }
+
+  .delivery-city-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+
+    small {
+      font-size: 12px;
+    }
+
+    strong {
+      max-width: 220px;
+      overflow: hidden;
+      font-size: 14px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .delivery-city-menu {
+    min-width: 300px;
+    padding: 12px;
+    border: 1px solid $border-color;
+    border-radius: var(--suminia-radio-caja);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  }
+
+  .delivery-city-title {
+    margin: 0 0 8px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
+
+  /* El tema pone `li { display: inline-block }` en todo el documento. */
+  .delivery-city-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: block;
+    }
+  }
+
+  .delivery-city-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    text-align: left;
+
+    span {
+      display: flex;
+      flex-direction: column;
+    }
+
+    strong {
+      font-size: 14px;
+      color: $theme-font-color;
+    }
+
+    small {
+      font-size: 12.5px;
+    }
+
+    &:hover,
+    &.is-active {
+      background: rgba(var(--theme-color-rgb), 0.08);
+    }
+
+    svg {
+      flex-shrink: 0;
+      color: var(--theme-color);
+    }
+  }
+
+  .delivery-city-manage {
+    display: block;
+    margin-top: 8px;
+    padding: 8px 10px 2px;
+    border-top: 1px solid $border-color;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--theme-color);
+  }
+
+  @media (max-width: 991px) {
+    display: none;
   }
 }

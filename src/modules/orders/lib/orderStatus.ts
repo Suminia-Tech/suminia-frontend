@@ -2,6 +2,7 @@ import type {
   ClaimReason,
   Order,
   OrderEventType,
+  OrderNoteCategory,
   OrderStatus,
   PaymentMethod,
   SupplierIssue,
@@ -382,7 +383,7 @@ export const buyerStage = (
 
 export const BUYER_STAGE_LABEL: Record<BuyerStage, string> = {
   awaitingPayment: 'Pendiente de pago',
-  received: 'Confirmado',
+  received: 'Recibido',
   preparing: 'En preparación',
   shipped: 'Despachado',
   delivered: 'Entregado',
@@ -411,13 +412,28 @@ export const BUYER_STAGE_HINT: Record<BuyerStage, string> = {
   rejected: 'El proveedor no pudo atenderlo.',
 };
 
-/* Los cuatro pasos que ve el comprador. */
-export const BUYER_TIMELINE: { stage: BuyerStage; label: string }[] = [
-  { stage: 'received', label: 'Confirmado' },
+/* Los cinco pasos que ve el comprador. Cerrado no es una etapa del envio
+   sino el final del despues de la venta: el comprador confirmo que llego
+   bien, o pasaron los dias de reclamo. Por eso vive solo aqui. */
+export type BuyerTimelineStep = 'received' | 'preparing' | 'shipped' | 'delivered' | 'closed';
+
+export const BUYER_TIMELINE: { stage: BuyerTimelineStep; label: string }[] = [
+  { stage: 'received', label: 'Recibido' },
   { stage: 'preparing', label: 'En preparación' },
   { stage: 'shipped', label: 'Despachado' },
   { stage: 'delivered', label: 'Entregado' },
+  { stage: 'closed', label: 'Cerrado' },
 ];
+
+/* Hasta que paso llego el pedido, como indice de BUYER_TIMELINE: -1 si
+   todavia falta el pago, o si se cayo. */
+export const buyerTimelinePosition = (
+  order: Pick<Order, 'status' | 'paymentMethod' | 'paymentStatus' | 'closed'>,
+): number => {
+  if (order.closed) return BUYER_TIMELINE.length - 1;
+  const etapa = buyerStage(order);
+  return BUYER_TIMELINE.findIndex(({ stage }) => stage === etapa);
+};
 
 /* "lunes, 24 de noviembre": la estimada de entrega es un dia, sin hora. */
 export const formatDeliveryDate = (iso: string): string =>
@@ -464,7 +480,7 @@ export const deliveredHint = (order: Order, side: 'buyer' | 'supplier' | 'staff'
    acabaron los dias de reclamo. La frase dice cual. */
 export const closedHint = (order: Order, side: 'buyer' | 'supplier' | 'staff'): string =>
   side === 'buyer' && order.events.some((event) => event.type === 'RECEIVED')
-    ? 'Recibido. Confirmaste que llegó completo y en buenas condiciones: el pedido quedó cerrado.'
+    ? 'Confirmaste que el pedido llegó completo y en buenas condiciones: quedó cerrado.'
     : CLOSED_HINT[side];
 
 /* Las novedades que el comprador puede reportar de una entrega, en el
@@ -477,3 +493,58 @@ export const CLAIM_REASON_LABEL: Record<ClaimReason, string> = {
   DEFECTIVE: 'Producto defectuoso',
   OTHER: 'Otra novedad',
 };
+
+/* ------------------------------------------------------------------------
+   Novedades del pedido
+
+   Dos puertas: lo comercial —lo que mide el servicio del proveedor— y los
+   eventos de calidad o seguridad, que son reportes de vigilancia. Cada
+   novedad lleva su categoria para sacar indicadores por proveedor y por
+   producto. */
+export type OrderNoteKind = 'commercial' | 'quality';
+
+export const ORDER_NOTE_KINDS: Record<
+  OrderNoteKind,
+  { title: string; formTitle: string; description: string; categories: OrderNoteCategory[] }
+> = {
+  commercial: {
+    title: 'Reportar novedad del pedido',
+    formTitle: 'Reportar novedad',
+    description: 'Faltantes, devoluciones, entregas, facturación y otras novedades comerciales.',
+    categories: [
+      'SHORTAGE',
+      'WRONG_PRODUCT',
+      'DAMAGED',
+      'QUALITY_ISSUE',
+      'LOT_EXPIRY',
+      'LATE_DELIVERY',
+      'BILLING',
+      'RETURN',
+      'OTHER',
+    ],
+  },
+  quality: {
+    title: 'Reportar evento de calidad o seguridad',
+    formTitle: 'Reportar evento de calidad o seguridad',
+    description: 'Reportes asociados a farmacovigilancia, tecnovigilancia y reactivovigilancia.',
+    categories: ['PHARMACOVIGILANCE', 'TECHNOVIGILANCE', 'REACTIVOVIGILANCE'],
+  },
+};
+
+export const ORDER_NOTE_CATEGORY_LABEL: Record<OrderNoteCategory, string> = {
+  SHORTAGE: 'Productos faltantes',
+  WRONG_PRODUCT: 'Producto incorrecto',
+  DAMAGED: 'Producto averiado',
+  QUALITY_ISSUE: 'Problema de calidad',
+  LOT_EXPIRY: 'Inconsistencia en lote o vencimiento',
+  LATE_DELIVERY: 'Retraso en la entrega',
+  BILLING: 'Inconsistencia en la facturación',
+  RETURN: 'Solicitud de devolución',
+  OTHER: 'Otro',
+  PHARMACOVIGILANCE: 'Farmacovigilancia (medicamentos)',
+  TECHNOVIGILANCE: 'Tecnovigilancia (dispositivos médicos)',
+  REACTIVOVIGILANCE: 'Reactivovigilancia (reactivos de diagnóstico in vitro)',
+};
+
+export const orderNoteKind = (category: OrderNoteCategory): OrderNoteKind =>
+  ORDER_NOTE_KINDS.quality.categories.includes(category) ? 'quality' : 'commercial';

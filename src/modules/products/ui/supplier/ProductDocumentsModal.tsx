@@ -1,13 +1,13 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent } from 'react';
-import { CheckCircle, ExternalLink, FileText, Trash2, Upload } from 'react-feather';
+import { CheckCircle, Eye, FileText, Trash2, Upload, UploadCloud } from 'react-feather';
 import { toast } from 'react-toastify';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { formatDateTime } from '@/shared/lib/dates';
-import { ConfirmModal } from '@/shared/ui';
+import { ConfirmModal, FileDropZone } from '@/shared/ui';
 
 import { useRemoveDocumentMutation } from '../../api/productsApi';
 import { DOCUMENT_ACCEPT, useDocumentUpload } from '../../hooks/useDocumentUpload';
@@ -90,24 +90,47 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
       return;
     }
 
-    if (await upload(target, file)) {
-      toast.success(`${DOCUMENT_LABEL[target]} cargado`);
+    await subir(target, file);
+  };
+
+  /* El mismo camino para el archivo elegido con el boton y el soltado encima
+     del hueco. Los estudios no: piden tipo y nombre antes del archivo. */
+  const subir = async (type: Exclude<ProductDocumentType, 'STUDY'>, file: File) => {
+    if (await upload(type, file)) {
+      toast.success(`${DOCUMENT_LABEL[type]} cargado`);
     }
   };
 
   /* El nombre y el tipo antes del archivo: un estudio sin ellos seria un
      archivo suelto en la ficha. */
-  const addStudy = () => {
+  const studyReady = () => {
     if (!studyType) {
       setStudyError('Selecciona el tipo de estudio.');
-      return;
+      return false;
     }
     if (!studyTitle.trim()) {
       setStudyError('Indica el nombre del documento.');
-      return;
+      return false;
     }
     setStudyError(null);
-    pick('STUDY');
+    return true;
+  };
+
+  const addStudy = () => {
+    if (studyReady()) pick('STUDY');
+  };
+
+  /* El estudio soltado sobre su recuadro sigue la misma regla: sin tipo ni
+     nombre no se sube, y se dice que falta en vez de perder el archivo en
+     silencio. */
+  const dropStudy = async (file: File) => {
+    clearError();
+    if (!studyReady()) return;
+    if (await upload('STUDY', file, { title: studyTitle.trim(), studyType })) {
+      toast.success('Estudio agregado');
+      setStudyTitle('');
+      setStudyType('');
+    }
   };
 
   const confirmRemove = async () => {
@@ -143,6 +166,13 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
           documentos deben estar completos, legibles y vigentes cuando corresponda. PDF,
           JPG o PNG.
         </p>
+        {/* Arrastrar ya funcionaba, pero nada lo decia: quien no lo sabia
+            buscaba el archivo con el boton cada vez. */}
+        <p className='document-drop-hint'>
+          <UploadCloud size={16} />
+          Puedes arrastrar cada archivo desde tu equipo y soltarlo sobre el documento
+          correspondiente.
+        </p>
 
         {product.status === 'ACTIVE' && (
           <div className='alert alert-warning'>
@@ -161,74 +191,87 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
               const isRequired = required.includes(type);
 
               return (
-                <div
+                <FileDropZone
                   className={`document-slot is-versioned${document ? ' is-filled' : ''}`}
                   key={type}
+                  disabled={uploading !== null}
+                  onFile={(file) => {
+                    clearError();
+                    void subir(type, file);
+                  }}
                 >
-                  <div className='document-slot-row'>
-                  <span className='document-slot-icon'>
-                    {document ? <CheckCircle size={18} /> : <FileText size={18} />}
-                  </span>
+                  {(dragging) => (
+                    <>
+                      <div className='document-slot-row'>
+                        <span className='document-slot-icon'>
+                          {document ? <CheckCircle size={18} /> : <FileText size={18} />}
+                        </span>
 
-                  <div className='document-slot-text'>
-                    {/* Sin "Obligatorio" ni "Opcional": no todo producto tiene
-                        registro sanitario, y la etiqueta confundia mas de lo
-                        que aclaraba. Lo que falte para enviar a revision lo
-                        dice el envio. */}
-                    <div className='document-slot-title'>
-                      <strong>{DOCUMENT_LABEL[type]}</strong>
-                    </div>
-                    <small className='font-light'>
-                      {document
-                        ? `${document.filename ?? 'Documento cargado'} · subido el ${formatDateTime(document.createdAt)}`
-                        : DOCUMENT_HELP[type]}
-                    </small>
-                  </div>
+                        <div className='document-slot-text'>
+                          {/* Sin "Obligatorio" ni "Opcional": no todo producto tiene
+                              registro sanitario, y la etiqueta confundia mas de lo
+                              que aclaraba. Lo que falte para enviar a revision lo
+                              dice el envio. */}
+                          <div className='document-slot-title'>
+                            <strong>{DOCUMENT_LABEL[type]}</strong>
+                          </div>
+                          <small className='font-light'>
+                            {dragging
+                              ? document
+                                ? 'Suelta el archivo para reemplazar el documento.'
+                                : 'Suelta el archivo para cargarlo.'
+                              : document
+                                ? `${document.filename ?? 'Documento cargado'} · subido el ${formatDateTime(document.createdAt)}`
+                                : DOCUMENT_HELP[type]}
+                          </small>
+                        </div>
 
-                  <div className='row-actions'>
-                    {document && (
-                      <button
-                        type='button'
-                        title='Ver documento'
-                        aria-label='Ver documento'
-                        disabled={opening === document.id}
-                        onClick={() => open(document.id)}
-                      >
-                        <ExternalLink size={15} />
-                      </button>
-                    )}
-                    <button
-                      type='button'
-                      title={document ? 'Reemplazar' : 'Subir'}
-                      aria-label={document ? 'Reemplazar' : 'Subir'}
-                      disabled={uploading !== null}
-                      onClick={() => pick(type)}
-                    >
-                      <Upload size={15} />
-                      <span>
-                        {uploading === type ? 'Subiendo...' : document ? 'Reemplazar' : 'Subir'}
-                      </span>
-                    </button>
-                    {document && !(locked && isRequired) && (
-                      <button
-                        type='button'
-                        className='is-danger'
-                        title='Retirar documento'
-                        aria-label='Retirar documento'
-                        onClick={() => setPendingDelete(document.id)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    )}
-                  </div>
-                  </div>
-                  <DocumentHistory
-                    product={product}
-                    type={type}
-                    opening={opening}
-                    onOpen={open}
-                  />
-                </div>
+                        <div className='row-actions'>
+                          {document && (
+                            <button
+                              type='button'
+                              title='Ver documento'
+                              aria-label='Ver documento'
+                              disabled={opening === document.id}
+                              onClick={() => open(document.id)}
+                            >
+                              <Eye size={15} />
+                            </button>
+                          )}
+                          <button
+                            type='button'
+                            title={document ? 'Reemplazar' : 'Subir'}
+                            aria-label={document ? 'Reemplazar' : 'Subir'}
+                            disabled={uploading !== null}
+                            onClick={() => pick(type)}
+                          >
+                            <Upload size={15} />
+                            <span>
+                              {uploading === type ? 'Subiendo...' : document ? 'Reemplazar' : 'Subir'}
+                            </span>
+                          </button>
+                          {document && !(locked && isRequired) && (
+                            <button
+                              type='button'
+                              className='is-danger'
+                              title='Retirar documento'
+                              aria-label='Retirar documento'
+                              onClick={() => setPendingDelete(document.id)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <DocumentHistory
+                        product={product}
+                        type={type}
+                        opening={opening}
+                        onOpen={open}
+                      />
+                    </>
+                  )}
+                </FileDropZone>
               );
             })}
           </div>
@@ -269,7 +312,7 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
                         disabled={opening === study.id}
                         onClick={() => open(study.id)}
                       >
-                        <ExternalLink size={15} />
+                        <Eye size={15} />
                       </button>
                       <button
                         type='button'
@@ -288,50 +331,66 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
           )}
 
           {/* Tipo, nombre y boton en una fila: es un solo paso, agregar un
-              estudio, y apilado ocupaba media pantalla. */}
-          <div className='product-studies-form'>
-            <div>
-              <label className='form-label' htmlFor='estudio-tipo'>
-                Tipo de estudio
-              </label>
-              <select
-                id='estudio-tipo'
-                className='form-control'
-                value={studyType}
-                onChange={(event) => setStudyType(event.target.value)}
-              >
-                <option value=''>Selecciona el tipo de estudio</option>
-                {STUDY_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className='form-label' htmlFor='estudio-nombre'>
-                Nombre del documento
-              </label>
-              <input
-                id='estudio-nombre'
-                type='text'
-                className='form-control'
-                maxLength={160}
-                placeholder='Ej. Estudio de estabilidad acelerada'
-                value={studyTitle}
-                onChange={(event) => setStudyTitle(event.target.value)}
-              />
-            </div>
-            <button
-              type='button'
-              className='btn btn-outline-secondary btn-with-icon'
-              disabled={uploading !== null}
-              onClick={addStudy}
-            >
-              <Upload size={15} />
-              {uploading === 'STUDY' ? 'Subiendo...' : 'Agregar estudio'}
-            </button>
-          </div>
+              estudio, y apilado ocupaba media pantalla. El recuadro acepta
+              tambien el archivo soltado encima. */}
+          <FileDropZone
+            className='study-dropzone'
+            disabled={uploading !== null}
+            onFile={(file) => void dropStudy(file)}
+          >
+            {(dragging) => (
+              <>
+                <div className='product-studies-form'>
+                  <div>
+                    <label className='form-label' htmlFor='estudio-tipo'>
+                      Tipo de estudio
+                    </label>
+                    <select
+                      id='estudio-tipo'
+                      className='form-control'
+                      value={studyType}
+                      onChange={(event) => setStudyType(event.target.value)}
+                    >
+                      <option value=''>Selecciona el tipo de estudio</option>
+                      {STUDY_TYPE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className='form-label' htmlFor='estudio-nombre'>
+                      Nombre del documento
+                    </label>
+                    <input
+                      id='estudio-nombre'
+                      type='text'
+                      className='form-control'
+                      maxLength={160}
+                      placeholder='Ej. Estudio de estabilidad acelerada'
+                      value={studyTitle}
+                      onChange={(event) => setStudyTitle(event.target.value)}
+                    />
+                  </div>
+                  <button
+                    type='button'
+                    className='btn btn-outline-secondary btn-with-icon'
+                    disabled={uploading !== null}
+                    onClick={addStudy}
+                  >
+                    <Upload size={15} />
+                    {uploading === 'STUDY' ? 'Subiendo...' : 'Agregar estudio'}
+                  </button>
+                </div>
+                <small className='study-dropzone-hint'>
+                  {dragging
+                    ? 'Suelta el archivo para agregar el estudio.'
+                    : 'Indica el tipo y el nombre, y luego selecciona el archivo o arrástralo hasta este recuadro.'}
+                </small>
+              </>
+            )}
+          </FileDropZone>
           {studyError && <small className='text-danger d-block mt-2'>{studyError}</small>}
         </div>
 

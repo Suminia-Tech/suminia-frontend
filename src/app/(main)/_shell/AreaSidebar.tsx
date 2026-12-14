@@ -42,6 +42,10 @@ const AreaSidebar = ({
   /* Lo que el usuario abrio o cerro a mano. Sin entrada, un grupo esta abierto
      mientras se esta dentro de el. */
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  /* Los grupos que el usuario abrio o cerro a mano. Se pueden tener varios
+     abiertos a la vez; sin eleccion, manda defaultOpen del grupo o que la
+     pantalla actual este dentro. */
+  const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
 
   const allHrefs = groups.flatMap((group) =>
     group.items.flatMap((item) => [item.href, ...(item.matches ?? [])]),
@@ -56,6 +60,10 @@ const AreaSidebar = ({
       (other) => other !== href && other.length > href.length && pathname.startsWith(other),
     );
   };
+
+  const itemActive = (item: SidebarGroup['items'][number]) =>
+    isActive(item.href) || (item.matches ?? []).some(isActive);
+  const activeGroup = groups.find((group) => group.items.some(itemActive))?.label ?? null;
 
   return (
     <>
@@ -130,77 +138,107 @@ const AreaSidebar = ({
 
             if (visible.length === 0) return null;
 
-            return (
-              <div className='area-sidebar-group' key={group.label}>
-                <span className='area-sidebar-group-label'>{group.label}</span>
-                <ul>
-                  {visible.map((item) => {
-                    const Icon = item.icon;
-                    const active =
-                      isActive(item.href) || (item.matches ?? []).some(isActive);
-                    const children = (item.children ?? []).filter(
-                      (child) =>
-                        !child.permission || hasPermission(user, child.permission),
-                    );
+            /* El grupo de la pantalla actual se marca aunque este cerrado:
+               dice donde se esta sin tener que abrirlo. */
+            const hasActive = group.label === activeGroup;
+            /* Contraido no hay grupos que abrir: se ven todos los iconos,
+               separados por la linea que reemplaza al titulo. */
+            const open =
+              isCollapsed ||
+              (toggledGroups[group.label] ?? (group.defaultOpen === true || hasActive));
+            const GroupIcon = group.icon;
 
-                    /* Una entrada con subsecciones es un grupo que se abre y
+            return (
+              <div className={`area-sidebar-group${open ? ' is-open' : ''}`} key={group.label}>
+                {isCollapsed ? (
+                  <span className='area-sidebar-group-label'>{group.label}</span>
+                ) : (
+                  <button
+                    type='button'
+                    className={`area-sidebar-group-toggle${hasActive ? ' has-active' : ''}`}
+                    aria-expanded={open}
+                    onClick={() =>
+                      setToggledGroups((current) => ({ ...current, [group.label]: !open }))
+                    }
+                  >
+                    <GroupIcon size={19} />
+                    <span>{group.label}</span>
+                    <ChevronDown size={16} className='area-sidebar-chevron' />
+                  </button>
+                )}
+                {/* La lista siempre esta en el DOM, para animar la altura;
+                    cerrada es inert, y el teclado no entra en ella. */}
+                <div className='area-sidebar-group-body' inert={!open}>
+                  <ul>
+                    {visible.map((item) => {
+                      const Icon = item.icon;
+                      const active = isActive(item.href) || (item.matches ?? []).some(isActive);
+                      const children = (item.children ?? []).filter(
+                        (child) => !child.permission || hasPermission(user, child.permission),
+                      );
+
+                      /* Una entrada con subsecciones es un grupo que se abre y
                        se cierra, con la flecha que lo dice: si solo se
                        desplegara al entrar, nada avisaria de que las tiene.
                        Contraido sigue siendo un enlace: no hay sitio para las
                        subsecciones, y la entrada lleva a la primera. */
-                    if (children.length > 0 && !isCollapsed) {
-                      const open = toggled[item.href] ?? active;
+                      if (children.length > 0 && !isCollapsed) {
+                        const open = toggled[item.href] ?? active;
+                        return (
+                          <li key={item.href}>
+                            <button
+                              type='button'
+                              className={`area-sidebar-parent${active ? ' is-open' : ''}`}
+                              aria-expanded={open}
+                              onClick={() =>
+                                setToggled((current) => ({
+                                  ...current,
+                                  [item.href]: !open,
+                                }))
+                              }
+                            >
+                              <Icon size={19} />
+                              <span>{item.label}</span>
+                              <ChevronDown size={16} className='area-sidebar-chevron' />
+                            </button>
+                            {open && (
+                              <ul className='area-sidebar-sub'>
+                                {children.map((child) => (
+                                  <li key={child.href}>
+                                    <Link
+                                      href={child.href}
+                                      onClick={onClose}
+                                      className={pathname === child.href ? 'is-active' : undefined}
+                                      aria-current={pathname === child.href ? 'page' : undefined}
+                                    >
+                                      {child.label}
+                                    </Link>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </li>
+                        );
+                      }
+
                       return (
                         <li key={item.href}>
-                          <button
-                            type='button'
-                            className={`area-sidebar-parent${active ? ' is-open' : ''}`}
-                            aria-expanded={open}
-                            onClick={() =>
-                              setToggled((current) => ({ ...current, [item.href]: !open }))
-                            }
+                          <Link
+                            href={item.href}
+                            onClick={onClose}
+                            /* El title solo hace falta contraido, que es cuando el
+                             icono viaja sin su etiqueta. */
+                            title={isCollapsed ? item.label : undefined}
+                            className={active ? 'is-active' : undefined}
                           >
                             <Icon size={19} />
                             <span>{item.label}</span>
-                            <ChevronDown size={16} className='area-sidebar-chevron' />
-                          </button>
-                          {open && (
-                            <ul className='area-sidebar-sub'>
-                              {children.map((child) => (
-                                <li key={child.href}>
-                                  <Link
-                                    href={child.href}
-                                    onClick={onClose}
-                                    className={pathname === child.href ? 'is-active' : undefined}
-                                    aria-current={pathname === child.href ? 'page' : undefined}
-                                  >
-                                    {child.label}
-                                  </Link>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                          </Link>
                         </li>
                       );
-                    }
-
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          onClick={onClose}
-                          /* El title solo hace falta contraido, que es cuando el
-                             icono viaja sin su etiqueta. */
-                          title={isCollapsed ? item.label : undefined}
-                          className={active ? 'is-active' : undefined}
-                        >
-                          <Icon size={19} />
-                          <span>{item.label}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                    })}
+                  </ul>
+                </div>
               </div>
             );
           })}

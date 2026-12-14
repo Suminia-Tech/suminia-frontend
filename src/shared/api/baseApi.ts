@@ -34,6 +34,8 @@ export const baseApi = createApi({
     'Quote',
     'Finance',
     'Payout',
+    'BlogArticle',
+    'BlogEditor',
   ],
   endpoints: () => ({}),
 });

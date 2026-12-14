@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { formatDay } from '@/shared/lib/dates';
 import { hasPermission } from '@/shared/lib/permissions';
-import { Panel } from '@/shared/ui';
+import { MoneyInput, Panel } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
 import {
@@ -123,14 +123,11 @@ const CreditForm = ({ finance, editable }: { finance: OrganizationFinance; edita
             <label className='form-label' htmlFor='credito-cupo'>
               Cupo
             </label>
-            <input
+            <MoneyInput
               id='credito-cupo'
-              type='number'
-              min={1}
-              className='form-control'
               placeholder='20000000'
               value={limit}
-              onChange={(event) => setLimit(event.target.value)}
+              onChange={setLimit}
             />
             <small className='font-light'>Lo máximo que puede deber a la vez, con IVA.</small>
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ExternalLink } from 'react-feather';
+import { ChevronDown, Eye } from 'react-feather';
 
 import { formatDateTime } from '@/shared/lib/dates';
 
@@ -60,7 +60,7 @@ export const DocumentHistory = ({
                 disabled={opening === version.id}
                 onClick={() => onOpen(version.id)}
               >
-                <ExternalLink size={14} />
+                <Eye size={14} />
               </button>
             </div>
           ))}

@@ -12,6 +12,7 @@ import ThreeBarToggle from "./ThreeBarToggle";
 import { OVERLAY, TOPMENUTOGGLE } from "@/_template/ReduxToolkit/Reducers/ModalReducer";
 import { getAccountPath, getUserArea, useAuth } from "@/modules/auth";
 import { useMounted } from "@/shared/hooks/useMounted";
+import { useSessionHint } from "@/shared/ui";
 
 /* El menu de la tienda, escrito aqui. Antes se pedia a una ruta falsa de la
    plantilla (/api/header) cada vez que el encabezado se montaba, y hasta que
@@ -20,8 +21,8 @@ import { useMounted } from "@/shared/hooks/useMounted";
    pinta completo desde el primer instante. */
 const MENU = [
   { title: "Inicio", path: "/", type: "link" },
-  { title: "Productos", path: "/catalog", type: "link" },
-  { title: "Blog", path: "/blog/blog_details?id=0", type: "link" },
+  { title: "Catálogo de productos", path: "/catalog", type: "link" },
+  { title: "Blog", path: "/blog", type: "link" },
 ];
 
 const NavBar = ({ customClass }) => {
@@ -35,11 +36,14 @@ const NavBar = ({ customClass }) => {
   /* La cuenta va en esta barra y no solo en el desplegable de la esquina: es
      donde el comprador la busca, junto a los productos y el blog. Solo aparece con sesion
      iniciada, que es cuando lleva a algun sitio. */
-  const { user, isAuthenticated: conSesion } = useAuth();
+  const { user, isAuthenticated: conSesion, hydrated } = useAuth();
   /* El servidor no ve la sesion: hasta hidratar, el menu es el del visitante
-     en las dos partes. Ver useMounted. */
+     en las dos partes. Ver useMounted. Si la cookie dice que hay alguien
+     dentro, se oculta ese instante para no enseñar un menu que va a cambiar
+     (ver shared/lib/sessionHint). */
   const mounted = useMounted();
   const isAuthenticated = mounted && conSesion;
+  const leyendoSesion = useSessionHint() && !(mounted && hydrated);
   const accountPath = getAccountPath(user);
   /* El orden sigue el recorrido del comprador y lo que mas usa: PRODUCTOS para
      comprar y MIS PEDIDOS, justo despues, para seguir lo comprado. BLOG, que
@@ -69,7 +73,7 @@ const NavBar = ({ customClass }) => {
     dispatch(OVERLAY);
   };
   return (
-    <div className="main-navbar">
+    <div className={`main-navbar${leyendoSesion ? " is-session-pending" : ""}`}>
       <div id="mainnav">
         <ThreeBarToggle customClass={customClass} />
         <ul className="nav-menu" style={{ right: TopMenuToggle ? "0px" : "-410px" }}>

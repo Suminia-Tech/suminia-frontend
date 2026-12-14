@@ -1,3 +1,5 @@
+import type { PlaceRef, ZoneTerms } from '@/shared/lib/shippingTerms';
+
 /* Contrato con el backend de Suminia (/products). Es la frontera donde de
    verdad se rompen las cosas, asi que se tipa explicitamente en vez de dejar
    `any`. */
@@ -174,6 +176,17 @@ export interface Product {
      reconoce por su codigo de referencia. */
   organizationId: string;
   organizationName: string | null;
+  /** Para un comprador: el envio de su carrito al que sumaria. Clave opaca. */
+  shipmentKey?: string | null;
+  /** Con una sede elegida en el catalogo: el envio y la entrega a esa sede. */
+  destinationShipping?: {
+    city: string;
+    shipping: 'FREE' | 'FREE_FROM_AMOUNT' | 'PAID';
+    freeShippingFrom: number | null;
+    shippingCost: number | null;
+    daysMin: number | null;
+    daysMax: number | null;
+  } | null;
   /** El codigo de Suminia, CRS-20417. */
   referenceCode: string;
   categoryId: string;
@@ -223,6 +236,10 @@ export interface Product {
     freeShippingFrom?: number | null;
     shippingCost?: number | null;
     shippingCosts?: { city: string; cost: number }[];
+    /* A donde despacha y en que condiciones, por zona. Sin zonas rigen los
+       campos de arriba. Opcionales por lo mismo. */
+    zones?: ZoneTerms[];
+    coverageExclusions?: PlaceRef[];
   };
   submittedAt: string | null;
   reviewedAt: string | null;
@@ -248,8 +265,11 @@ export interface ProductCategory {
   name: string;
   slug: string;
   position: number;
-  /* El grupo regulatorio de la categoria. Decide lo que se le pide a un
-     producto publicado en ella: el proveedor no elige tipo aparte. */
+  /* Lo que reune, para quien compra: "Tabletas, ampollas, soluciones
+     inyectables". Opcional: un backend anterior no la manda. */
+  description?: string | null;
+  /* El tipo sanitario que propone a un producto nuevo. Solo una propuesta: el
+     tipo es del producto y el proveedor puede elegir otro. */
   productType: ProductType;
   /* Productos publicados y de empresas habilitadas: lo que de verdad se va a
      encontrar al entrar en ella. */
@@ -261,6 +281,7 @@ export interface CreateCategoryRequest {
   /* Si no viaja, el backend lo deriva del nombre. */
   slug?: string;
   position?: number;
+  description?: string;
   productType?: ProductType;
 }
 
@@ -295,8 +316,10 @@ export interface PresentationRequest {
 }
 
 export interface CreateProductRequest {
-  /* De ella sale el tipo del producto: no se manda aparte. */
+  /* La clasificacion comercial. */
   categoryId: string;
+  /* La sanitaria. Si no llega, el backend toma la que propone la categoria. */
+  type?: ProductType;
   status?: ProductStatus;
   name: string;
   description?: string;
@@ -369,4 +392,11 @@ export interface ProductMetrics {
   stock: number;
   suppliers: number;
   options: { suppliers: { id: string; name: string }[] };
+}
+
+/* Las opciones del panel de filtros: cada marca y cada fabricante con cuantos
+   productos publicados tiene. */
+export interface CatalogFacets {
+  brands: { value: string; count: number }[];
+  manufacturers: { value: string; count: number }[];
 }

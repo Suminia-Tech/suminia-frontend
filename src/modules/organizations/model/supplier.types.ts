@@ -2,14 +2,17 @@ import type {
   ActivityLines,
   BankAccountType,
   BeneficialOwner,
+  EarlyPaymentDiscount,
   Organization,
   OrganizationContact,
   InternationalOperationType,
   OrganizationDocumentType,
   SupplierActivity,
   SupplierDeliveryTime,
+  Place,
   SupplierProductLine,
   SupplierShippingCost,
+  SupplierZone,
 } from './organization.types';
 
 /* Un proveedor es una Organization con type = SUPPLIER. El backend lo expone
@@ -35,9 +38,13 @@ export interface UpdateSupplierRequest {
   deliveryDaysMax?: number | null;
   freeShippingFrom?: number | null;
   shippingCost?: number | null;
+  /* La cobertura entera; reemplaza a la anterior. */
+  zones?: SupplierZone[];
+  coverageExclusions?: Place[];
   offersEarlyPaymentDiscount?: boolean | null;
-  earlyPaymentDiscountRate?: number | null;
-  earlyPaymentDiscountDays?: number | null;
+  /* Entera; reemplaza a la anterior. */
+  earlyPaymentDiscounts?: EarlyPaymentDiscount[];
+  supplierCreditLimit?: number | null;
   paymentTermDays?: number | null;
   /* Los cinco de la cuenta viajan juntos: el backend rechaza media cuenta.
      Nulos en los cinco la quitan. */

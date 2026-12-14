@@ -10,6 +10,7 @@ import type {
 
 import type { Buyer, UpdateBuyerRequest } from '../model/buyer.types';
 import type {
+  OrganizationDocumentType,
   OrganizationStatusChange,
   StatusDecisionRequest,
 } from '../model/organization.types';
@@ -41,12 +42,12 @@ export const buyersApi = baseApi.injectEndpoints({
        proveedor, contra /buyers. */
     createBuyerDocumentUploadUrl: builder.mutation<
       ApiResponse<UploadTicket>,
-      { organizationId: string; contentType: string }
+      { organizationId: string; contentType: string; type?: OrganizationDocumentType }
     >({
-      query: ({ organizationId, contentType }) => ({
+      query: ({ organizationId, contentType, type }) => ({
         url: `/buyers/${organizationId}/documents/upload-url`,
         method: 'POST',
-        body: { contentType },
+        body: { contentType, ...(type && { type }) },
       }),
     }),
 
@@ -120,6 +121,12 @@ export const buyersApi = baseApi.injectEndpoints({
 
     /* Aprobar pasa la organizacion de PENDING a ACTIVE, que es lo que la
        habilita a operar. Invalida la lista porque el estado se muestra ahi. */
+    /* El registro esta completo: se pide a Suminia que lo valide. */
+    requestBuyerValidation: builder.mutation<ApiResponse<Buyer>, string>({
+      query: (id) => ({ url: `/buyers/${id}/validation-request`, method: 'POST' }),
+      invalidatesTags: (_result, _error, id) => [{ type: 'Buyer', id }],
+    }),
+
     approveBuyer: builder.mutation<ApiResponse<Buyer>, StatusDecisionRequest>({
       query: ({ id, reason }) => ({
         url: `/buyers/${id}/approve`,
@@ -197,4 +204,5 @@ export const {
   useSuspendBuyerMutation,
   useReactivateBuyerMutation,
   useDeleteBuyerMutation,
+  useRequestBuyerValidationMutation,
 } = buyersApi;

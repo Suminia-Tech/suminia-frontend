@@ -20,7 +20,15 @@ interface PlaceSelectProps {
   /** El texto de la opcion vacia, en formularios sin etiqueta encima. */
   placeholder?: string;
   'aria-label'?: string;
+  /** Las opciones, si no son todas las del DANE: por ejemplo, solo los
+      lugares que cubre un proveedor. El valor elegido se conserva aunque ya
+      no este entre ellas, para que el formulario lo señale en lugar de
+      perderlo en silencio. */
+  options?: readonly string[];
 }
+
+const conValor = (options: readonly string[], value: string): readonly string[] =>
+  value && !options.includes(value) ? [value, ...options] : options;
 
 export const DepartmentSelect = ({
   value,
@@ -30,6 +38,7 @@ export const DepartmentSelect = ({
   required,
   placeholder = 'Elige el departamento',
   'aria-label': ariaLabel,
+  options = DEPARTMENTS,
 }: PlaceSelectProps) => (
   <select
     id={id}
@@ -40,7 +49,7 @@ export const DepartmentSelect = ({
     aria-label={ariaLabel}
   >
     <option value=''>{placeholder}</option>
-    {DEPARTMENTS.map((department) => (
+    {conValor(options, value).map((department) => (
       <option key={department} value={department}>
         {department}
       </option>
@@ -57,6 +66,7 @@ export const CitySelect = ({
   required,
   placeholder = 'Elige la ciudad',
   'aria-label': ariaLabel,
+  options,
 }: PlaceSelectProps & { department: string }) => (
   <select
     id={id}
@@ -68,7 +78,7 @@ export const CitySelect = ({
     aria-label={ariaLabel}
   >
     <option value=''>{department ? placeholder : 'Primero el departamento'}</option>
-    {citiesOf(department).map((city) => (
+    {conValor(options ?? citiesOf(department), value).map((city) => (
       <option key={city} value={city}>
         {city}
       </option>

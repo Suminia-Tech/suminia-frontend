@@ -7,8 +7,8 @@ import { useMounted } from '@/shared/hooks/useMounted';
 import { useAppSelector } from '@/store/hooks';
 import { PageSkeleton } from '@/shared/ui';
 
-import { getHomePath, type Area } from '../lib/area';
-import { belongsToArea } from '../lib/area';
+import { belongsToArea, getHomePath, type Area } from '../lib/area';
+import { SecurityScreen } from './SecurityScreen';
 
 /* Deja pasar solo a quien pertenece al area, y manda al resto a la suya.
 
@@ -61,6 +61,18 @@ export const AreaGuard = ({ area, children }: AreaGuardProps) => {
 
   /* Mientras el router navega, no se pinta nada del area ajena. */
   if (!allowed) return null;
+
+  /* Con la contrasena provisional no se pinta el area: solo el cambio. Va
+     aqui y no en cada pantalla porque esta guarda envuelve todas las areas. */
+  if (user?.mustChangePassword) {
+    return (
+      <section className='section-b-space'>
+        <div className='container-fluid-lg'>
+          <SecurityScreen forced />
+        </div>
+      </section>
+    );
+  }
 
   return <>{children}</>;
 };

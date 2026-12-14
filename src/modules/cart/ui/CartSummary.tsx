@@ -19,9 +19,9 @@ const pesos = (valor: number, moneda: string) =>
     maximumFractionDigits: 0,
   }).format(valor);
 
-/* En el checkout, debajo va el envio y el total a pagar: ahi este total es el
-   de los productos, y se dice asi para no leer dos totales. */
-export const CartSummary = ({ totalLabel = 'Total' }: { totalLabel?: string } = {}) => {
+/* En el checkout los totales los da el resumen del pedido, con el envio: ahi
+   se piden sin ellos, para no leer dos totales. */
+export const CartSummary = ({ withTotals = true }: { withTotals?: boolean } = {}) => {
   const { canBuy, hydrated } = useCanBuy();
   const { data, isLoading } = useGetCartQuery(undefined, {
     skip: !hydrated || !canBuy,
@@ -72,20 +72,22 @@ export const CartSummary = ({ totalLabel = 'Total' }: { totalLabel?: string } = 
         </div>
       ))}
 
-      <ul className='cart-summary-lines'>
-        <li>
-          <span className='font-light'>Subtotal</span>
-          <span>{pesos(cart.subtotal, cart.currency)}</span>
-        </li>
-        <li>
-          <span className='font-light'>IVA</span>
-          <span>{pesos(cart.tax, cart.currency)}</span>
-        </li>
-        <li className='cart-summary-total'>
-          <span>{totalLabel}</span>
-          <strong>{pesos(cart.total, cart.currency)}</strong>
-        </li>
-      </ul>
+      {withTotals && (
+        <ul className='cart-summary-lines'>
+          <li>
+            <span className='font-light'>Subtotal</span>
+            <span>{pesos(cart.subtotal, cart.currency)}</span>
+          </li>
+          <li>
+            <span className='font-light'>IVA</span>
+            <span>{pesos(cart.tax, cart.currency)}</span>
+          </li>
+          <li className='cart-summary-total'>
+            <span>Total</span>
+            <strong>{pesos(cart.total, cart.currency)}</strong>
+          </li>
+        </ul>
+      )}
     </div>
   );
 };

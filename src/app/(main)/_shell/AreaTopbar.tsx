@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { ChevronRight, Home, Menu } from 'react-feather';
+import { ChevronRight, Home, Menu, User } from 'react-feather';
 import { Dropdown, DropdownItem, DropdownMenu, DropdownToggle } from 'reactstrap';
 
 import { getAccountLabel, useAuth } from '@/modules/auth';
@@ -11,8 +11,8 @@ import { NotificationBell } from '@/modules/notifications';
 
 import type { SidebarGroup } from './sidebar.types';
 
-/* Barra superior: migas a la izquierda; a la derecha los avisos y quien esta
-   dentro.
+/* Barra superior: migas a la izquierda; a la derecha la campana y quien esta
+   dentro, con su menu: "Perfil y seguridad" y "Cerrar sesion".
 
    Las migas salen de la propia navegacion en vez de una lista aparte: si una
    entrada cambia de nombre, la miga cambia con ella y no hay dos sitios que
@@ -42,11 +42,24 @@ const AreaTopbar = ({ groups, homeHref, onOpenMenu }: AreaTopbarProps) => {
   /* Cuanto casa una entrada: por su ruta o por las que tambien son suyas, las
      pestañas con URL propia (Pagos > Por facturar). */
   const largo = (item: { href: string; matches?: string[] }) =>
-    Math.max(
-      -1,
-      ...[item.href, ...(item.matches ?? [])].filter(casa).map((href) => href.length),
-    );
-  const current = groups
+    Math.max(-1, ...[item.href, ...(item.matches ?? [])].filter(casa).map((href) => href.length));
+  /* Perfil y seguridad no esta en el panel lateral —es de la persona, no de la
+     empresa— sino en el menu del usuario. Se suma aqui para que sus dos
+     pestañas tengan miga. */
+  const area = `/${pathname.split('/')[1]}`;
+  const usuario = `${area}/account/profile`;
+  const conUsuario: SidebarGroup[] = [
+    ...groups,
+    {
+      label: 'Perfil y seguridad',
+      icon: User,
+      items: [
+        { label: 'Perfil', href: usuario, icon: User },
+        { label: 'Seguridad', href: `${area}/account/security`, icon: User },
+      ],
+    },
+  ];
+  const current = conUsuario
     .flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
     .filter((item) => largo(item) >= 0)
     .sort((a, b) => largo(b) - largo(a))[0];
@@ -91,6 +104,9 @@ const AreaTopbar = ({ groups, homeHref, onOpenMenu }: AreaTopbarProps) => {
           </DropdownToggle>
           <DropdownMenu end>
             <DropdownItem header>{getAccountLabel(user)}</DropdownItem>
+            <DropdownItem tag={Link} href={usuario}>
+              Perfil y seguridad
+            </DropdownItem>
             <DropdownItem onClick={logout}>Cerrar sesión</DropdownItem>
           </DropdownMenu>
         </Dropdown>

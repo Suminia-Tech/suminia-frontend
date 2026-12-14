@@ -6,6 +6,7 @@ import { ArrowRight, Package } from 'react-feather';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { formatDate } from '@/shared/lib/dates';
+import { canOperate } from '@/shared/lib/organizationAccess';
 import { PageHeader, PageSkeleton, Pagination } from '@/shared/ui';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 
@@ -208,6 +209,10 @@ export const OrdersListScreen = ({
   queue?: OrdersQueue;
 }) => {
   const hydrated = useAppSelector((state) => state.auth.hydrated);
+  /* Una empresa sin aprobar no tiene ordenes, y el backend responde 403:
+     se dice por que, en lugar de mostrar el error. */
+  const organizationStatus = useAppSelector((state) => state.auth.user?.organizationStatus);
+  const sinAprobar = side !== 'staff' && !canOperate(organizationStatus);
   const copy = queue ? { ...COPY[side], ...QUEUES[queue] } : COPY[side];
   /* La pestaña, la pagina y los filtros viven en el store: volver de un
      pedido deja la lista como estaba. */
@@ -239,7 +244,7 @@ export const OrdersListScreen = ({
       sortDirection: 'desc',
       ...(Object.keys(filter).length > 0 ? { filter } : {}),
     },
-    { skip: !hydrated },
+    { skip: !hydrated || sinAprobar },
   );
   const { data: metrics } = useGetOrderMetricsQuery(filter, {
     skip: !hydrated || !isStaff || Boolean(queue),
@@ -247,6 +252,19 @@ export const OrdersListScreen = ({
 
   /* En una bandeja, la cabecera es del layout: el esqueleto es solo la lista. */
   if (!hydrated || isLoading) return <PageSkeleton variant='list' header={!queue} />;
+
+  if (sinAprobar) {
+    return (
+      <>
+        {!queue && <PageHeader title={copy.titulo} description={copy.descripcion} />}
+        <div className='alert alert-warning'>
+          {organizationStatus === 'PENDING'
+            ? 'Tu empresa está pendiente de aprobación. Las órdenes de compra estarán disponibles cuando el equipo de Suminia la apruebe.'
+            : 'Tu empresa no está habilitada para operar en Suminia. Para más información, escribe a soporte@suminia.io.'}
+        </div>
+      </>
+    );
+  }
 
   if (isError) {
     return (

@@ -3,4 +3,8 @@
 
 export { NotificationBell } from './ui/NotificationBell';
 
-export type { AppNotification, NotificationType } from './model/notification.types';
+export type {
+  AppNotification,
+  NotificationCategory,
+  NotificationType,
+} from './model/notification.types';

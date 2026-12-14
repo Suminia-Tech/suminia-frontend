@@ -1,11 +1,28 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Eye, Plus, X } from 'react-feather';
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Box,
+  CheckCircle,
+  Clipboard,
+  Droplet,
+  Eye,
+  Grid,
+  Package,
+  Plus,
+  PlusSquare,
+  Shield,
+  Tag,
+  X,
+} from 'react-feather';
+import type { Icon } from 'react-feather';
 import { Col, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 
 import { extractErrorMessage, extractFieldErrors } from '@/shared/lib/apiError';
-import { SelectWithCustom } from '@/shared/ui';
+import { FormSteps, MoneyInput, Panel, SelectWithCustom } from '@/shared/ui';
 
 import {
   useCreateProductMutation,
@@ -24,7 +41,7 @@ import {
   precioPor,
   precioUnitario,
 } from '../../lib/presentationName';
-import { PRODUCT_TYPE_HELP } from '../../lib/productTypes';
+import { PRODUCT_TYPE_HELP, PRODUCT_TYPE_OPTIONS } from '../../lib/productTypes';
 import { TAX_OPTIONS, defaultTaxCategory, taxLabel } from '../../lib/tax';
 import { formatPrice } from '../../lib/productLabels';
 import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from '../../lib/units';
@@ -36,7 +53,7 @@ import type {
   TaxCategory,
 } from '../../model/product.types';
 import CatalogMedicinePicker from './CatalogMedicinePicker';
-import ProductPreviewModal, { type ProductPreviewData } from './ProductPreviewModal';
+import ProductPreview, { type ProductPreviewData } from './ProductPreview';
 
 /* Alta y edicion de un producto. La empresa no se pide: el backend la toma de
    la sesion de quien crea, de modo que no hay forma de publicar en el catalogo
@@ -50,9 +67,90 @@ import ProductPreviewModal, { type ProductPreviewData } from './ProductPreviewMo
    enviandolo a revision desde la lista: lo aprueba direccion tecnica, no el
    proveedor.
 
+   Se llena por pasos y no en una sola pagina: con todos los campos a la vista
+   la ventana ocupaba la pantalla entera, no se distinguia lo descriptivo de
+   lo comercial y el proveedor no sabia cuanto le faltaba. Cada paso valida lo
+   suyo antes de dejar avanzar, y el ultimo es la vista previa, de modo que
+   nadie guarda sin haber visto como queda.
+
    Sigue la estructura de los modales del panel de cuenta: cabecera vacia
    (el tema saca el boton de cierre fuera del marco), contenido en el cuerpo y
    acciones en el pie. */
+
+type StepId = 'general' | 'oferta' | 'tecnica' | 'vista';
+
+const STEPS: { id: StepId; label: string; title: string; description: string; icon: Icon }[] = [
+  {
+    id: 'general',
+    label: 'Información general',
+    title: 'Información general del producto',
+    description: 'Registra los datos que permiten identificar tu producto en el catálogo.',
+    icon: Box,
+  },
+  {
+    id: 'oferta',
+    label: 'Oferta comercial',
+    title: 'Oferta comercial',
+    description:
+      'Define la unidad de venta, su contenido, tu precio a Suminia y el inventario disponible.',
+    icon: Tag,
+  },
+  {
+    id: 'tecnica',
+    label: 'Información técnica',
+    title: 'Información técnica',
+    description: 'Registra el registro sanitario y las características técnicas del producto.',
+    icon: Clipboard,
+  },
+  {
+    id: 'vista',
+    label: 'Vista previa',
+    title: 'Vista previa',
+    description: 'Revisa cómo verá el comprador tu producto antes de guardarlo.',
+    icon: Eye,
+  },
+];
+
+/* A que paso pertenece cada campo: con esto un error, propio o devuelto por
+   el backend, lleva al paso donde se corrige. */
+const FIELD_STEP: Record<string, StepId> = {
+  categoryId: 'general',
+  productType: 'general',
+  needsTemperature: 'general',
+  name: 'general',
+  brand: 'general',
+  reference: 'general',
+  manufacturer: 'general',
+  description: 'general',
+  catalogMedicineId: 'general',
+  catalogPresentationId: 'oferta',
+  variant: 'oferta',
+  packaging: 'oferta',
+  contentQuantity: 'oferta',
+  contentUnit: 'oferta',
+  price: 'oferta',
+  stock: 'oferta',
+  sku: 'oferta',
+  taxCategory: 'oferta',
+  sanitaryRegistration: 'tecnica',
+  attributes: 'tecnica',
+};
+
+/* El icono de cada grupo regulatorio en la tarjeta de su categoria. Va por
+   tipo y no por categoria: una categoria nueva lo hereda sin tocar esto. */
+const TYPE_ICON: Record<ProductType, Icon> = {
+  MEDICAL_DEVICE: Activity,
+  MEDICINE: PlusSquare,
+  IN_VITRO_DIAGNOSTIC: Droplet,
+  HOSPITAL_SUPPLY: Package,
+  DISINFECTANT: Shield,
+};
+
+/* El mobiliario es dispositivo medico como los equipos, y con el icono del
+   tipo las dos tarjetas salian iguales. */
+const CATEGORY_ICON: Record<string, Icon> = {
+  mobiliario: Grid,
+};
 
 interface ProductFormModalProps {
   isOpen: boolean;
@@ -71,6 +169,8 @@ const FORM_ID = 'product-form';
 const INITIAL = {
   name: '',
   categoryId: '',
+  /* El tipo sanitario. Vacio hasta elegir categoria, que propone uno. */
+  productType: '' as ProductType | '',
   brand: '',
   manufacturer: '',
   reference: '',
@@ -98,6 +198,7 @@ const toFormState = (product?: Product | null): FormState => {
     ...INITIAL,
     name: product.name,
     categoryId: product.categoryId,
+    productType: product.type,
     brand: product.brand ?? '',
     manufacturer: product.manufacturer ?? '',
     reference: product.reference ?? '',
@@ -117,11 +218,11 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
   const isSaving = isCreating || isUpdating;
 
   const [form, setForm] = useState<FormState>(() => toFormState(product));
-  /* El tipo no se elige: es el de la categoria. Al editar, mientras llegan las
-     categorias, vale el que ya tiene el producto. */
-  const type: ProductType | null =
-    categories.find((category) => category.id === form.categoryId)?.productType ??
-    (product && form.categoryId === product.categoryId ? product.type : null);
+  /* La categoria es comercial —como navega el comprador— y el tipo es
+     sanitario —lo que exige el INVIMA—. No coinciden: "Insumos y dispositivos
+     medicos" reune las dos cosas. La categoria propone un tipo y el proveedor
+     lo puede cambiar. */
+  const type: ProductType | null = form.productType || null;
   const isMedicine = type === 'MEDICINE';
   /* Los atributos van aparte del resto del formulario: son una lista que crece,
      no un campo. Aqui solo quedan los libres —material, esterilidad—: lo
@@ -168,21 +269,29 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
       setGeneralError(null);
     };
 
-  /* Cambiar de categoria puede cambiar el tipo, y eso arrastra dos cosas: el
-     enlace al maestro deja de tener sentido fuera de un medicamento, y el
-     impuesto que se propone es otro. Se ajustan aqui para que el formulario no
-     quede en un estado que el backend va a rechazar. */
-  const handleCategoryChange = (categoryId: string) => {
-    const next = categories.find((category) => category.id === categoryId)?.productType;
-
+  /* Cambiar el tipo arrastra dos cosas: el enlace al maestro deja de tener
+     sentido fuera de un medicamento, y el impuesto que se propone es otro. Se
+     ajustan aqui para que el formulario no quede en un estado que el backend
+     va a rechazar. */
+  const handleTypeChange = (next: ProductType) => {
     setForm((current) => ({
       ...current,
-      categoryId,
-      ...(next && next !== type
+      productType: next,
+      ...(next !== type
         ? { taxCategory: defaultTaxCategory(next), catalogPresentationId: '' }
         : {}),
     }));
     if (next !== 'MEDICINE') setCatalogMedicine(null);
+    setErrors((current) => ({ ...current, productType: undefined }));
+    setGeneralError(null);
+  };
+
+  /* La categoria propone su tipo. Solo si el proveedor no ha elegido otro: al
+     editar, el producto ya tiene el suyo y cambiar de categoria no lo toca. */
+  const handleCategoryChange = (categoryId: string) => {
+    const propuesto = categories.find((category) => category.id === categoryId)?.productType;
+    setForm((current) => ({ ...current, categoryId }));
+    if (propuesto && !type) handleTypeChange(propuesto);
     setErrors((current) => ({ ...current, categoryId: undefined }));
     setGeneralError(null);
   };
@@ -239,6 +348,7 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     const next: Record<string, string> = {};
     if (!form.name.trim()) next.name = 'Ingresa el nombre del producto';
     if (!form.categoryId) next.categoryId = 'Selecciona una categoría';
+    if (!form.productType) next.productType = 'Selecciona la clasificación sanitaria';
     if (!isEditing && !needsTemperature)
       next.needsTemperature = 'Responde si requiere condiciones especiales de temperatura';
 
@@ -273,14 +383,61 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     return next;
   };
 
+  /* Al editar no hay paso de oferta: las presentaciones se gestionan en su
+     propio modal, y el IVA, que es lo unico comercial del producto, pasa a la
+     informacion tecnica. */
+  const steps = isEditing ? STEPS.filter((item) => item.id !== 'oferta') : STEPS;
+  const [stepIndex, setStepIndex] = useState(0);
+  /* Hasta donde se llego validando. Los pasos ya superados se pueden abrir
+     desde la franja; los siguientes, solo continuando. Al editar el producto
+     ya existe completo, de modo que se puede ir a cualquiera. */
+  const [reached, setReached] = useState(isEditing ? steps.length - 1 : 0);
+  const step = steps[stepIndex];
+  const isLastStep = stepIndex === steps.length - 1;
+
+  const stepOf = (field: string): StepId =>
+    field === 'taxCategory' && isEditing ? 'tecnica' : (FIELD_STEP[field] ?? 'general');
+
+  const goTo = (index: number) => {
+    setStepIndex(index);
+    setGeneralError(null);
+  };
+
+  const goToFirstError = (fieldErrors: Record<string, string | undefined>) => {
+    const index = steps.findIndex((item) =>
+      Object.keys(fieldErrors).some(
+        (field) => fieldErrors[field] && stepOf(field) === item.id,
+      ),
+    );
+    if (index >= 0) goTo(index);
+  };
+
+  const goNext = () => {
+    if (blockedByTemperature) return;
+
+    const stepErrors = Object.fromEntries(
+      Object.entries(validate()).filter(([field]) => stepOf(field) === step.id),
+    );
+    if (Object.keys(stepErrors).length > 0) return setErrors(stepErrors);
+
+    const next = Math.min(stepIndex + 1, steps.length - 1);
+    setReached((current) => Math.max(current, next));
+    goTo(next);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (blockedByTemperature) return;
 
+    /* Enter en un campo envia el formulario: antes del ultimo paso equivale a
+       continuar, no a guardar. */
+    if (!isLastStep) return goNext();
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
-      return setErrors(validationErrors);
+      setErrors(validationErrors);
+      return goToFirstError(validationErrors);
     }
 
     /* Los opcionales vacios se omiten en vez de mandarse como cadena vacia: el
@@ -288,6 +445,7 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     const common = {
       name: form.name.trim(),
       categoryId: form.categoryId,
+      ...(form.productType && { type: form.productType }),
       brand: form.brand.trim() || undefined,
       manufacturer: form.manufacturer.trim() || undefined,
       /* null y no undefined: undefined es "no lo toques", y vaciar el campo al
@@ -331,6 +489,7 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     } catch (error) {
       const fieldErrors = extractFieldErrors(error);
       setErrors(fieldErrors);
+      goToFirstError(fieldErrors);
       if (Object.keys(fieldErrors).length === 0) {
         setGeneralError(
           extractErrorMessage(error, 'No se pudo guardar el producto.'),
@@ -339,14 +498,9 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     }
   };
 
-  /* No se deduce del tipo: los medicamentos estan excluidos, pero entre los
-     insumos hay gravados al 19%, al 5% y excluidos. Sin esto no se puede
-     facturar. Al crear va al lado del precio, que es con lo que se lee: el
-     precio se declara sin IVA y el IVA es lo que se le suma. */
   /* La vista previa: lo escrito hasta ahora, con la forma de la ficha que
      vera el comprador. Sin presentacion al editar: ahi se edita solo el
      producto. */
-  const [previewOpen, setPreviewOpen] = useState(false);
   const presentacion = isEditing
     ? ''
     : composePresentationName({
@@ -381,9 +535,13 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     },
   };
 
+  /* No se deduce del tipo: los medicamentos estan excluidos, pero entre los
+     insumos hay gravados al 19%, al 5% y excluidos. Sin esto no se puede
+     facturar. Al crear va al lado del precio, que es con lo que se lee: el
+     precio se declara sin IVA y el IVA es lo que se le suma. */
   const ivaField = (
     <>
-      <label className='form-label font-light'>IVA</label>
+      <label className='form-label'>IVA</label>
       <select
         className='form-control'
         value={form.taxCategory}
@@ -398,6 +556,9 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
     </>
   );
 
+  const StepIcon = step.icon;
+  const selectedCategory = categories.find((category) => category.id === form.categoryId);
+
   return (
     <Modal
       className='add-address-modal product-form-modal modal-sticky-footer'
@@ -411,9 +572,19 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
       <ModalHeader toggle={onClose}></ModalHeader>
 
       <ModalBody>
-        <div className='box-head'>
-          <h3>{isEditing ? 'Editar producto' : 'Nuevo producto'}</h3>
+        <div className='product-form-head'>
+          <h3>{isEditing ? 'Editar producto' : 'Registrar producto'}</h3>
+          <p className='font-light'>
+            {isEditing
+              ? 'Actualiza la información con la que tu producto aparece en el catálogo.'
+              : 'Incorpora nuevas referencias a tu portafolio y ofrécelas a instituciones de salud.'}
+          </p>
         </div>
+
+        {/* La franja de pasos: dice donde se esta y cuanto falta. Los pasos ya
+            superados se pueden abrir; los siguientes, solo continuando, que es
+            lo que valida el paso abierto. */}
+        <FormSteps steps={steps} current={stepIndex} reached={reached} onSelect={goTo} />
 
         {/* Lo que la revision dejo dicho, donde se va a corregir. */}
         {product?.status === 'REJECTED' && product.reviewNote && (
@@ -430,253 +601,232 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
         )}
 
         <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
-          <Row>
-            {/* Al editar no hay columna de presentacion, de modo que los datos
-                del producto ocupan el ancho entero en vez de dejar un hueco. */}
-            <Col lg={isEditing ? '12' : '6'}>
-              {/* La categoria va primero porque decide lo que se pide
-                  despues: un medicamento se elige del INVIMA, un dispositivo
-                  medico adjunta documentos. */}
-              <div className='mb-3'>
-                <label className='form-label font-light'>Categoría</label>
-                <select
-                  className='form-control'
-                  value={form.categoryId}
-                  onChange={(event) => handleCategoryChange(event.target.value)}
-                >
-                  <option value=''>Selecciona una categoría</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-                {errors.categoryId ? (
-                  <small className='text-danger'>{errors.categoryId}</small>
-                ) : (
-                  <small className='font-light'>
-                    {(type && PRODUCT_TYPE_HELP[type]) ??
-                      'Según la categoría te pediremos unos datos u otros.'}
-                  </small>
-                )}
-              </div>
-
-              {/* Justo despues de la categoria y antes de todo lo demas: si la
-                  respuesta frena el alta, que lo sepa antes de llenar el resto. */}
-              {!isEditing && (
+          <Panel
+            className='product-form-step'
+            icon={<StepIcon size={18} />}
+            title={step.title}
+            description={step.description}
+          >
+            {step.id === 'general' && (
+              <>
+                {/* Dos clasificaciones y no una: la comercial es como lo
+                    encuentra el comprador; la sanitaria, lo que exige el
+                    INVIMA. Una jeringa va en "Insumos y dispositivos medicos"
+                    y ante el INVIMA es un dispositivo. En tarjetas y no en una
+                    lista desplegable: son pocas y se eligen de un vistazo. */}
                 <fieldset className='mb-3'>
-                  <legend className='form-label font-light'>
-                    ¿Este producto requiere condiciones especiales de temperatura para su
-                    almacenamiento o transporte?
-                  </legend>
-                  {(
-                    [
-                      { value: 'no', label: 'No' },
-                      { value: 'yes', label: 'Sí' },
-                    ] as const
-                  ).map((option) => (
-                    <div className='form-check form-check-inline' key={option.value}>
-                      <input
-                        id={`producto-temperatura-${option.value}`}
-                        type='radio'
-                        name='producto-temperatura'
-                        className='form-check-input'
-                        checked={needsTemperature === option.value}
-                        onChange={() => {
-                          setNeedsTemperature(option.value);
-                          setErrors((current) => ({ ...current, needsTemperature: undefined }));
-                        }}
-                      />
-                      <label
-                        className='form-check-label'
-                        htmlFor={`producto-temperatura-${option.value}`}
-                      >
-                        {option.label}
-                      </label>
-                    </div>
-                  ))}
-                  {errors.needsTemperature && (
-                    <small className='text-danger d-block'>{errors.needsTemperature}</small>
-                  )}
-                  {blockedByTemperature && (
-                    <div className='alert alert-warning mt-2 mb-0'>
-                      En el momento Suminia no comercializará productos que requieran
-                      condiciones especiales de temperatura. Estamos avanzando para
-                      brindarte un mejor servicio.
-                    </div>
+                  <legend className='form-label'>Clasificación comercial</legend>
+                  <small className='font-light d-block mb-2'>
+                    Visible para el comprador en el catálogo.
+                  </small>
+                  <div className='category-options'>
+                    {categories.map((category) => {
+                      const TypeIcon =
+                        CATEGORY_ICON[category.slug] ?? TYPE_ICON[category.productType];
+                      const selected = category.id === form.categoryId;
+
+                      return (
+                        <button
+                          type='button'
+                          key={category.id}
+                          className={`category-option${category.description ? ' is-described' : ''}${selected ? ' is-selected' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() => handleCategoryChange(category.id)}
+                        >
+                          <TypeIcon size={16} />
+                          <span>
+                            {category.name}
+                            {category.description && (
+                              <small className='font-light'>{category.description}</small>
+                            )}
+                          </span>
+                          {selected && <CheckCircle size={15} className='category-option-check' />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {errors.categoryId && (
+                    <small className='text-danger'>{errors.categoryId}</small>
                   )}
                 </fieldset>
-              )}
 
-              <div className='mb-3'>
-                <label className='form-label font-light'>Nombre del producto</label>
-                <input
-                  type='text'
-                  className='form-control'
-                  value={form.name}
-                  onChange={handleChange('name')}
-                />
-                {errors.name && <small className='text-danger'>{errors.name}</small>}
-              </div>
-
-              <Row>
-                <Col sm='6' className='mb-3'>
-                  <label className='form-label font-light'>Marca</label>
-                  <input
-                    type='text'
-                    className='form-control'
-                    value={form.brand}
-                    onChange={handleChange('brand')}
-                  />
-                  {errors.brand && <small className='text-danger'>{errors.brand}</small>}
-                </Col>
-                {/* La referencia es lo que separa un producto de otro. Dos
-                    modelos son dos productos; las presentaciones son las formas
-                    de vender uno solo. */}
-                <Col sm='6' className='mb-3'>
-                  <label className='form-label font-light'>
-                    Referencia / modelo{isMedicine && ' (opcional)'}
+                <div className='mb-3'>
+                  <label className='form-label' htmlFor='producto-tipo'>
+                    Clasificación sanitaria
                   </label>
-                  <input
-                    type='text'
+                  <select
+                    id='producto-tipo'
                     className='form-control'
-                    placeholder='HEM-7120'
-                    value={form.reference}
-                    onChange={handleChange('reference')}
-                  />
-                  {errors.reference && (
-                    <small className='text-danger'>{errors.reference}</small>
+                    value={form.productType}
+                    onChange={(event) => handleTypeChange(event.target.value as ProductType)}
+                  >
+                    <option value='' disabled>
+                      Selecciona la clasificación ante el INVIMA
+                    </option>
+                    {PRODUCT_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.productType ? (
+                    <small className='text-danger'>{errors.productType}</small>
+                  ) : (
+                    <small className='font-light'>
+                      {(type && PRODUCT_TYPE_HELP[type]) ??
+                        'Define los documentos que se solicitan para publicar el producto.'}
+                    </small>
                   )}
-                </Col>
-              </Row>
+                </div>
 
-              <Row>
-                <Col sm={isMedicine ? '12' : '6'} className='mb-3'>
-                  <label className='form-label font-light'>Fabricante</label>
+                {/* Justo despues de la categoria y antes de todo lo demas: si la
+                    respuesta frena el alta, que lo sepa antes de llenar el resto. */}
+                {!isEditing && (
+                  <fieldset className='mb-3'>
+                    <legend className='form-label'>
+                      ¿Este producto requiere condiciones especiales de temperatura para su
+                      almacenamiento o transporte?
+                    </legend>
+                    {(
+                      [
+                        { value: 'no', label: 'No' },
+                        { value: 'yes', label: 'Sí' },
+                      ] as const
+                    ).map((option) => (
+                      <div className='form-check form-check-inline' key={option.value}>
+                        <input
+                          id={`producto-temperatura-${option.value}`}
+                          type='radio'
+                          name='producto-temperatura'
+                          className='form-check-input'
+                          checked={needsTemperature === option.value}
+                          onChange={() => {
+                            setNeedsTemperature(option.value);
+                            setErrors((current) => ({ ...current, needsTemperature: undefined }));
+                          }}
+                        />
+                        <label
+                          className='form-check-label'
+                          htmlFor={`producto-temperatura-${option.value}`}
+                        >
+                          {option.label}
+                        </label>
+                      </div>
+                    ))}
+                    {errors.needsTemperature && (
+                      <small className='text-danger d-block'>{errors.needsTemperature}</small>
+                    )}
+                    {blockedByTemperature && (
+                      <div className='alert alert-warning mt-2 mb-0'>
+                        En el momento Suminia no comercializará productos que requieran
+                        condiciones especiales de temperatura. Estamos avanzando para
+                        brindarte un mejor servicio.
+                      </div>
+                    )}
+                  </fieldset>
+                )}
+
+                {/* Un medicamento no se describe: se elige del maestro del
+                    INVIMA. Aparece con el tipo y no antes, que a quien vende
+                    guantes no le sirve de nada.
+
+                    Lo que se gana no es solo ahorrarle cinco campos: dos
+                    proveedores que eligen la misma ficha quedan enfrentados, y
+                    poder comparar ofertas del mismo medicamento es a lo que el
+                    comprador entra a Suminia. */}
+                {isMedicine && (
+                  <div className='medicine-fields'>
+                    <h5>Medicamento del INVIMA</h5>
+                    <p className='font-light'>
+                      Búscalo y selecciónalo: su composición, su forma farmacéutica y su
+                      registro sanitario se toman del catálogo del INVIMA, y tu oferta
+                      queda junto a las de los demás proveedores del mismo medicamento.
+                    </p>
+
+                    <CatalogMedicinePicker
+                      selected={catalogMedicine}
+                      onSelect={handleCatalogSelect}
+                      error={errors.catalogMedicineId}
+                    />
+                  </div>
+                )}
+
+                <div className='mb-3'>
+                  <label className='form-label'>Nombre del producto</label>
                   <input
                     type='text'
                     className='form-control'
+                    placeholder='Ej. Catéter intravenoso 22G'
+                    value={form.name}
+                    onChange={handleChange('name')}
+                  />
+                  {errors.name && <small className='text-danger'>{errors.name}</small>}
+                </div>
+
+                <Row>
+                  <Col sm='6' className='mb-3'>
+                    <label className='form-label'>Marca</label>
+                    <input
+                      type='text'
+                      className='form-control'
+                      placeholder='Marca comercial'
+                      value={form.brand}
+                      onChange={handleChange('brand')}
+                    />
+                    {errors.brand && <small className='text-danger'>{errors.brand}</small>}
+                  </Col>
+                  {/* La referencia es lo que separa un producto de otro. Dos
+                      modelos son dos productos; las presentaciones son las formas
+                      de vender uno solo. */}
+                  <Col sm='6' className='mb-3'>
+                    <label className='form-label'>
+                      Referencia / modelo{isMedicine && ' (opcional)'}
+                    </label>
+                    <input
+                      type='text'
+                      className='form-control'
+                      placeholder='Referencia del fabricante'
+                      value={form.reference}
+                      onChange={handleChange('reference')}
+                    />
+                    {errors.reference && (
+                      <small className='text-danger'>{errors.reference}</small>
+                    )}
+                  </Col>
+                </Row>
+
+                <div className='mb-3'>
+                  <label className='form-label'>Fabricante</label>
+                  <input
+                    type='text'
+                    className='form-control'
+                    placeholder='Nombre del fabricante'
                     value={form.manufacturer}
                     onChange={handleChange('manufacturer')}
                   />
-                </Col>
-                {/* Un medicamento no lo escribe: lo toma del INVIMA. */}
-                {!isMedicine && (
-                  <Col sm='6' className='mb-3'>
-                    <label className='form-label font-light'>Registro sanitario</label>
-                    <input
-                      type='text'
-                      className='form-control'
-                      placeholder='INVIMA 2019DM-0019872'
-                      value={form.sanitaryRegistration}
-                      onChange={handleChange('sanitaryRegistration')}
-                    />
-                    {errors.sanitaryRegistration && (
-                      <small className='text-danger'>{errors.sanitaryRegistration}</small>
-                    )}
-                  </Col>
-                )}
-              </Row>
+                </div>
 
-              <div className='mb-3'>
-                <label className='form-label font-light'>Descripción</label>
-                <textarea
-                  className='form-control'
-                  rows={3}
-                  value={form.description}
-                  onChange={handleChange('description')}
-                />
-              </div>
-
-              {/* Un medicamento no se describe: se elige del maestro del
-                  INVIMA. Aparece con el tipo y no antes, que a quien vende
-                  guantes no le sirve de nada.
-
-                  Lo que se gana no es solo ahorrarle cinco campos: dos
-                  proveedores que eligen la misma ficha quedan enfrentados, y
-                  poder comparar ofertas del mismo medicamento es a lo que el
-                  comprador entra a Suminia. */}
-              {isMedicine && (
-                <div className='medicine-fields'>
-                  <h5>Medicamento del INVIMA</h5>
-                  <p className='font-light'>
-                    Búscalo y elígelo: su composición, su forma farmacéutica y su
-                    registro sanitario se toman de ahí, y tu oferta queda junto a
-                    las de los demás proveedores del mismo medicamento.
-                  </p>
-
-                  <CatalogMedicinePicker
-                    selected={catalogMedicine}
-                    onSelect={handleCatalogSelect}
-                    error={errors.catalogMedicineId}
+                <div className='mb-3'>
+                  <label className='form-label'>Descripción del producto</label>
+                  <textarea
+                    className='form-control'
+                    rows={3}
+                    placeholder='Describe las características y aplicaciones del producto.'
+                    value={form.description}
+                    onChange={handleChange('description')}
                   />
                 </div>
-              )}
+              </>
+            )}
 
-              {/* Al editar no hay columna de presentacion: el IVA queda aqui. */}
-              {isEditing && <div className='mb-3'>{ivaField}</div>}
-
-              {/* Caracteristicas propias del producto: material y esterilidad
-                  en un insumo, y manana el CUM y el registro INVIMA de un
-                  medicamento. Se guardan en una columna JSONB, de modo que
-                  sumar un tipo no pide una migracion. */}
-              <div className='mb-3'>
-                <label className='form-label font-light'>Características</label>
-                {attributes.map((pair, index) => (
-                  <div className='attribute-row' key={index}>
-                    <input
-                      type='text'
-                      className='form-control'
-                      placeholder='Material'
-                      value={pair.key}
-                      onChange={(event) => setAttribute(index, 'key', event.target.value)}
-                    />
-                    <input
-                      type='text'
-                      className='form-control'
-                      placeholder='Nitrilo'
-                      value={pair.value}
-                      onChange={(event) => setAttribute(index, 'value', event.target.value)}
-                    />
-                    <button
-                      type='button'
-                      className='attribute-remove'
-                      aria-label='Quitar característica'
-                      onClick={() => removeAttribute(index)}
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type='button'
-                  className='btn btn-link p-0 font-light d-inline-flex align-items-center gap-1'
-                  onClick={addAttribute}
-                >
-                  <Plus size={14} />
-                  Agregar característica
-                </button>
-              </div>
-
-            </Col>
-
-            {!isEditing && (
-              <Col lg='6' className='product-form-aside'>
-                <h5 className='mb-1'>Primera presentación</h5>
-                <p className='font-light'>
-                  Registra la unidad de venta y su contenido (por ejemplo, caja x 10 o
-                  frasco x 500 mL). Podrás agregar otras presentaciones una vez creado el
-                  producto.
-                </p>
-
+            {step.id === 'oferta' && (
+              <>
                 {/* Que presentacion comercial se vende. De aqui sale el CUM,
                     que es lo que enfrenta la caja de 30 de un proveedor con la
                     caja de 30 de otro. */}
                 {isMedicine && catalogMedicine && (
                   <div className='mb-3'>
-                    <label className='form-label font-light'>
-                      Presentación del INVIMA
-                    </label>
+                    <label className='form-label'>Presentación del INVIMA</label>
                     <select
                       className='form-control'
                       value={form.catalogPresentationId}
@@ -700,9 +850,51 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                   </div>
                 )}
 
+                <h5 className='form-subtitle'>Primera presentación</h5>
+                {/* Un ejemplo resuelto antes de los campos: unidad de venta,
+                    contenido y unidad de medida son tres conceptos que solo se
+                    entienden juntos, y la explicacion en prosa no bastaba. */}
+                <div className='presentation-example' aria-label='Ejemplo de presentación'>
+                  <span className='presentation-example-label'>Ejemplo</span>
+                  <div className='presentation-example-parts'>
+                    <span>
+                      <small>Unidad de venta</small>
+                      <strong>Frasco</strong>
+                    </span>
+                    <span>
+                      <small>Contenido</small>
+                      <strong>500</strong>
+                    </span>
+                    <span>
+                      <small>Unidad de medida</small>
+                      <strong>mL</strong>
+                    </span>
+                    <ArrowRight size={16} className='presentation-example-arrow' />
+                    <span className='is-result'>
+                      <small>El comprador verá</small>
+                      <strong>Frasco x 500 mL</strong>
+                    </span>
+                  </div>
+                </div>
+
                 <Row>
                   <Col sm='6' className='mb-3'>
-                    <label className='form-label font-light'>Variante (opcional)</label>
+                    <label className='form-label'>Unidad de venta</label>
+                    <SelectWithCustom
+                      options={PACKAGING_SUGGESTIONS}
+                      value={form.packaging}
+                      onChange={(value) => setField('packaging', value)}
+                      emptyLabel='Selecciona la unidad de venta'
+                      customPlaceholder='Escribe la unidad de venta'
+                    />
+                    {errors.packaging ? (
+                      <small className='text-danger'>{errors.packaging}</small>
+                    ) : (
+                      <small className='font-light'>Lo que recibe el comprador por cada pedido.</small>
+                    )}
+                  </Col>
+                  <Col sm='6' className='mb-3'>
+                    <label className='form-label'>Variante (opcional)</label>
                     <input
                       type='text'
                       className='form-control'
@@ -712,35 +904,21 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                     />
                     <small className='font-light'>Talla, calibre o color, si aplica.</small>
                   </Col>
-                  <Col sm='6' className='mb-3'>
-                    <label className='form-label font-light'>Unidad de venta</label>
-                    <SelectWithCustom
-                      options={PACKAGING_SUGGESTIONS}
-                      value={form.packaging}
-                      onChange={(value) => setField('packaging', value)}
-                      emptyLabel='Selecciona la unidad de venta'
-                      customPlaceholder='Escribe la unidad de venta'
-                    />
-                    {errors.packaging && (
-                      <small className='text-danger'>{errors.packaging}</small>
-                    )}
-                  </Col>
                 </Row>
 
                 {/* El contenido va pegado a la unidad de venta porque es su
-                    otra mitad: "Caja" sola no dice nada, "Caja x 50" si. Al
-                    final del formulario nadie lo encontraba. De cantidad y
-                    unidad sale ademas el precio por unidad, que es lo que
-                    revela que la caja de 100 sale mejor que la de 10. */}
+                    otra mitad: "Caja" sola no dice nada, "Caja x 50" si. De
+                    cantidad y unidad sale ademas el precio por unidad, que es lo
+                    que revela que la caja de 100 sale mejor que la de 10. */}
                 <Row>
                   <Col sm='6' className='mb-3'>
-                    <label className='form-label font-light'>Contenido</label>
+                    <label className='form-label'>Contenido</label>
                     <input
                       type='number'
                       min='0'
                       step='any'
                       className='form-control'
-                      placeholder='50'
+                      placeholder='100'
                       value={form.contentQuantity}
                       onChange={handleChange('contentQuantity')}
                     />
@@ -749,7 +927,7 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                     )}
                   </Col>
                   <Col sm='6' className='mb-3'>
-                    <label className='form-label font-light'>Unidad de medida</label>
+                    <label className='form-label'>Unidad de medida</label>
                     <SelectWithCustom
                       options={CONTENT_UNITS}
                       value={form.contentUnit}
@@ -763,19 +941,25 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                   </Col>
                 </Row>
 
+                {/* Lo escrito, compuesto como lo vera el comprador: confirma que
+                    los tres campos dicen lo que el proveedor queria decir. */}
+                {presentacion && (
+                  <p className='presentation-result'>
+                    <span className='font-light'>El comprador verá:</span>{' '}
+                    <strong>{presentacion}</strong>
+                  </p>
+                )}
 
-
+                <h5 className='form-subtitle'>Precio e inventario</h5>
                 <Row>
                   <Col sm='6' className='mb-3'>
-                    <label className='form-label font-light'>
+                    <label className='form-label'>
                       Tu precio a Suminia {precioPor(form.packaging)} (COP, sin IVA)
                     </label>
-                    <input
-                      type='number'
-                      min='0'
-                      className='form-control'
+                    <MoneyInput
+                      decimals
                       value={form.price}
-                      onChange={handleChange('price')}
+                      onChange={(value) => setField('price', value)}
                     />
                     {errors.price ? (
                       <small className='text-danger'>{errors.price}</small>
@@ -797,9 +981,7 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                     {/* No todo lo que tiene en bodega: lo que reserva para Suminia.
                         Si pone todo, un comprador puede pedir lo que ya vendio
                         por otro lado. */}
-                    <label className='form-label font-light'>
-                      Inventario disponible para Suminia
-                    </label>
+                    <label className='form-label'>Inventario disponible para Suminia</label>
                     <input
                       type='number'
                       min='0'
@@ -811,7 +993,7 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                   <Col sm='6' className='mb-3'>
                     {/* "del proveedor": el codigo de Suminia es otro (CRS), y un
                         "SKU" a secas se confundia con el. */}
-                    <label className='form-label font-light'>SKU del proveedor</label>
+                    <label className='form-label'>SKU del proveedor (opcional)</label>
                     <input
                       type='text'
                       className='form-control'
@@ -821,46 +1003,152 @@ const ProductFormModal = ({ isOpen, onClose, product }: ProductFormModalProps) =
                   </Col>
                 </Row>
 
-              </Col>
+                <p className='font-light form-step-note'>
+                  Podrás agregar otras presentaciones una vez creado el producto.
+                </p>
+              </>
             )}
-          </Row>
+
+            {step.id === 'tecnica' && (
+              <>
+                {/* Un medicamento no lo escribe: lo toma del INVIMA. */}
+                {isMedicine ? (
+                  <p className='font-light'>
+                    El registro sanitario se toma del catálogo del INVIMA para el
+                    medicamento seleccionado.
+                  </p>
+                ) : (
+                  <div className='mb-3'>
+                    <label className='form-label'>Registro sanitario (si aplica)</label>
+                    <input
+                      type='text'
+                      className='form-control'
+                      placeholder='INVIMA 2019DM-0019872'
+                      value={form.sanitaryRegistration}
+                      onChange={handleChange('sanitaryRegistration')}
+                    />
+                    {errors.sanitaryRegistration ? (
+                      <small className='text-danger'>{errors.sanitaryRegistration}</small>
+                    ) : (
+                      <small className='font-light'>
+                        Si lo registras, deberás adjuntar el certificado antes de enviar el
+                        producto a revisión.
+                      </small>
+                    )}
+                  </div>
+                )}
+
+                {/* Al editar no hay paso de oferta: el IVA queda aqui. */}
+                {isEditing && <div className='mb-3'>{ivaField}</div>}
+
+                {/* Caracteristicas propias del producto: material y esterilidad
+                    en un insumo. Se guardan en una columna JSONB, de modo que
+                    sumar un tipo no pide una migracion. */}
+                <div className='mb-3'>
+                  <label className='form-label'>Características técnicas</label>
+                  <p className='font-light form-step-note'>
+                    Agrega cada característica con su valor. Por ejemplo: Material —
+                    Nitrilo, o Esterilidad — Estéril.
+                  </p>
+                  {attributes.map((pair, index) => (
+                    <div className='attribute-row' key={index}>
+                      <input
+                        type='text'
+                        className='form-control'
+                        placeholder='Material'
+                        value={pair.key}
+                        onChange={(event) => setAttribute(index, 'key', event.target.value)}
+                      />
+                      <input
+                        type='text'
+                        className='form-control'
+                        placeholder='Nitrilo'
+                        value={pair.value}
+                        onChange={(event) => setAttribute(index, 'value', event.target.value)}
+                      />
+                      <button
+                        type='button'
+                        className='attribute-remove'
+                        aria-label='Quitar característica'
+                        onClick={() => removeAttribute(index)}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type='button'
+                    className='btn btn-outline-secondary btn-sm btn-with-icon'
+                    onClick={addAttribute}
+                  >
+                    <Plus size={14} />
+                    Agregar característica
+                  </button>
+                </div>
+
+                <div className='alert alert-info mb-0'>
+                  Los documentos del producto —registro sanitario, ficha técnica y ficha
+                  de datos de seguridad— se adjuntan una vez creado, desde la lista de
+                  tus productos.
+                </div>
+              </>
+            )}
+
+            {step.id === 'vista' && <ProductPreview data={vistaPrevia} />}
+          </Panel>
 
           {generalError && <div className='alert alert-danger mt-3'>{generalError}</div>}
         </form>
       </ModalBody>
 
-      {/* La vista previa a la izquierda, separada de cancelar y guardar: es
-          para revisar, no una de las dos salidas del formulario. */}
-      <ModalFooter className='pt-0 d-flex flex-wrap gap-2 product-form-footer'>
-        <button
-          type='button'
-          className='btn btn-outline-secondary btn-with-icon me-auto'
-          onClick={() => setPreviewOpen(true)}
-        >
-          <Eye size={15} /> Vista previa del producto
-        </button>
-        <button
-          type='button'
-          className='btn btn-outline-secondary'
-          onClick={onClose}
-        >
-          Cancelar
-        </button>
-        <button
-          type='submit'
-          form={FORM_ID}
-          className='btn btn-primary'
-          disabled={isSaving || blockedByTemperature}
-        >
-          {isSaving ? 'Guardando...' : isEditing ? 'Guardar cambios' : 'Crear producto'}
-        </button>
-      </ModalFooter>
+      {/* Atras a la izquierda, el avance en el centro y la accion principal a
+          la derecha: continuar en cada paso y guardar solo en el ultimo. */}
+      <ModalFooter className='steps-footer'>
+        {stepIndex > 0 ? (
+          <button
+            type='button'
+            className='btn btn-outline-secondary btn-with-icon'
+            onClick={() => goTo(stepIndex - 1)}
+          >
+            <ArrowLeft size={15} /> Anterior
+          </button>
+        ) : (
+          <button type='button' className='btn btn-outline-secondary' onClick={onClose}>
+            Cancelar
+          </button>
+        )}
 
-      <ProductPreviewModal
-        isOpen={previewOpen}
-        onClose={() => setPreviewOpen(false)}
-        data={vistaPrevia}
-      />
+        <span className='font-light steps-footer-progress'>
+          Paso {stepIndex + 1} de {steps.length}
+          {selectedCategory && ` · ${selectedCategory.name}`}
+        </span>
+
+        {/* Con key distinta: si fuera el mismo <button> que cambia de tipo,
+            el clic en continuar del penultimo paso lo convierte en submit
+            antes de que el navegador resuelva el clic, y el producto se
+            guardaria sin pasar por la vista previa. */}
+        {isLastStep ? (
+          <button
+            key='guardar'
+            type='submit'
+            form={FORM_ID}
+            className='btn btn-primary'
+            disabled={isSaving || blockedByTemperature}
+          >
+            {isSaving ? 'Guardando...' : isEditing ? 'Guardar cambios' : 'Crear producto'}
+          </button>
+        ) : (
+          <button
+            key='continuar'
+            type='button'
+            className='btn btn-primary btn-with-icon'
+            disabled={blockedByTemperature}
+            onClick={goNext}
+          >
+            Continuar <ArrowRight size={15} />
+          </button>
+        )}
+      </ModalFooter>
     </Modal>
   );
 };

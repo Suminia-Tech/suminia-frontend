@@ -5,6 +5,8 @@ import { toast } from 'react-toastify';
 
 import { extractErrorMessage, extractFieldErrors } from '@/shared/lib/apiError';
 import { PageHeader, Panel, PasswordField } from '@/shared/ui';
+
+import { UserAccountTabs } from './UserAccountTabs';
 import { STRONG_PASSWORD_HINT, isStrongPassword } from '@/shared/lib/validators';
 
 import { useChangePasswordMutation } from '../api/authApi';
@@ -15,7 +17,13 @@ import { useChangePasswordMutation } from '../api/authApi';
    desatendida bastaria para tomar la cuenta de forma permanente. */
 const INITIAL = { currentPassword: '', newPassword: '', confirmPassword: '' };
 
-export const SecurityScreen = () => {
+interface SecurityScreenProps {
+  /* La cuenta entro con la contrasena provisional del correo y no puede
+     seguir hasta cambiarla. La misma pantalla, con otro encabezado. */
+  forced?: boolean;
+}
+
+export const SecurityScreen = ({ forced = false }: SecurityScreenProps) => {
   const [form, setForm] = useState(INITIAL);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -61,15 +69,26 @@ export const SecurityScreen = () => {
   return (
     <>
       <PageHeader
-        title='Seguridad'
-        description='La contraseña de tu cuenta. Cambiarla no cierra la sesión en los demás dispositivos.'
+        title={forced ? 'Define tu contraseña' : 'Perfil y seguridad'}
+        description={
+          forced
+            ? 'Ingresaste con la contraseña provisional enviada a tu correo. Para continuar, reemplázala por una contraseña propia.'
+            : 'La contraseña de tu cuenta. Cambiarla no cierra la sesión en los demás dispositivos.'
+        }
       />
+      {/* Quien tiene que cambiar la contraseña provisional no puede irse a
+          otra pestaña antes de hacerlo. */}
+      {!forced && <UserAccountTabs active='security' />}
 
       <form onSubmit={handleSubmit} noValidate>
         <Panel
           narrow
           title='Cambiar la contraseña'
-          description='Pedimos la actual para comprobar que eres tú quien la cambia.'
+          description={
+            forced
+              ? 'En «Contraseña actual» ingresa la contraseña provisional del correo.'
+              : 'Pedimos la actual para comprobar que eres tú quien la cambia.'
+          }
           footer={
             <button type='submit' className='btn btn-primary' disabled={isLoading}>
               {isLoading ? 'Guardando...' : 'Cambiar contraseña'}

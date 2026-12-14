@@ -6,7 +6,7 @@ import { Panel } from '@/shared/ui';
 
 import { CONTACT_AREA_OPTIONS } from '../../lib/commercialProfile';
 import { SECTION } from '../../lib/pendings';
-import ContactPeopleFields, { type ContactValues } from './ContactPeopleFields';
+import ContactPeopleFields, { type ContactError, type ContactValues } from './ContactPeopleFields';
 
 export {
   isContactEmpty,
@@ -21,13 +21,14 @@ export const MAX_ORDER_EMAILS = 5;
 interface SupplierContactsFieldsProps {
   /* Lo que falta llenar en cada panel, si falta algo. */
   contactsWarning?: string;
+  contactsPending?: boolean;
   orderEmailsWarning?: string;
   contacts: ContactValues[];
   customAreas: string[];
   onCustomAreasChange: (areas: string[]) => void;
   orderEmails: string[];
   /* Por indice; el formulario los calcula al guardar. */
-  contactErrors: Record<number, string>;
+  contactErrors: Record<number, ContactError>;
   orderEmailErrors: Record<number, string>;
   onContactsChange: (contacts: ContactValues[]) => void;
   onOrderEmailsChange: (emails: string[]) => void;
@@ -37,6 +38,7 @@ interface SupplierContactsFieldsProps {
    compra. */
 const SupplierContactsFields = ({
   contactsWarning,
+  contactsPending,
   orderEmailsWarning,
   contacts,
   customAreas,
@@ -61,6 +63,7 @@ const SupplierContactsFields = ({
         areaOptions={CONTACT_AREA_OPTIONS}
         description='Gestiona los contactos responsables de las áreas comerciales, operativas y administrativas de tu empresa. Cada área necesita un contacto, y una misma persona puede encargarse de varias.'
         warning={contactsWarning}
+        pending={contactsPending}
         contacts={contacts}
         customAreas={customAreas}
         onCustomAreasChange={onCustomAreasChange}

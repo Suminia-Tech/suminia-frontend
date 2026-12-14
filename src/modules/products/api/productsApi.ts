@@ -7,6 +7,7 @@ import type {
 } from '@/shared/api/types';
 
 import type {
+  CatalogFacets,
   CatalogMedicineDetail,
   CatalogMedicineSearchResult,
   ConfirmDocumentRequest,
@@ -42,14 +43,28 @@ import type {
    Sin esto, `/catalog` mandaba `filter[categoryId]`, el controlador lo ignoraba
    y devolvia el catalogo entero: elegir una categoria sin haber entrado no
    filtraba nada, y se leia como que el selector estaba roto. */
+/* Los del panel de filtros viajan sueltos, cada uno con su nombre: el
+   controlador publico los acepta uno a uno. */
+const FILTROS_PUBLICOS = [
+  'categoryId',
+  'type',
+  'brand',
+  'manufacturer',
+  'inStock',
+  'shippingType',
+  'deliveryTime',
+] as const;
+
 const toPublicQuery = (params: DatatableParams) => {
   const { filter, ...resto } = params;
-  const { categoryId, ...otros } = filter ?? {};
+  const sueltos: Record<string, string> = {};
+  const otros: Record<string, string> = {};
+  for (const [clave, valor] of Object.entries(filter ?? {})) {
+    if ((FILTROS_PUBLICOS as readonly string[]).includes(clave)) sueltos[clave] = String(valor);
+    else otros[clave] = valor;
+  }
 
-  return {
-    ...toDatatableQuery({ ...resto, filter: otros }),
-    ...(categoryId ? { categoryId: String(categoryId) } : {}),
-  };
+  return { ...toDatatableQuery({ ...resto, filter: otros }), ...sueltos };
 };
 
 export const productsApi = baseApi.injectEndpoints({
@@ -177,6 +192,18 @@ export const productsApi = baseApi.injectEndpoints({
 
     getPublicCategories: builder.query<ApiResponse<ProductCategory[]>, void>({
       query: () => '/public/products/categories',
+    }),
+
+    /* Las marcas y fabricantes de lo publicado, acotados a la categoria y al
+       tipo elegidos, para el panel de filtros del catalogo. */
+    getCatalogFacets: builder.query<
+      ApiResponse<CatalogFacets>,
+      { categoryId?: string; type?: string }
+    >({
+      query: ({ categoryId, type }) => ({
+        url: '/public/products/facets',
+        params: { ...(categoryId ? { categoryId } : {}), ...(type ? { type } : {}) },
+      }),
     }),
 
     createCategory: builder.mutation<
@@ -423,11 +450,13 @@ export const productsApi = baseApi.injectEndpoints({
 
 export const {
   useGetProductsQuery,
+  useLazyGetProductsQuery,
   useGetProductMetricsQuery,
   useGetProductQuery,
   useGetPublicProductsQuery,
   useGetPublicProductQuery,
   useGetPublicCategoriesQuery,
+  useGetCatalogFacetsQuery,
   useGetPublicDocumentUrlMutation,
   useGetFavoritesQuery,
   useSetFavoriteMutation,
@@ -438,6 +467,7 @@ export const {
   useSearchCatalogMedicinesQuery,
   useLazySearchCatalogMedicinesQuery,
   useGetCatalogMedicineQuery,
+  useLazyGetCatalogMedicineQuery,
   useGetMedicineOffersQuery,
   useCreateProductMutation,
   useUpdateProductMutation,

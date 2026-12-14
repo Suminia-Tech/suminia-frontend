@@ -2,6 +2,7 @@ import type { ContactArea, Organization } from '../model/organization.types';
 import {
   BUYER_CONTACT_AREA_OPTIONS,
   buyerMissing,
+  hasBeneficialOwners,
   CONTACT_AREA_OPTIONS,
   LEGAL_DOCUMENT_OPTIONS,
   MULTI_CONTACT_AREAS,
@@ -25,6 +26,7 @@ export type PendingKey =
   | 'profile'
   | 'bank'
   | 'paymentTerms'
+  | 'coverage'
   | 'city'
   | 'orderEmails'
   | 'contacts'
@@ -79,21 +81,20 @@ const faltaContactoDe = (areas: string[]): string =>
     ? `Falta el contacto del área ${areas[0]}.`
     : `Falta el contacto de las áreas ${areas.slice(0, -1).join(', ')} y ${areas.at(-1)}.`;
 
-/* La declaracion cuenta como hecha cuando trae los accionistas y
-   beneficiarios finales: una firmada antes de que se pidieran tiene que
-   completarse. */
-const declaracionCompleta = (org: Organization) =>
-  Boolean(org.declaration?.beneficialOwners?.length);
+/* La declaracion cuenta como hecha cuando trae los beneficiarios finales,
+   diligenciados o en el documento adjunto: una firmada antes de que se
+   pidieran tiene que completarse. */
+const declaracionCompleta = (org: Organization) => hasBeneficialOwners(org);
 
 const declaracionPendiente = (org: Organization, href: string): Pending =>
   org.declaration
     ? {
         key: 'declaration',
         texto:
-          'Falta completar en tu declaración los accionistas y beneficiarios finales: sin ellos no podemos aprobar tu empresa.',
+          'Falta completar en tu declaración los beneficiarios finales: sin ellos no podemos aprobar tu empresa.',
         enlace: 'Completar la declaración',
         href,
-        aviso: 'Faltan los accionistas y beneficiarios finales.',
+        aviso: 'Faltan los beneficiarios finales.',
       }
     : {
         key: 'declaration',
@@ -140,10 +141,10 @@ export const supplierPendings = (supplier: Organization): Pending[] => {
       },
     !tieneCuenta(supplier) && {
       key: 'bank',
-      texto: 'Falta la cuenta bancaria donde Suminia te paga las ventas.',
-      enlace: 'Añadir la cuenta',
+      texto: 'Falta la información bancaria en la que recibirás los pagos de Suminia.',
+      enlace: 'Completar la información bancaria',
       href: sectionHref('supplier', SECTION.bank),
-      aviso: 'Falta llenar la cuenta: sin ella Suminia no puede pagarte tus ventas.',
+      aviso: 'Completa tu información bancaria para habilitar la gestión de pagos.',
     },
     /* Requisito para aprobar, pero no para guardar: se avisa aqui y no se
        bloquea el formulario, que guarda todas las pestañas a la vez. */
@@ -153,6 +154,16 @@ export const supplierPendings = (supplier: Organization): Pending[] => {
       enlace: 'Indicar la condición de pago',
       href: companyPath('supplier', 'condiciones'),
       aviso: 'Falta indicar si vendes de contado o a crédito.',
+    },
+    /* A donde despacha, con el tiempo y el envio de cada zona: sin ellos no
+       se puede calcular el envio de un pedido ni saber si llega a la ciudad
+       del comprador. */
+    !supplier.zones?.length && {
+      key: 'coverage',
+      texto: 'Falta definir la cobertura de distribución.',
+      enlace: 'Definir la cobertura',
+      href: sectionHref('supplier', SECTION.coverage),
+      aviso: 'Falta definir los destinos que atiendes, con su tiempo de entrega y su costo de envío.',
     },
     !supplier.city && {
       key: 'city',

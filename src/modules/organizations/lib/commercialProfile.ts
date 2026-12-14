@@ -71,14 +71,15 @@ export const describeExporter = (
 ): string | null =>
   exporter === null || exporter === undefined ? null : exporter ? 'Sí' : 'No';
 
-/* Las areas en el orden en que se piden: primero con quien se vende, al final
-   quien decide. */
+/* Las areas en orden de importancia, como las pidio Suminia: primero quien
+   decide, despues con quien se vende y, al final, quienes despachan, facturan
+   y cobran. El mismo orden sigue en el aviso de lo que falta y en la ficha. */
 export const CONTACT_AREA_OPTIONS: { value: ContactArea; label: string }[] = [
+  { value: 'MANAGEMENT', label: 'Gerencia' },
   { value: 'COMMERCIAL', label: 'Comercial' },
   { value: 'LOGISTICS', label: 'Logística' },
   { value: 'BILLING', label: 'Facturación' },
   { value: 'COLLECTIONS', label: 'Cartera' },
-  { value: 'MANAGEMENT', label: 'Gerencia' },
 ];
 
 /* Las del comprador, en el orden de la hoja de Suminia. El responsable
@@ -128,6 +129,29 @@ export interface LegalDocumentOption {
   quiet?: boolean;
 }
 
+/* El documento con los beneficiarios finales. Se guarda con el tipo que
+   antes era el certificado de composicion accionaria: esa certificacion es
+   uno de los documentos que se aceptan. */
+export const BENEFICIAL_OWNERS_DOCUMENT: LegalDocumentOption = {
+  value: 'SHAREHOLDING',
+  label: 'Soporte de beneficiarios finales',
+  help: 'Certificación, composición accionaria, archivo Excel o reporte del RUB que identifica a los beneficiarios finales.',
+  required: false,
+  quiet: true,
+};
+
+/* La declaracion esta completa cuando trae los beneficiarios finales,
+   diligenciados o en el documento adjunto. La misma regla que
+   hasBeneficialOwners del backend. */
+export const hasBeneficialOwners = (organization: {
+  declaration?: { beneficialOwners?: unknown[] } | null;
+  documents?: OrganizationDocument[];
+}): boolean =>
+  Boolean(organization.declaration?.beneficialOwners?.length) ||
+  (organization.documents ?? []).some(
+    (document) => document.type === 'SHAREHOLDING' && isDelivered(document),
+  );
+
 /* Los documentos que se le piden a cada lado, con la ayuda que va debajo.
 
    El comprador sube ademas el certificado bancario, y su certificado de
@@ -140,7 +164,8 @@ export const legalDocumentOptions = (
   legalNature?: LegalNature | null,
 ): LegalDocumentOption[] => {
   const esComprador = kind === 'buyer';
-  const natural = esComprador && legalNature === 'NATURAL_PERSON';
+  /* Tambien un proveedor puede ser persona natural: lo declara al registrarse. */
+  const natural = legalNature === 'NATURAL_PERSON';
 
   const opciones: LegalDocumentOption[] = [
     {
@@ -161,16 +186,10 @@ export const legalDocumentOptions = (
       help: 'El Registro Único Tributario vigente.',
       required: esComprador,
     },
-    /* No se exige: los accionistas y beneficiarios finales ya van en la
-       declaracion. Se sube solo si Suminia lo pide para una revision mas
-       profunda. */
-    {
-      value: 'SHAREHOLDING',
-      label: 'Certificado de composición accionaria',
-      help: 'Solo si Suminia te lo solicita. Firmado por el revisor fiscal o el representante legal.',
-      required: false,
-      onRequest: true,
-    },
+    /* El soporte de beneficiarios finales. La empresa no lo sube aqui sino
+       en la declaracion, cuando elige adjuntarlo en vez de diligenciarlos; se
+       lista para que el personal de Suminia lo revise con los demas. */
+    BENEFICIAL_OWNERS_DOCUMENT,
   ];
 
   /* El certificado bancario lo suben los dos: prueba que la cuenta es de la
@@ -233,6 +252,17 @@ export const SANITARY_CERTIFICATION_OPTIONS: LegalDocumentOption[] = [
   },
 ];
 
+/* La carta con la que el proveedor formaliza el cupo de credito que otorga a
+   Suminia. Opcional: no todas las empresas la expiden. */
+export const CREDIT_LIMIT_LETTER_OPTION: LegalDocumentOption = {
+  value: 'CREDIT_LIMIT_LETTER',
+  label: 'Carta de cupo de crédito',
+  help: 'Si tu empresa expide un documento formal del cupo de crédito, adjúntalo.',
+  required: false,
+  onRequest: true,
+  optionalLabel: 'Opcional',
+};
+
 /* Las opciones del perfil del comprador: las mismas del registro. */
 export {
   BUYER_ACTIVITY_OPTIONS,
@@ -294,8 +324,8 @@ export const buyerMissing = (organization: {
      aprueba. */
   if (!organization.declaration) {
     faltan.push('la declaración de autocontrol');
-  } else if (!organization.declaration.beneficialOwners?.length) {
-    faltan.push('los accionistas y beneficiarios finales en la declaración');
+  } else if (!hasBeneficialOwners(organization)) {
+    faltan.push('los beneficiarios finales en la declaración');
   }
   return faltan;
 };

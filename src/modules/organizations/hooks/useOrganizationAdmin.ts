@@ -9,6 +9,7 @@ import {
   useGetBuyersQuery,
   useReactivateBuyerMutation,
   useRejectBuyerMutation,
+  useRequestBuyerValidationMutation,
   useSuspendBuyerMutation,
   useUpdateBuyerMutation,
 } from '../api/buyersApi';
@@ -19,6 +20,7 @@ import {
   useGetSuppliersQuery,
   useReactivateSupplierMutation,
   useRejectSupplierMutation,
+  useRequestSupplierValidationMutation,
   useSuspendSupplierMutation,
   useUpdateSupplierMutation,
 } from '../api/suppliersApi';
@@ -129,6 +131,17 @@ export const useOrganizationUpdate = (kind: OrganizationKind) => {
   };
 };
 
+/* La solicitud de validacion de la propia empresa. */
+export const useRequestValidation = (kind: OrganizationKind) => {
+  const [requestSupplier, supplierState] = useRequestSupplierValidationMutation();
+  const [requestBuyer, buyerState] = useRequestBuyerValidationMutation();
+  const esProveedor = kind === 'supplier';
+  return {
+    request: esProveedor ? requestSupplier : requestBuyer,
+    isSending: esProveedor ? supplierState.isLoading : buyerState.isLoading,
+  };
+};
+
 /* Como se llama cada lado en pantalla. Vive junto a los hooks para que añadir
    un tercer tipo de organizacion sea tocar un sitio. */
 export const KIND_COPY: Record<
@@ -153,7 +166,7 @@ export const KIND_COPY: Record<
   buyer: {
     plural: 'Compradores',
     singular: 'comprador',
-    descripcion: 'Clínicas, hospitales y distribuidores registrados en Suminia.',
+    descripcion: 'Clínicas, hospitales, laboratorios, IPS y otras entidades registradas en Suminia.',
     basePath: '/admin/buyers',
     vacio: 'Todavía no hay compradores registrados.',
     sinCoincidencias: 'Ningún comprador coincide con la búsqueda.',

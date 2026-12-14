@@ -10,16 +10,36 @@ import { EMPTY_STAFF_FILTERS, type StaffOrderFilters } from '../lib/staffFilters
    Uno por listado —el del comprador, el del proveedor, el del personal y cada
    bandeja del dinero—, porque cada uno se filtra a su manera. */
 
+/* La busqueda y los filtros del comprador: por pedido o producto, por fecha,
+   por sede de entrega y por estado del pago. Fechas "2026-11-05". */
+export interface BuyerOrderFilters {
+  search: string;
+  from: string;
+  to: string;
+  locationId: string;
+  payment: string;
+}
+
+export const EMPTY_BUYER_FILTERS: BuyerOrderFilters = {
+  search: '',
+  from: '',
+  to: '',
+  locationId: '',
+  payment: '',
+};
+
 export interface OrdersListState {
   status: string;
   page: number;
   staffFilters: StaffOrderFilters;
+  buyerFilters: BuyerOrderFilters;
 }
 
 export const EMPTY_ORDERS_LIST: OrdersListState = {
   status: '',
   page: 1,
   staffFilters: EMPTY_STAFF_FILTERS,
+  buyerFilters: EMPTY_BUYER_FILTERS,
 };
 
 type State = Record<string, OrdersListState>;
@@ -41,6 +61,13 @@ const ordersListSlice = createSlice({
       const actual = state[action.payload.key] ?? EMPTY_ORDERS_LIST;
       state[action.payload.key] = { ...actual, staffFilters: action.payload.filters, page: 1 };
     },
+    setOrdersBuyerFilters: (
+      state,
+      action: PayloadAction<{ key: string; filters: BuyerOrderFilters }>,
+    ) => {
+      const actual = state[action.payload.key] ?? EMPTY_ORDERS_LIST;
+      state[action.payload.key] = { ...actual, buyerFilters: action.payload.filters, page: 1 };
+    },
     setOrdersPage: (state, action: PayloadAction<{ key: string; page: number }>) => {
       const actual = state[action.payload.key] ?? EMPTY_ORDERS_LIST;
       state[action.payload.key] = { ...actual, page: action.payload.page };
@@ -48,6 +75,6 @@ const ordersListSlice = createSlice({
   },
 });
 
-export const { setOrdersStatus, setOrdersStaffFilters, setOrdersPage } =
+export const { setOrdersStatus, setOrdersStaffFilters, setOrdersBuyerFilters, setOrdersPage } =
   ordersListSlice.actions;
 export default ordersListSlice.reducer;

@@ -7,7 +7,8 @@ export type RoleName =
   | 'supplier_admin'
   | 'supplier_operator'
   | 'buyer_admin'
-  | 'buyer_operator';
+  | 'buyer_operator'
+  | 'blog_editor';
 
 /* El backend devuelve los roles como objetos o como cadenas segun el endpoint,
    de modo que ambas formas se contemplan al leerlos. */
@@ -34,6 +35,9 @@ export interface User {
      bloquea con ActiveOrganizationGuard. */
   organizationStatus?: OrganizationStatus | null;
   emailVerified?: boolean;
+  /* La cuenta entro con una contrasena provisional que le enviamos por
+     correo: hasta cambiarla no se le deja hacer nada mas. */
+  mustChangePassword?: boolean;
 }
 
 export interface AuthState {

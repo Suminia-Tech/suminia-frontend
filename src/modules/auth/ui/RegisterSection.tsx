@@ -1,11 +1,16 @@
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import {
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react';
 import { Col, Input, Row } from 'reactstrap';
 
 import { LOGINMODAL } from '@/_template/ReduxToolkit/Reducers/ModalReducer';
 import { extractErrorMessage, extractFieldErrors } from '@/shared/lib/apiError';
-import { OTHER_BANKS, RECOMMENDED_BANKS } from '@/shared/lib/banks';
 import {
   BUYER_ACTIVITY_OPTIONS,
   IPS_SECTOR_OPTIONS,
@@ -15,8 +20,8 @@ import {
   type LegalNature,
 } from '@/shared/lib/buyerProfile';
 import { isNitBase, nitCheckDigit, withCheckDigit } from '@/shared/lib/nit';
-import { isEmail } from '@/shared/lib/validators';
-import { CitySelect, DepartmentSelect, PasswordToggle, SubmitButton } from '@/shared/ui';
+import { STRONG_PASSWORD_HINT, isEmail } from '@/shared/lib/validators';
+import { CitySelect, DepartmentSelect, PasswordField, SubmitButton } from '@/shared/ui';
 import { useAppDispatch } from '@/store/hooks';
 
 import { useRegisterMutation } from '../api/authApi';
@@ -34,18 +39,24 @@ interface RegisterForm {
   organizationAddress: string;
   department: string;
   city: string;
-  /* Del comprador: quien es y con que cuenta paga. */
+  /* Quien es la organizacion: la naturaleza, de los dos; la actividad, solo
+     del comprador. El banco y la cuenta se piden despues, en Mi empresa, junto
+     con el certificado bancario que los respalda. */
   legalNature: LegalNature | '';
   buyerActivity: BuyerActivity | '';
   ipsSector: IpsSector | '';
   activityOther: string;
-  bankName: string;
-  bankAccountNumber: string;
   name: string;
   email: string;
   password: string;
   confirmPassword: string;
 }
+
+/* Campo de la organizacion que se copia a la cuenta en una persona natural. */
+const ESPEJO: Partial<Record<keyof RegisterForm, 'name' | 'email'>> = {
+  legalName: 'name',
+  organizationEmail: 'email',
+};
 
 const INITIAL_FORM: RegisterForm = {
   organizationType: 'BUYER',
@@ -61,8 +72,6 @@ const INITIAL_FORM: RegisterForm = {
   buyerActivity: '',
   ipsSector: '',
   activityOther: '',
-  bankName: '',
-  bankAccountNumber: '',
   name: '',
   email: '',
   password: '',
@@ -74,13 +83,16 @@ type FormErrors = Partial<Record<keyof RegisterForm, string>>;
 const validate = (form: RegisterForm): FormErrors => {
   const errors: FormErrors = {};
 
-  if (!form.taxId) errors.taxId = 'Ingresa el NIT de la empresa';
+  const natural = form.legalNature === 'NATURAL_PERSON';
+  const documento = natural ? 'La cédula' : 'El NIT';
+  if (!form.taxId) errors.taxId = natural ? 'Ingresa el número de cédula' : 'Ingresa el NIT';
   else if (!isNitBase(form.taxId))
-    errors.taxId = 'El NIT va sin puntos ni dígito de verificación: de 6 a 10 cifras';
-  if (!form.legalName.trim()) errors.legalName = 'Ingresa la razón social';
+    errors.taxId = `${documento} va sin puntos ni dígito de verificación: de 6 a 10 cifras`;
+  if (!form.legalName.trim())
+    errors.legalName = natural ? 'Ingresa los nombres y apellidos' : 'Ingresa la razón social';
   if (!form.organizationName.trim()) errors.organizationName = 'Ingresa el nombre comercial';
 
-  if (!form.organizationEmail.trim()) errors.organizationEmail = 'Ingresa el correo de la empresa';
+  if (!form.organizationEmail.trim()) errors.organizationEmail = 'Ingresa el correo de contacto';
   else if (!isEmail(form.organizationEmail))
     errors.organizationEmail = 'El correo no tiene un formato válido';
 
@@ -88,26 +100,24 @@ const validate = (form: RegisterForm): FormErrors => {
      identifica a la empresa ante un control y la contacta para lo comercial.
      Fijo o celular, de 7 a 15 cifras; los espacios y guiones no cuentan. */
   const cifras = form.organizationPhone.replace(/\D/g, '').length;
-  if (!form.organizationPhone.trim()) errors.organizationPhone = 'Ingresa el teléfono de la empresa';
+  if (!form.organizationPhone.trim()) errors.organizationPhone = 'Ingresa el teléfono';
   else if (!/^\+?[\d\s().-]+$/.test(form.organizationPhone.trim()) || cifras < 7 || cifras > 15)
     errors.organizationPhone = 'El teléfono debe tener entre 7 y 15 dígitos';
 
   if (!form.organizationAddress.trim())
-    errors.organizationAddress = 'Ingresa la dirección de la empresa';
+    errors.organizationAddress = 'Ingresa la dirección';
   if (!form.department) errors.department = 'Elige el departamento';
   if (!form.city) errors.city = 'Elige la ciudad';
 
-  /* El comprador no termina el registro sin decir quien es y con que cuenta
-     paga: sin ello Suminia no puede aprobarlo. */
+  /* Nadie termina el registro sin decir quien es: sin ello Suminia no puede
+     aprobarlo, ni saber que documentos pedirle. */
+  if (!form.legalNature) errors.legalNature = 'Elige la naturaleza de tu organización';
   if (form.organizationType === 'BUYER') {
-    if (!form.legalNature) errors.legalNature = 'Elige la naturaleza de tu organización';
     if (!form.buyerActivity) errors.buyerActivity = 'Elige la actividad';
     if (form.buyerActivity === 'IPS' && !form.ipsSector)
       errors.ipsSector = 'Indica si la IPS es pública, mixta o privada';
     if (form.buyerActivity === 'OTHER' && !form.activityOther.trim())
       errors.activityOther = 'Describe la actividad';
-    if (!form.bankName) errors.bankName = 'Elige el banco con el que pagas';
-    if (!form.bankAccountNumber.trim()) errors.bankAccountNumber = 'Escribe el número de cuenta';
   }
 
   if (!form.name.trim()) errors.name = 'Ingresa tu nombre';
@@ -118,43 +128,149 @@ const validate = (form: RegisterForm): FormErrors => {
   return { ...errors, ...validatePasswordFields(form) };
 };
 
-/* Cada campo ocupa media fila en escritorio y la fila completa en movil. */
+/* El registro tiene que caber en una pantalla, sin desplazarse. Por eso usa
+   los campos estandar de la aplicacion —`form-control`, 45px— y no los
+   subrayados del tema, que miden 70px mas su margen, y se reparte en tres
+   columnas en escritorio, dos en tableta y una en movil. La cuenta del
+   administrador son cuatro campos cortos: van en cuatro columnas.
+
+   La ayuda y el error van debajo del campo. */
+
+/* Los desplegables con `select.form-control`, como en el resto de la
+   aplicacion: el `Input type='select'` de reactstrap pinta `form-select`, que
+   el tema deja en 35px y sin la flecha propia, mas bajo que los campos de al
+   lado. */
+const Select = ({
+  invalid,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) => (
+  <select {...props} className={invalid ? 'form-control is-invalid' : 'form-control'} />
+);
+const FieldNote = ({ error, hint }: { error?: string; hint?: ReactNode }) =>
+  error ? (
+    <small className='field-note text-danger' title={error}>
+      {error}
+    </small>
+  ) : (
+    hint && <small className='field-note font-light'>{hint}</small>
+  );
+
 const Field = ({
+  label,
+  htmlFor,
   error,
-  half = true,
+  hint,
+  lg = 4,
+  xl,
   children,
 }: {
+  /* El titulo va siempre a la vista: un placeholder desaparece en cuanto se
+     escribe o se pega un dato, y ya no se sabe que campo era. */
+  label: string;
+  htmlFor: string;
   error?: string;
-  half?: boolean;
+  hint?: ReactNode;
+  /* Columnas de las doce en escritorio; xl, si en pantalla ancha cambia. */
+  lg?: number;
+  xl?: number;
   children: ReactNode;
 }) => (
-  <Col md={half ? 6 : 12}>
-    <div className='input'>
-      {children}
-      <span className='spin'></span>
-      {error && <small className='text-danger d-block mt-1'>{error}</small>}
-    </div>
+  <Col xs={12} md={6} lg={lg} xl={xl ?? lg} className='register-field'>
+    <label className='form-label' htmlFor={htmlFor}>
+      {label}
+    </label>
+    {children}
+    <FieldNote error={error} hint={hint} />
   </Col>
 );
 
-const RegisterSection = () => {
+/* Una pregunta de dos opciones, con radios en linea como en Mi empresa: se
+   ven las dos a la vez y se elige de un toque, sin abrir una lista. */
+const ORGANIZATION_TYPE_OPTIONS: { value: OrganizationType; label: string }[] = [
+  { value: 'BUYER', label: 'Comprador' },
+  { value: 'SUPPLIER', label: 'Proveedor' },
+];
+
+function Choice<T extends string>({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+  error,
+  hint,
+}: {
+  legend: string;
+  name: string;
+  value: T | '';
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  error?: string;
+  hint?: ReactNode;
+}) {
+  return (
+    <Col xs={12} md={6} lg={4} className='register-field'>
+      <fieldset>
+        <legend className='form-label'>{legend}</legend>
+        <div className='yes-no register-choice'>
+          {options.map((option) => (
+            <div className='form-check' key={option.value}>
+              <input
+                id={`${name}-${option.value}`}
+                type='radio'
+                name={name}
+                className={error ? 'form-check-input is-invalid' : 'form-check-input'}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
+              />
+              <label className='form-check-label' htmlFor={`${name}-${option.value}`}>
+                {option.label}
+              </label>
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      <FieldNote error={error} hint={hint} />
+    </Col>
+  );
+}
+
+interface RegisterSectionProps {
+  /* Lo que hace "Ya tengo cuenta". En la pagina basta con abrir el acceso; en
+     el modal hay que cerrar antes el registro, que es una ruta. */
+  onLogin?: () => void;
+}
+
+const RegisterSection = ({ onLogin }: RegisterSectionProps) => {
   const dispatch = useAppDispatch();
+  const irAlAcceso = onLogin ?? (() => dispatch(LOGINMODAL()));
   const [register, { isLoading }] = useRegisterMutation();
 
   const [form, setForm] = useState<RegisterForm>(INITIAL_FORM);
+  const natural = form.legalNature === 'NATURAL_PERSON';
   const [errors, setErrors] = useState<FormErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
-  const [registered, setRegistered] = useState<{ email: string; company: string } | null>(null);
-  const [visible, setVisible] = useState({ password: false, confirmPassword: false });
+  const [registered, setRegistered] = useState<{
+    email: string;
+    company: string;
+    type: OrganizationType;
+  } | null>(null);
 
-  const toggleVisible = (field: 'password' | 'confirmPassword') => () =>
-    setVisible((current) => ({ ...current, [field]: !current[field] }));
+  /* En una persona natural, el titular del RUT y quien administra la cuenta
+     casi siempre son la misma persona: su nombre y su correo se copian a la
+     cuenta mientras quien se registra no los cambie alli. Si los cambia, es
+     otra persona —una auxiliar de compras, por ejemplo— y deja de copiarse. */
+  const [cuentaPropia, setCuentaPropia] = useState({ name: false, email: false });
 
   const handleChange =
     (field: keyof RegisterForm) =>
-    (event: ChangeEvent<HTMLInputElement>) => {
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-      setErrors((current) => ({ ...current, [field]: undefined }));
+    (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      const value = event.target.value;
+      const destino = ESPEJO[field];
+      const copiar = natural && destino !== undefined && !cuentaPropia[destino];
+      setForm((current) => ({ ...current, [field]: value, ...(copiar ? { [destino]: value } : {}) }));
+      setErrors((current) => ({ ...current, [field]: undefined, ...(copiar ? { [destino]: undefined } : {}) }));
+      if (field === 'name' || field === 'email') setCuentaPropia((current) => ({ ...current, [field]: true }));
       setGeneralError(null);
     };
 
@@ -191,22 +307,25 @@ const RegisterSection = () => {
         organizationAddress: form.organizationAddress.trim(),
         city: form.city,
         department: form.department,
+        legalNature: form.legalNature || undefined,
         ...(form.organizationType === 'BUYER' && {
-          legalNature: form.legalNature || undefined,
           buyerActivity: form.buyerActivity || undefined,
           ipsSector: form.buyerActivity === 'IPS' ? form.ipsSector || undefined : undefined,
           activityOther:
             form.buyerActivity === 'OTHER' ? form.activityOther.trim() : undefined,
-          bankName: form.bankName,
-          bankAccountNumber: form.bankAccountNumber.trim(),
         }),
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
       }).unwrap();
 
-      setRegistered({ email: form.email.trim(), company: form.organizationName.trim() });
+      setRegistered({
+        email: form.email.trim(),
+        company: form.organizationName.trim(),
+        type: form.organizationType,
+      });
       setForm(INITIAL_FORM);
+      setCuentaPropia({ name: false, email: false });
       setErrors({});
     } catch (error) {
       const fieldErrors = extractFieldErrors(error);
@@ -228,22 +347,26 @@ const RegisterSection = () => {
             <div className='login-title'>
               <h2>Revisa tu correo</h2>
             </div>
-            <p>
+            <p className='register-lead'>
               Registramos a <strong>{registered.company}</strong> y enviamos un enlace de
               verificación a <strong>{registered.email}</strong>. Ábrelo para activar tu cuenta.
             </p>
-            <p className='text-muted'>El enlace caduca en 2 horas y solo se puede usar una vez.</p>
-            <p className='text-muted'>
-              Tu empresa queda pendiente de aprobación. Podrás iniciar sesión al verificar el correo,
-              y operar cuando el equipo de Suminia valide los datos.
+            <p className='register-detail'>El enlace enviado a tu correo caduca en 2 horas.</p>
+            {/* Que pasa despues, dicho en lo que le importa a cada uno: el
+                proveedor quiere vender y el comprador, comprar. "Pendiente de
+                aprobacion" y "operar" no decian ni que ni cuando. */}
+            <p className='register-detail'>
+              {registered.type === 'SUPPLIER'
+                ? 'Tus productos quedarán publicados una vez Suminia complete la validación documental de tu empresa y de cada producto.'
+                : 'Podrás generar órdenes de compra una vez Suminia complete la validación documental de tu organización.'}
             </p>
             <p>
               <a
                 className='theme-color'
                 style={{ cursor: 'pointer' }}
-                onClick={() => dispatch(LOGINMODAL())}
+                onClick={irAlAcceso}
               >
-                {authLabels.alreadyHaveAccount}
+                {authLabels.login}
               </a>
             </p>
           </div>
@@ -261,29 +384,137 @@ const RegisterSection = () => {
           </div>
 
           <form onSubmit={handleSubmit} noValidate>
-            <p className='form-section-title'>Datos de la empresa</p>
+            {/* Primero quien se registra: de la naturaleza depende como se
+                identifica. Una persona natural no tiene razon social, y el NIT
+                de su RUT es su cedula con el digito de verificacion. */}
+            <p className='form-section-title'>Tipo de registro</p>
             <Row>
-              <Field error={errors.organizationType} half={false}>
-                <Input
-                  type='select'
-                  value={form.organizationType}
-                  onChange={handleChange('organizationType')}
-                >
-                  <option value='BUYER'>Comprador (clínica, hospital, distribuidor)</option>
-                  <option value='SUPPLIER'>Proveedor (fabricante, importador)</option>
-                </Input>
-              </Field>
+              <Choice
+                legend='Tipo de cuenta'
+                name='reg-tipo'
+                value={form.organizationType}
+                options={ORGANIZATION_TYPE_OPTIONS}
+                hint={
+                  form.organizationType === 'BUYER'
+                    ? 'Clínica, hospital, laboratorio, IPS u otra institución.'
+                    : 'Fabricante, importador o distribuidor.'
+                }
+                onChange={(organizationType) =>
+                  cambiar({ organizationType, buyerActivity: '', ipsSector: '', activityOther: '' })
+                }
+              />
 
+              <Choice
+                legend='Naturaleza jurídica'
+                name='reg-naturaleza'
+                value={form.legalNature}
+                options={LEGAL_NATURE_OPTIONS}
+                error={errors.legalNature}
+                hint={natural ? 'Se identifica con la cédula registrada en el RUT.' : undefined}
+                onChange={(legalNature) => {
+                  cambiar({ legalNature, buyerActivity: '', ipsSector: '', activityOther: '' });
+                  /* Los errores de la identificacion hablaban de la otra
+                     naturaleza: "la razon social" para quien ahora da su
+                     nombre. Se retiran y se vuelven a validar al enviar. */
+                  setErrors((current) => ({ ...current, taxId: undefined, legalName: undefined }));
+                }}
+              />
+
+              {form.organizationType === 'BUYER' && (
+                <>
+                  <Field label='Actividad' htmlFor='reg-actividad' error={errors.buyerActivity}>
+                    <Select
+                      id='reg-actividad'
+                      value={form.buyerActivity}
+                      invalid={!!errors.buyerActivity}
+                      disabled={!form.legalNature}
+                      onChange={(event) =>
+                        cambiar({
+                          buyerActivity: event.target.value as BuyerActivity | '',
+                          ipsSector: '',
+                          activityOther: '',
+                        })
+                      }
+                    >
+                      <option value=''>
+                        {form.legalNature ? 'Selecciona' : 'Primero la naturaleza'}
+                      </option>
+                      {form.legalNature &&
+                        BUYER_ACTIVITY_OPTIONS[form.legalNature].map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+
+                  {form.buyerActivity === 'IPS' && (
+                    <Field label='Sector de la IPS' htmlFor='reg-sector' error={errors.ipsSector}>
+                      <Select
+                        id='reg-sector'
+                        value={form.ipsSector}
+                        invalid={!!errors.ipsSector}
+                        onChange={(event) =>
+                          cambiar({ ipsSector: event.target.value as IpsSector | '' })
+                        }
+                      >
+                        <option value=''>Selecciona</option>
+                        {IPS_SECTOR_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+
+                  {form.buyerActivity === 'OTHER' && (
+                    <Field
+                      label='Actividad de la organización'
+                      htmlFor='reg-actividad-otra'
+                      error={errors.activityOther}
+                    >
+                      <Input
+                        id='reg-actividad-otra'
+                        type='text'
+                        placeholder='¿A qué se dedica tu organización?'
+                        value={form.activityOther}
+                        invalid={!!errors.activityOther}
+                        onChange={handleChange('activityOther')}
+                      />
+                    </Field>
+                  )}
+                </>
+              )}
+            </Row>
+
+            <p className='form-section-title'>Datos de identificación</p>
+            <Row>
               {/* El NIT sin puntos y, al lado, su digito de verificacion: lo
                   calcula la formula de la DIAN, de modo que no se escribe y no
                   se equivoca. Se guardan juntos, como en el RUT. */}
-              <Field error={errors.taxId}>
+              <Field
+                label={
+                  natural ? 'Cédula y dígito de verificación' : 'NIT y dígito de verificación'
+                }
+                htmlFor='reg-nit'
+                error={errors.taxId}
+                hint={
+                  isNitBase(form.taxId) &&
+                  `${natural ? 'NIT del RUT' : 'NIT completo'}: ${withCheckDigit(form.taxId)}`
+                }
+              >
                 <div className='nit-field'>
                   <Input
+                    id='reg-nit'
                     type='text'
                     inputMode='numeric'
-                    placeholder='NIT sin puntos ni dígito de verificación'
-                    aria-label='NIT sin puntos ni dígito de verificación'
+                    placeholder='Sin puntos'
+                    aria-label={
+                      natural
+                        ? 'Cédula sin puntos ni dígito de verificación'
+                        : 'NIT sin puntos ni dígito de verificación'
+                    }
                     maxLength={10}
                     value={form.taxId}
                     onChange={(event) => {
@@ -305,58 +536,65 @@ const RegisterSection = () => {
                     tabIndex={-1}
                   />
                 </div>
-                {isNitBase(form.taxId) && (
-                  <small className='font-light d-block mt-1'>
-                    Dígito de verificación: {nitCheckDigit(form.taxId)}. Se calcula solo. NIT:{' '}
-                    {withCheckDigit(form.taxId)}
-                  </small>
-                )}
               </Field>
 
-              <Field error={errors.legalName}>
+              <Field
+                label={natural ? 'Nombres y apellidos del titular' : 'Razón social'}
+                htmlFor='reg-razon'
+                error={errors.legalName}
+              >
                 <Input
+                  id='reg-razon'
                   type='text'
-                  placeholder='Razón social'
                   value={form.legalName}
                   onChange={handleChange('legalName')}
                   invalid={!!errors.legalName}
                 />
               </Field>
 
-              <Field error={errors.organizationName}>
+              <Field
+                label='Nombre comercial'
+                htmlFor='reg-nombre-comercial'
+                error={errors.organizationName}
+              >
                 <Input
+                  id='reg-nombre-comercial'
                   type='text'
-                  placeholder='Nombre comercial'
                   value={form.organizationName}
                   onChange={handleChange('organizationName')}
                   invalid={!!errors.organizationName}
                 />
               </Field>
 
-              <Field error={errors.organizationEmail}>
+              <Field
+                label='Correo de contacto'
+                htmlFor='reg-correo-empresa'
+                error={errors.organizationEmail}
+              >
                 <Input
+                  id='reg-correo-empresa'
                   type='email'
-                  placeholder='Correo de contacto'
                   value={form.organizationEmail}
                   onChange={handleChange('organizationEmail')}
                   invalid={!!errors.organizationEmail}
                 />
               </Field>
 
-              <Field error={errors.organizationPhone}>
+              <Field label='Teléfono' htmlFor='reg-telefono' error={errors.organizationPhone}>
                 <Input
+                  id='reg-telefono'
                   type='tel'
-                  placeholder='Teléfono'
+                  placeholder='Fijo o celular'
                   value={form.organizationPhone}
                   onChange={handleChange('organizationPhone')}
                   invalid={!!errors.organizationPhone}
                 />
               </Field>
 
-              <Field error={errors.organizationAddress}>
+              <Field label='Dirección' htmlFor='reg-direccion' error={errors.organizationAddress}>
                 <Input
+                  id='reg-direccion'
                   type='text'
-                  placeholder='Dirección'
                   value={form.organizationAddress}
                   onChange={handleChange('organizationAddress')}
                   invalid={!!errors.organizationAddress}
@@ -364,10 +602,11 @@ const RegisterSection = () => {
               </Field>
 
               {/* De la lista del DANE: el departamento y la ciudad dentro de el. */}
-              <Field error={errors.department}>
+              <Field label='Departamento' htmlFor='reg-departamento' error={errors.department}>
                 <DepartmentSelect
-                  aria-label='Departamento'
-                  placeholder='Departamento'
+                  className={errors.department ? 'form-control is-invalid' : undefined}
+                  id='reg-departamento'
+                  placeholder='Selecciona'
                   value={form.department}
                   onChange={(department) => {
                     setForm((current) => ({ ...current, department, city: '' }));
@@ -376,10 +615,11 @@ const RegisterSection = () => {
                 />
               </Field>
 
-              <Field error={errors.city}>
+              <Field label='Ciudad' htmlFor='reg-ciudad' error={errors.city}>
                 <CitySelect
-                  aria-label='Ciudad'
-                  placeholder='Ciudad'
+                  className={errors.city ? 'form-control is-invalid' : undefined}
+                  id='reg-ciudad'
+                  placeholder='Selecciona'
                   department={form.department}
                   value={form.city}
                   onChange={(city) => {
@@ -390,173 +630,72 @@ const RegisterSection = () => {
               </Field>
             </Row>
 
-            {form.organizationType === 'BUYER' && (
-              <>
-                <p className='form-section-title'>Perfil del comprador</p>
-                <Row>
-                  <Field error={errors.legalNature}>
-                    <Input
-                      type='select'
-                      aria-label='Naturaleza de la organización'
-                      value={form.legalNature}
-                      invalid={!!errors.legalNature}
-                      onChange={(event) =>
-                        cambiar({
-                          legalNature: event.target.value as LegalNature | '',
-                          buyerActivity: '',
-                          ipsSector: '',
-                          activityOther: '',
-                        })
-                      }
-                    >
-                      <option value=''>Naturaleza de la organización</option>
-                      {LEGAL_NATURE_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Input>
-                  </Field>
-
-                  <Field error={errors.buyerActivity}>
-                    <Input
-                      type='select'
-                      aria-label='Actividad'
-                      value={form.buyerActivity}
-                      invalid={!!errors.buyerActivity}
-                      disabled={!form.legalNature}
-                      onChange={(event) =>
-                        cambiar({
-                          buyerActivity: event.target.value as BuyerActivity | '',
-                          ipsSector: '',
-                          activityOther: '',
-                        })
-                      }
-                    >
-                      <option value=''>
-                        {form.legalNature ? 'Actividad' : 'Actividad (elige primero la naturaleza)'}
-                      </option>
-                      {form.legalNature &&
-                        BUYER_ACTIVITY_OPTIONS[form.legalNature].map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                    </Input>
-                  </Field>
-
-                  {form.buyerActivity === 'IPS' && (
-                    <Field error={errors.ipsSector} half={false}>
-                      <Input
-                        type='select'
-                        aria-label='Sector de la IPS'
-                        value={form.ipsSector}
-                        invalid={!!errors.ipsSector}
-                        onChange={(event) =>
-                          cambiar({ ipsSector: event.target.value as IpsSector | '' })
-                        }
-                      >
-                        <option value=''>Sector de la IPS</option>
-                        {IPS_SECTOR_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </Input>
-                    </Field>
-                  )}
-
-                  {form.buyerActivity === 'OTHER' && (
-                    <Field error={errors.activityOther} half={false}>
-                      <Input
-                        type='text'
-                        placeholder='¿A qué se dedica tu organización?'
-                        value={form.activityOther}
-                        invalid={!!errors.activityOther}
-                        onChange={handleChange('activityOther')}
-                      />
-                    </Field>
-                  )}
-
-                  <Field error={errors.bankName}>
-                    <Input
-                      type='select'
-                      aria-label='Banco con el que pagas'
-                      value={form.bankName}
-                      invalid={!!errors.bankName}
-                      onChange={(event) => cambiar({ bankName: event.target.value })}
-                    >
-                      <option value=''>Banco con el que pagas</option>
-                      {[...RECOMMENDED_BANKS, ...OTHER_BANKS].map((banco) => (
-                        <option key={banco} value={banco}>
-                          {banco}
-                        </option>
-                      ))}
-                    </Input>
-                  </Field>
-
-                  <Field error={errors.bankAccountNumber}>
-                    <Input
-                      type='text'
-                      inputMode='numeric'
-                      placeholder='Número de cuenta'
-                      value={form.bankAccountNumber}
-                      invalid={!!errors.bankAccountNumber}
-                      onChange={handleChange('bankAccountNumber')}
-                    />
-                  </Field>
-                </Row>
-                <p className='register-note'>
-                  La cuenta debe estar a nombre de tu organización. Después te pediremos el
-                  certificado bancario que la respalda.
-                </p>
-              </>
-            )}
-
             <p className='form-section-title'>Tu cuenta de administrador</p>
-            <Row>
-              <Field error={errors.name}>
+            <Row className='register-account'>
+              <Field
+                label='Tu nombre completo'
+                htmlFor='reg-nombre'
+                error={errors.name}
+                hint='Persona que administrará la cuenta.'
+                lg={6}
+                xl={3}
+              >
                 <Input
+                  id='reg-nombre'
                   type='text'
-                  placeholder='Nombre completo'
                   value={form.name}
                   onChange={handleChange('name')}
                   invalid={!!errors.name}
                 />
               </Field>
 
-              <Field error={errors.email}>
+              <Field
+                label='Correo de acceso'
+                htmlFor='reg-correo'
+                error={errors.email}
+                hint='Con este correo ingresarás a Suminia.'
+                lg={6}
+                xl={3}
+              >
                 <Input
+                  id='reg-correo'
                   type='email'
-                  placeholder='Correo electrónico'
                   value={form.email}
                   onChange={handleChange('email')}
                   invalid={!!errors.email}
                 />
               </Field>
 
-              <Field error={errors.password}>
-                <Input
-                  type={visible.password ? 'text' : 'password'}
-                  placeholder='Contraseña'
+              <Field
+                label='Contraseña'
+                htmlFor='reg-contrasena'
+                error={errors.password}
+                hint={`${STRONG_PASSWORD_HINT}.`}
+                lg={6}
+                xl={3}
+              >
+                <PasswordField
+                  id='reg-contrasena'
+                  autoComplete='new-password'
                   value={form.password}
                   onChange={handleChange('password')}
                   invalid={!!errors.password}
                 />
-                <PasswordToggle visible={visible.password} onToggle={toggleVisible('password')} />
               </Field>
 
-              <Field error={errors.confirmPassword}>
-                <Input
-                  type={visible.confirmPassword ? 'text' : 'password'}
-                  placeholder='Confirmar contraseña'
+              <Field
+                label='Confirmar contraseña'
+                htmlFor='reg-confirmar'
+                error={errors.confirmPassword}
+                lg={6}
+                xl={3}
+              >
+                <PasswordField
+                  id='reg-confirmar'
+                  autoComplete='new-password'
                   value={form.confirmPassword}
                   onChange={handleChange('confirmPassword')}
                   invalid={!!errors.confirmPassword}
-                />
-                <PasswordToggle
-                  visible={visible.confirmPassword}
-                  onToggle={toggleVisible('confirmPassword')}
                 />
               </Field>
             </Row>
@@ -574,7 +713,7 @@ const RegisterSection = () => {
             <a
               className='theme-color'
               style={{ cursor: 'pointer' }}
-              onClick={() => dispatch(LOGINMODAL())}
+              onClick={irAlAcceso}
             >
               {authLabels.alreadyHaveAccount}
             </a>

@@ -15,13 +15,14 @@ import {
   Search,
   Send,
   Trash2,
+  Grid,
   X,
 } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { extractAllFieldMessages, extractErrorMessage } from '@/shared/lib/apiError';
-import { canOperate } from '@/shared/lib/organizationAccess';
+import { canOperate, canPrepareCatalog } from '@/shared/lib/organizationAccess';
 import { hasPermission } from '@/shared/lib/permissions';
 import { ConfirmModal, PageHeader, Pagination } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
@@ -45,6 +46,7 @@ import {
 import { requiredDocuments } from '../../lib/productTypes';
 import type { Product, ProductStatus, SortField } from '../../model/product.types';
 import ProductDocumentsModal from './ProductDocumentsModal';
+import ImportProductsModal from './ImportProductsModal';
 import ProductFormModal from './ProductFormModal';
 import ProductImagesModal from './ProductImagesModal';
 import ProductPresentationsModal from './ProductPresentationsModal';
@@ -60,6 +62,7 @@ export const MyProductsScreen = () => {
 
   const [editing, setEditing] = useState<Product | null>(null);
   const [isFormOpen, setFormOpen] = useState(false);
+  const [isImportOpen, setImportOpen] = useState(false);
   const [imagesFor, setImagesFor] = useState<Product | null>(null);
   const [formatsFor, setFormatsFor] = useState<Product | null>(null);
   const [documentsFor, setDocumentsFor] = useState<Product | null>(null);
@@ -168,12 +171,15 @@ export const MyProductsScreen = () => {
     }
   };
 
-  /* El backend bloquea las altas si la empresa no esta aprobada
-     (ActiveOrganizationGuard), de modo que ofrecerlas seria ofrecer un 403. */
+  /* Una empresa pendiente de aprobacion ya prepara sus productos como
+     borradores; enviarlos a revision espera la aprobacion. Es lo mismo que
+     deciden los guards del backend, de modo que no se ofrece un 403. */
   const isOperational = canOperate(user?.organizationStatus);
-  const canCreate = hasPermission(user, 'product:create') && isOperational;
-  const canUpdate = hasPermission(user, 'product:update') && isOperational;
-  const canDelete = hasPermission(user, 'product:delete') && isOperational;
+  const isPending = user?.organizationStatus === 'PENDING';
+  const canPrepare = canPrepareCatalog(user?.organizationStatus);
+  const canCreate = hasPermission(user, 'product:create') && canPrepare;
+  const canUpdate = hasPermission(user, 'product:update') && canPrepare;
+  const canDelete = hasPermission(user, 'product:delete') && canPrepare;
 
   const openCreate = () => {
     setEditing(null);
@@ -264,30 +270,45 @@ export const MyProductsScreen = () => {
           `h3` y las otras con otra cosa. */}
       <PageHeader
         title='Mis productos'
-        description={
-          meta
-            ? `${meta.totalCount} ${meta.totalCount === 1 ? 'producto' : 'productos'} publicados o en revisión.`
-            : 'Lo que tu empresa ofrece en Suminia.'
-        }
+        description='Gestiona tu portafolio, precios, inventario y documentación.'
         action={
           canCreate && (
-            <button
-              type='button'
-              className='btn btn-primary d-inline-flex align-items-center gap-2'
-              onClick={openCreate}
-            >
-              <Plus size={16} />
-              Nuevo producto
-            </button>
+            <>
+              {/* Secundario y con el icono de hoja de calculo: es la otra forma
+                  de dar de alta, la de quien trae decenas de productos, y al
+                  lado del boton principal se distingue sin leer la etiqueta. */}
+              <button
+                type='button'
+                className='btn btn-outline-secondary btn-with-icon'
+                onClick={() => setImportOpen(true)}
+              >
+                <Grid size={16} />
+                Importar desde Excel
+              </button>
+              <button
+                type='button'
+                className='btn btn-primary d-inline-flex align-items-center gap-2'
+                onClick={openCreate}
+              >
+                <Plus size={16} />
+                Registrar producto
+              </button>
+            </>
           )
         }
       />
 
-      {!isOperational && (
+      {isPending ? (
         <div className='alert alert-warning'>
-          Tu empresa está pendiente de aprobación. Podrás publicar productos cuando el
-          equipo de Suminia la verifique.
+          Tu empresa está pendiente de aprobación. Puedes crear tus productos como borradores
+          desde ahora.
         </div>
+      ) : (
+        !isOperational && (
+          <div className='alert alert-warning'>
+            Tu empresa no está habilitada para gestionar productos en Suminia.
+          </div>
+        )
       )}
 
       {/* Un solo panel: barra de filtros, filtros activos y tabla. Antes la barra
@@ -395,20 +416,31 @@ export const MyProductsScreen = () => {
               </>
             ) : (
               <>
-                <h5>Todavía no tienes productos</h5>
+                <h5>Comienza a construir tu portafolio</h5>
                 <p className='font-light'>
-                  Crea tu primer producto. Queda como borrador hasta que lo envíes a
-                  revisión, así que puedes prepararlo con calma.
+                  Registra tus productos individualmente o importa múltiples referencias
+                  desde Excel, y envíalos a revisión para comenzar a comercializarlos en
+                  Suminia.
                 </p>
                 {canCreate && (
-                  <button
-                    type='button'
-                    className='btn btn-primary d-inline-flex align-items-center gap-2'
-                    onClick={openCreate}
-                  >
-                    <Plus size={16} />
-                    Nuevo producto
-                  </button>
+                  <div className='catalog-empty-actions'>
+                    <button
+                      type='button'
+                      className='btn btn-outline-secondary btn-with-icon'
+                      onClick={() => setImportOpen(true)}
+                    >
+                      <Grid size={16} />
+                      Importar desde Excel
+                    </button>
+                    <button
+                      type='button'
+                      className='btn btn-primary d-inline-flex align-items-center gap-2'
+                      onClick={openCreate}
+                    >
+                      <Plus size={16} />
+                      Registrar producto
+                    </button>
+                  </div>
                 )}
               </>
             )}
@@ -508,7 +540,7 @@ export const MyProductsScreen = () => {
                           {/* Con texto y bajo el estado, no como un icono mas
                               entre las acciones: es el paso que lleva el producto
                               al catalogo, y tiene que leerse como tal. */}
-                          {canUpdate && canSubmitForReview(product.status) && (
+                          {canUpdate && isOperational && canSubmitForReview(product.status) && (
                             <button
                               type='button'
                               className='status-action'
@@ -634,6 +666,12 @@ export const MyProductsScreen = () => {
           </>
         )}
       </div>
+
+      {/* Montado solo mientras esta abierto: cada apertura empieza de cero, sin
+          el archivo ni el resultado de la importacion anterior. */}
+      {isImportOpen && (
+        <ImportProductsModal isOpen={isImportOpen} onClose={() => setImportOpen(false)} />
+      )}
 
       {isFormOpen && (
         /* La key remonta el formulario al cambiar de producto: su estado se

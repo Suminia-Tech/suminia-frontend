@@ -1,9 +1,11 @@
 /* eslint-disable @next/next/no-page-custom-font */
+import { cookies } from "next/headers";
 import Script from "next/script";
 
 import "../index.scss";
 import { I18nProvider } from "@/shared/i18n/i18n-context";
 import { detectLanguage } from "@/shared/i18n/server";
+import { SESSION_HOME_COOKIE } from "@/shared/lib/sessionHint";
 import Providers from "./providers";
 
 /* Metadata API en lugar del antiguo head.js, que era una convencion de Next
@@ -33,8 +35,12 @@ export const viewport = {
   themeColor: "#fff",
 };
 
-export default async function RootLayout({ children }) {
+/* `modal` es la ranura app/@modal: el registro abierto como modal encima de
+   la pagina en la que se estaba. */
+export default async function RootLayout({ children, modal }) {
   const lng = await detectLanguage();
+  // Ver shared/lib/sessionHint: la cabecera no ofrece entrar a quien ya entro.
+  const conSesion = (await cookies()).has(SESSION_HOME_COOKIE);
 
   return (
     <I18nProvider language={lng}>
@@ -46,7 +52,10 @@ export default async function RootLayout({ children }) {
           <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
         </head>
         <body suppressHydrationWarning>
-          <Providers>{children}</Providers>
+          <Providers sessionHint={conSesion}>
+            {children}
+            {modal}
+          </Providers>
           <Script src="https://www.paypal.com/sdk/js?client-id=test" strategy="lazyOnload" />
         </body>
       </html>

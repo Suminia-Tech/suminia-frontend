@@ -19,6 +19,8 @@ interface PasswordFieldProps {
   id?: string;
   placeholder?: string;
   autoComplete?: string;
+  /** Marca el campo con el borde de error, como cualquier otro. */
+  invalid?: boolean;
 }
 
 const PasswordField = ({
@@ -27,6 +29,7 @@ const PasswordField = ({
   id,
   placeholder,
   autoComplete,
+  invalid,
 }: PasswordFieldProps) => {
   const [visible, setVisible] = useState(false);
 
@@ -34,7 +37,7 @@ const PasswordField = ({
     <div className='password-field'>
       <input
         type={visible ? 'text' : 'password'}
-        className='form-control'
+        className={invalid ? 'form-control is-invalid' : 'form-control'}
         id={id}
         value={value}
         onChange={onChange}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type MouseEvent } from 'react';
-import { Check, ShoppingCart } from 'react-feather';
+import { Check, Plus, ShoppingCart } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
@@ -22,13 +22,16 @@ import type { BuyableFormat } from './BuyBox';
    que va a responder que no se puede no se ofrece. Va fuera del enlace de la
    tarjeta —un boton dentro de un enlace no es HTML valido— y el clic no
    navega. */
-export const QuickAddToCart = ({
-  productName,
-  formats,
-}: {
+interface QuickAddProps {
   productName: string;
   formats: BuyableFormat[];
-}) => {
+}
+
+const AddButton = ({
+  productName,
+  formats,
+  withLabel,
+}: QuickAddProps & { withLabel: boolean }) => {
   const { canBuy, hydrated } = useCanBuy();
   const [addItem, { isLoading }] = useAddCartItemMutation();
   /* Un momento despues de agregar, el boton se pone verde con un chulo: el
@@ -57,6 +60,20 @@ export const QuickAddToCart = ({
     }
   };
 
+  if (withLabel) {
+    return (
+      <button
+        type='button'
+        className='btn btn-outline-primary btn-sm btn-with-icon'
+        disabled={isLoading || agregado}
+        onClick={(event) => void agregar(event)}
+      >
+        {agregado ? <Check size={14} /> : <Plus size={14} />}
+        {agregado ? 'Agregado' : 'Agregar'}
+      </button>
+    );
+  }
+
   return (
     <button
       type='button'
@@ -70,5 +87,13 @@ export const QuickAddToCart = ({
     </button>
   );
 };
+
+export const QuickAddToCart = (props: QuickAddProps) => (
+  <AddButton {...props} withLabel={false} />
+);
+
+/* El mismo atajo con texto, para listas donde un icono solo no se entiende:
+   los productos que completan un envio. */
+export const AddToCartButton = (props: QuickAddProps) => <AddButton {...props} withLabel />;
 
 export default QuickAddToCart;

@@ -17,6 +17,9 @@ const AREA_BY_ROLE: Record<RoleName, Area> = {
   supplier_operator: 'supplier',
   buyer_admin: 'buyer',
   buyer_operator: 'buyer',
+  /* Escribe el blog desde el panel del personal interno, pero solo ve eso:
+     el menu le esconde lo demas y el backend le cierra el resto de rutas. */
+  blog_editor: 'admin',
 };
 
 const roleNames = (user: User | null | undefined): RoleName[] => {
@@ -54,6 +57,11 @@ export const belongsToArea = (user: User | null | undefined, area: Area): boolea
    Sin rol reconocido tambien se queda en la portada: es preferible a mandarlo a
    un area donde la guarda lo va a rebotar. */
 export const getHomePath = (user: User | null | undefined): string => {
+  /* El editor del blog no tiene otra cosa que hacer en el area: su portada
+     es la lista de articulos. */
+  const names = roleNames(user);
+  if (names.length > 0 && names.every((name) => name === 'blog_editor')) return '/admin/blog';
+
   const area = getUserArea(user);
   return area === 'supplier' || area === 'admin' ? `/${area}` : '/';
 };

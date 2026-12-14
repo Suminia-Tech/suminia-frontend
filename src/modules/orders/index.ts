@@ -2,6 +2,12 @@
    internas (../api, ../ui): solo lo que se exporta aqui. */
 
 export { CheckoutScreen } from './ui/CheckoutScreen';
+/* El resumen por envio, con el envio gratuito de cada uno: lo usa el carrito. */
+export { OrderSummary, ShipmentFreeShipping } from './ui/common/OrderSummary';
+/* Los productos que completan un envio, que la pagina toma de products y
+   cart; y el aviso del catalogo de que un producto suma a un envio. */
+export { EligibleProductsProvider } from './ui/common/shipmentShared';
+export { ShipmentHint } from './ui/buyer/ShipmentHint';
 
 export { MyOrdersScreen } from './ui/buyer/MyOrdersScreen';
 export { BuyerOrderDetailScreen } from './ui/buyer/OrderDetailScreen';

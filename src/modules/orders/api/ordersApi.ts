@@ -17,9 +17,13 @@ import type {
   CreditStatus,
   MonthlyBilling,
   Order,
+  OrderGroup,
+  OrderNoteAttachment,
+  OrderNoteCategory,
   OrderPreview,
   OrderFileKind,
   OrderMetrics,
+  OrderSummary,
   PaymentInstructions,
   PlaceOrdersRequest,
   ProposeAvailabilityRequest,
@@ -74,12 +78,32 @@ export const ordersApi = baseApi.injectEndpoints({
       providesTags: [{ type: 'Order', id: 'LIST' }],
     }),
 
+    getOrderSummary: builder.query<ApiResponse<OrderSummary>, void>({
+      query: () => '/orders/summary',
+      providesTags: [{ type: 'Order', id: 'LIST' }],
+    }),
+
     getOrders: builder.query<PaginatedResponse<Order>, DatatableParams | void>({
       query: (params) => ({ url: '/orders', params: toDatatableQuery(params ?? {}) }),
       providesTags: (result) =>
         result
           ? [
               ...result.data.data.map(({ id }) => ({ type: 'Order' as const, id })),
+              { type: 'Order' as const, id: 'LIST' },
+            ]
+          : [{ type: 'Order' as const, id: 'LIST' }],
+    }),
+
+    /* Las compras del comprador, cada una con sus envios. Los mismos
+       parametros que getOrders. */
+    getOrderGroups: builder.query<PaginatedResponse<OrderGroup>, DatatableParams | void>({
+      query: (params) => ({ url: '/orders/groups', params: toDatatableQuery(params ?? {}) }),
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.data.data.flatMap((group) =>
+                group.orders.map(({ id }) => ({ type: 'Order' as const, id })),
+              ),
               { type: 'Order' as const, id: 'LIST' },
             ]
           : [{ type: 'Order' as const, id: 'LIST' }],
@@ -201,7 +225,13 @@ export const ordersApi = baseApi.injectEndpoints({
         url: '/orders/preview',
         params: deliveryLocationId ? { deliveryLocationId } : {},
       }),
-      providesTags: [{ type: 'Cart', id: 'MINE' }],
+      /* MINE: cambia con todo lo que cambia el carrito. PREVIEW: lo que
+         invalidan las mutaciones del carrito, que ya traen el carrito nuevo
+         y solo necesitan recalcular el envio. */
+      providesTags: [
+        { type: 'Cart', id: 'MINE' },
+        { type: 'Cart', id: 'PREVIEW' },
+      ],
     }),
 
     /* El permiso para subir un archivo del pedido directo al almacenamiento. */
@@ -264,11 +294,21 @@ export const ordersApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => dineroDe(id),
     }),
 
-    addOrderNote: builder.mutation<ApiResponse<Order>, { id: string; body: string }>({
-      query: ({ id, body }) => ({
+    addOrderNote: builder.mutation<
+      ApiResponse<Order>,
+      {
+        id: string;
+        category: OrderNoteCategory;
+        body: string;
+        orderItemId?: string | null;
+        quantity?: number | null;
+        attachments?: OrderNoteAttachment[];
+      }
+    >({
+      query: ({ id, ...body }) => ({
         url: `/orders/${id}/notes`,
         method: 'POST',
-        body: { body },
+        body,
       }),
       invalidatesTags: (_result, _error, { id }) => dineroDe(id),
     }),
@@ -360,8 +400,10 @@ export const ordersApi = baseApi.injectEndpoints({
 export const {
   useGetBillingQuery,
   useGetOrderMetricsQuery,
+  useGetOrderSummaryQuery,
   usePlaceOrdersMutation,
   useGetOrdersQuery,
+  useGetOrderGroupsQuery,
   useGetOrderQuery,
   useChangeOrderStatusMutation,
   useSetOrderItemLotMutation,

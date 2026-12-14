@@ -7,14 +7,15 @@ import { toast } from 'react-toastify';
 import { useLocationHash } from '@/shared/hooks/useLocationHash';
 import { useScrollToHash } from '@/shared/hooks/useScrollToHash';
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { PageHeader, PageSkeleton, Panel } from '@/shared/ui';
 import { formatDate } from '@/shared/lib/dates';
+import { PageHeader, PageSkeleton, Panel } from '@/shared/ui';
 import { hasPermission } from '@/shared/lib/permissions';
 import { useAppSelector } from '@/store/hooks';
 
 import {
   useOrganizationDetail,
   useOrganizationUpdate,
+  useRequestValidation,
   type OrganizationKind,
 } from '../../hooks/useOrganizationAdmin';
 import {
@@ -27,17 +28,18 @@ import {
   sectionOfAnchor,
   type CompanySection,
 } from '../../lib/companySections';
-import { formatDeliveryTime, toDeliveryDays } from '../../lib/deliveryTime';
 import { avisoDe, buyerPendings, SECTION, supplierPendings } from '../../lib/pendings';
 import type { OrganizationStatus } from '../../model/organization.types';
 import LegalDocumentsPanel from './LegalDocumentsPanel';
 import OrganizationForm, { type OrganizationFormValues } from './OrganizationForm';
-import { toDeliveryTimeRows } from './DeliveryTimeFields';
-import { toShippingCostRows } from './ShippingCostFields';
+import { paymentTermsLocked } from '../../lib/paymentTerms';
+import { toZoneRows } from '../../lib/zones';
+import CoverageSummary from './CoverageSummary';
+import PaymentTermsSummary from './PaymentTermsSummary';
+import RegistrationComplete from './RegistrationComplete';
 import { toContactRows } from './SupplierContactsFields';
 import { toWarehouseRows } from './SupplierWarehousesFields';
 import RegistrationProgress from './RegistrationProgress';
-import StatusBadge from './StatusBadge';
 import { DeclarationStatusPanel } from './DeclarationStatusPanel';
 
 
@@ -62,8 +64,8 @@ const pesos = (valor: number) =>
    parece demasiado a una que se perdio. */
 
 const EXPLICACION: Record<OrganizationStatus, string | null> = {
-  PENDING:
-    'El equipo de Suminia revisa a mano los datos de cada empresa. Te avisamos por correo en cuanto quede aprobada; mientras tanto puedes ver los productos, pero no sus precios.',
+  /* En revision no se avisa nada: la franja de avance ya dice que falta. */
+  PENDING: null,
   ACTIVE: null,
   SUSPENDED:
     'Tu empresa está suspendida: puedes entrar y ver los productos, pero no sus precios ni comprar. Escríbenos para saber que hace falta para reactivarla.',
@@ -97,6 +99,7 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
     { skip: !organizationId },
   );
   const { update, isSaving } = useOrganizationUpdate(kind);
+  const { request: requestValidation, isSending } = useRequestValidation(kind);
 
   const canEdit = hasPermission(user, 'organization:update');
   const organization = data?.data;
@@ -121,6 +124,21 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
   /* Un error al guardar puede ser de otra subseccion: se lleva alli. */
   const goToSection = (next: CompanySection) => router.push(companyPath(kind, next));
 
+  /* Al enviar la solicitud se confirma aqui mismo que el registro quedo
+     completo. Despues la confirmacion vive en el Resumen: repetirla arriba de
+     cada subseccion empujaria hacia abajo lo que se viene a consultar. */
+  const [recienEnviada, setRecienEnviada] = useState(false);
+
+  const enviarSolicitud = async () => {
+    if (!organizationId) return;
+    try {
+      await requestValidation(organizationId).unwrap();
+      setRecienEnviada(true);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'No fue posible enviar la solicitud.'));
+    }
+  };
+
   const handleSubmit = async (values: OrganizationFormValues) => {
     if (!organizationId || !organization) return;
     setErrorMessage(null);
@@ -138,17 +156,15 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
           ...(kind === 'supplier'
             ? {
                 minOrderValue:
-                  values.minOrderValue.trim() === ''
+                  values.minOrder === 'no' || values.minOrderValue.trim() === ''
                     ? null
                     : Number(values.minOrderValue),
-                deliveryDaysMin: toDeliveryDays(values.delivery).min,
-                deliveryDaysMax: toDeliveryDays(values.delivery).max,
-                deliveryTimes: toDeliveryTimeRows(values.deliveryTimes),
-                freeShippingFrom:
-                  values.freeShippingFrom.trim() === '' ? null : Number(values.freeShippingFrom),
-                shippingCost:
-                  values.shippingCost.trim() === '' ? null : Number(values.shippingCost),
-                shippingCosts: toShippingCostRows(values.shippingCosts),
+                /* La cobertura con sus zonas. Sin elegir aun, no se manda,
+                   para no borrar lo que hubiera configurado antes. */
+                ...(values.coverage && {
+                  zones: toZoneRows(values.zones),
+                  coverageExclusions: values.coverageExclusions,
+                }),
                 bankName: values.bankName.trim() || null,
                 bankAccountType:
                   (values.bankAccountType.trim() as
@@ -157,26 +173,35 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
                     | '') || null,
                 bankAccountNumber: values.bankAccountNumber.trim() || null,
                 breBKey: values.breBKey.trim() || null,
-                paymentTermDays:
-                  values.paymentCondition === 'cash'
-                    ? 0
-                    : values.paymentCondition === 'credit'
-                      ? Number(values.paymentTermDays)
-                      : null,
                 /* Titular y NIT son los de la empresa: el backend los fija desde
                    los datos legales, y aqui se mandan igual para que la cuenta
                    viaje entera. Sin banco no hay cuenta, ni titular. */
                 bankAccountHolder: values.bankName.trim() ? organization.legalName : null,
                 bankAccountHolderTaxId: values.bankName.trim() ? organization.taxId : null,
-                ...(values.earlyPayment
-                  ? {
-                      offersEarlyPaymentDiscount: values.earlyPayment === 'yes',
-                      earlyPaymentDiscountRate:
-                        values.earlyPayment === 'yes' ? Number(values.earlyPaymentRate) : null,
-                      earlyPaymentDiscountDays:
-                        values.earlyPayment === 'yes' ? Number(values.earlyPaymentDays) : null,
-                    }
-                  : {}),
+                /* Las condiciones de pago no viajan si estan bloqueadas: se
+                   leen y su modificacion se solicita a Suminia. */
+                ...(!paymentTermsLocked(organization) && {
+                  paymentTermDays:
+                    values.paymentCondition === 'cash'
+                      ? 0
+                      : values.paymentCondition === 'credit'
+                        ? Number(values.paymentTermDays)
+                        : null,
+                  supplierCreditLimit:
+                    values.paymentCondition === 'credit' && values.supplierCreditLimit.trim()
+                      ? Number(values.supplierCreditLimit)
+                      : null,
+                  ...(values.earlyPayment && {
+                    offersEarlyPaymentDiscount: values.earlyPayment === 'yes',
+                    earlyPaymentDiscounts:
+                      values.earlyPayment === 'yes'
+                        ? values.earlyPaymentDiscounts.map((d) => ({
+                            rate: Number(d.rate),
+                            days: Number(d.days),
+                          }))
+                        : [],
+                  }),
+                }),
                 /* La relacion actividad → lineas; el backend saca de ella las
                    dos listas de siempre. */
                 activityLines: values.activityLines,
@@ -260,8 +285,7 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
      paneles; al comprador ademas se le lista arriba, porque no tiene Resumen. */
   const pendientes =
     kind === 'buyer' ? buyerPendings(organization) : supplierPendings(organization);
-  const enviada = formatDate(organization.createdAt);
-  const aprobada = formatDate(organization.approvedAt);
+  const solicitada = formatDate(organization.validationRequestedAt);
 
   const readOnlyFields = [
     { label: 'Razón social', value: organization.legalName },
@@ -304,48 +328,48 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
           pasa a encabezar el panel de estado, que es de lo que habla. */}
       <PageHeader title={meta.title} description={meta.description} />
 
-      {/* El estado de la solicitud, solo en la primera subseccion: es la
-          portada de Mi empresa, y repetirlo en cada una empujaria hacia abajo
-          justo lo que se vino a buscar. */}
-      {section === 'empresa' && (
-      <Panel
-        title={organization.name}
-        aside={<StatusBadge status={organization.status} />}
-      >
-        {explicacion && (
-          <div className={CLASE_AVISO[organization.status]}>{explicacion}</div>
-        )}
+      {/* Lo mismo arriba de cada subseccion, y no solo en Datos generales: el
+          avance del registro en una franja, con los pasos en una linea. Antes
+          la primera subseccion cargaba ademas el aviso de revision y la lista
+          de todos los pasos con lo que falta en cada uno; eso empujaba hacia
+          abajo lo que se vino a llenar, y ya lo dice el panel de cada
+          subseccion. La suspension o el rechazo si se avisan: cambian lo que
+          la empresa puede hacer. */}
+      {explicacion && <div className={CLASE_AVISO[organization.status]}>{explicacion}</div>}
 
-        {/* El avance del registro mientras falte algo o la solicitud siga en
-            revision: cuanto lleva, que paso le falta y a donde ir a llenarlo.
-            Reemplaza la lista suelta de pendientes, que decia lo mismo sin
-            decir cuanto faltaba. */}
-        {/* Para los dos lados: Mi empresa es donde se llena el registro, y
-            ahi es donde tiene que verse cuanto falta. El proveedor lo ve
-            ademas en su Resumen mientras esta en revision. */}
-        {(organization.status === 'PENDING' || pendientes.length > 0) && (
-          <RegistrationProgress kind={kind} pendientes={pendientes} />
-        )}
-
-        {/* El estado no se repite aqui: ya esta en la etiqueta de al lado del
-            nombre, y el aviso de arriba explica lo que significa. */}
-        {(enviada || aprobada) && (
-          <ul className='data-list'>
-            {enviada && (
-              <li>
-                <span className='font-light'>Solicitud enviada</span>
-                <span>{enviada}</span>
-              </li>
+      {(organization.status === 'PENDING' || pendientes.length > 0) && (
+        <Panel>
+          <RegistrationProgress
+            kind={kind}
+            pendientes={pendientes}
+            compact
+            current={section}
+          />
+          {/* Lo que tiene que hacer, no cuando se registro: con todo pendiente,
+              una fecha de "solicitud enviada" hacia creer que ya estaba en
+              revision. La solicitud se envia una vez, con el registro
+              completo, y es el unico aviso que recibe el personal. */}
+          <div className='registration-progress-foot'>
+            <p className='registration-progress-note font-light'>
+              {pendientes.length > 0
+                ? 'Completa las secciones marcadas.'
+                : solicitada
+                  ? `Solicitud de validación enviada el ${solicitada}. Suminia está validando la información de ${kind === 'buyer' ? 'tu organización' : 'tu empresa'}.`
+                  : 'Tu registro está completo. Envíalo para que Suminia lo valide.'}
+            </p>
+            {organization.status === 'PENDING' && !solicitada && canEdit && (
+              <button
+                type='button'
+                className='btn btn-primary btn-sm'
+                disabled={pendientes.length > 0 || isSending}
+                onClick={() => void enviarSolicitud()}
+              >
+                {isSending ? 'Enviando...' : 'Enviar solicitud de validación'}
+              </button>
             )}
-            {aprobada && (
-              <li>
-                <span className='font-light'>Aprobada el</span>
-                <span>{aprobada}</span>
-              </li>
-            )}
-          </ul>
-        )}
-      </Panel>
+          </div>
+          {recienEnviada && <RegistrationComplete kind={kind} />}
+        </Panel>
       )}
 
       {errorMessage && <div className='alert alert-danger'>{errorMessage}</div>}
@@ -442,51 +466,23 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
           )}
 
           {kind === 'supplier' && section === 'condiciones' && (
-            <Panel title='Envío' description='Lo que verá el comprador en cada producto y al pedir.'>
+            <Panel
+              title='Condiciones de pago'
+              description='La modalidad de pago y los descuentos que ofrece tu empresa.'
+            >
               <ul className='data-list'>
-                <li>
-                  <span className='font-light'>Envío gratis desde</span>
-                  <span>
-                    {organization.freeShippingFrom != null
-                      ? `${pesos(organization.freeShippingFrom)} + IVA`
-                      : 'No ofrece'}
-                  </span>
-                </li>
-                <li>
-                  <span className='font-light'>Costo de envío</span>
-                  <span>
-                    {organization.shippingCost ? pesos(organization.shippingCost) : 'No cobra envío'}
-                  </span>
-                </li>
-                {organization.shippingCosts?.map((row) => (
-                  <li key={row.city}>
-                    <span className='font-light'>{row.city}</span>
-                    <span>{pesos(row.cost)}</span>
-                  </li>
-                ))}
+                <PaymentTermsSummary organization={organization} />
               </ul>
             </Panel>
           )}
 
-          {kind === 'supplier' && section === 'condiciones' && (
+          {kind === 'supplier' && section === 'logistica' && (
             <Panel
-              title='Tiempo de entrega'
-              description='Lo que verá el comprador en cada producto de tu empresa.'
+              title='Cobertura de distribución'
+              description='Los destinos que atiende tu empresa, con el tiempo de entrega y el costo de envío de cada uno.'
             >
               <ul className='data-list'>
-                <li>
-                  <span className='font-light'>General</span>
-                  <span>
-                    {formatDeliveryTime(organization.deliveryDaysMin, organization.deliveryDaysMax) ??
-                      'Sin definir'}
-                  </span>
-                </li>
-                {organization.deliveryTimes?.map((time) => (
-                  <li key={time.city}>
-                    <span className='font-light'>{time.city}</span>
-                    <span>{formatDeliveryTime(time.daysMin, time.daysMax)}</span>
-                  </li>
-                ))}
+                <CoverageSummary organization={organization} />
               </ul>
             </Panel>
           )}

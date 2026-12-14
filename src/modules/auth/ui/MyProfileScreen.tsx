@@ -5,6 +5,8 @@ import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { PageHeader, PageSkeleton, Panel } from '@/shared/ui';
+
+import { UserAccountTabs } from './UserAccountTabs';
 import { useAppSelector } from '@/store/hooks';
 
 import { useUpdateProfileMutation } from '../api/authApi';
@@ -141,13 +143,14 @@ export const MyProfileScreen = () => {
       {/* El personal de Suminia no pertenece a ninguna empresa, de modo que
           mandarlo a "Mi empresa" seria mandarlo a una pantalla que no tiene. */}
       <PageHeader
-        title='Mi perfil'
+        title='Perfil y seguridad'
         description={
           user.organizationId
             ? 'Tus datos personales. Los de la empresa se editan en Mi empresa.'
             : 'Tus datos personales y con qué rol entras a Suminia.'
         }
       />
+      <UserAccountTabs active='profile' />
 
       {/* La `key` remonta el formulario cuando cambia el nombre en la sesion,
           de modo que tras guardar recoge el valor nuevo en lugar de quedarse

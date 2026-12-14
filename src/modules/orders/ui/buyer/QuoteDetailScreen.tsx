@@ -193,6 +193,7 @@ const ConvertQuote = ({
   const [convert, { isLoading }] = useConvertQuoteMutation();
   const [locationId, setLocationId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('TRANSFER');
+  const [buyerReference, setBuyerReference] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const convertir = async () => {
@@ -202,13 +203,16 @@ const ConvertQuote = ({
         await convert({
           id: quote.id,
           ...(locationId ? { deliveryLocationId: locationId } : {}),
+          ...(buyerReference.trim() ? { buyerReference: buyerReference.trim() } : {}),
           paymentMethod,
         }).unwrap()
       ).data;
       toast.success(
         pedidos.length === 1
           ? `Pedido ${pedidos[0].code} confirmado`
-          : `${pedidos.length} pedidos confirmados, uno por cada envío`,
+          : pedidos[0].group
+            ? `Compra ${pedidos[0].group.code} confirmada con ${pedidos.length} envíos`
+            : `${pedidos.length} pedidos confirmados, uno por cada envío`,
       );
       router.push(pedidos.length === 1 ? `/buyer/orders/${pedidos[0].id}` : '/buyer/orders');
     } catch (err) {
@@ -223,6 +227,19 @@ const ConvertQuote = ({
     >
       <h3 className='order-subhead'>¿A dónde lo llevamos?</h3>
       <LocationPicker value={locationId} onChange={setLocationId} />
+
+      <label className='form-label mt-3' htmlFor='cotizacion-orden-compra'>
+        Orden de compra interna <span className='font-light'>(opcional)</span>
+      </label>
+      <input
+        id='cotizacion-orden-compra'
+        type='text'
+        className='form-control'
+        maxLength={60}
+        placeholder='Número de la orden de compra en tu sistema'
+        value={buyerReference}
+        onChange={(event) => setBuyerReference(event.target.value)}
+      />
 
       <h3 className='order-subhead mt-3'>¿Cómo pagas?</h3>
       <PaymentMethodPicker value={paymentMethod} onChange={setPaymentMethod} total={quote.total} />

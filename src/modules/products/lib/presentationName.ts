@@ -17,11 +17,12 @@ interface NameParts {
   variant?: string;
 }
 
-/* Como se escribe el contenido: "Caja x 10", "Caja x 50 pares", "Frasco x
-   500 mL". La unidad suelta no se nombra —"Caja x 10" ya dice diez unidades,
-   y es como lo escribe el sector—; las demas palabras van en plural cuando
-   son varias, y los simbolos del SI no cambian. */
+/* Como se escribe el contenido: "Caja x 50 unidades", "Caja x 50 pares",
+   "Frasco x 500 mL". Las palabras van en plural cuando son varias, y los
+   simbolos del SI no cambian. "Caja x 50" a secas dejaba al comprador
+   adivinando cincuenta de que. */
 const PLURALES: Record<string, string> = {
+  unidad: 'unidades',
   par: 'pares',
   prueba: 'pruebas',
   kit: 'kits',
@@ -29,7 +30,6 @@ const PLURALES: Record<string, string> = {
 };
 
 const unidadDelContenido = (unidad: string, cantidad: number): string => {
-  if (unidad.toLowerCase() === 'unidad') return '';
   return ` ${cantidad === 1 ? unidad : (PLURALES[unidad] ?? unidad)}`;
 };
 
@@ -46,9 +46,11 @@ export const composePresentationName = ({
 
   if (!empaque) return '';
 
-  /* Un formato de una sola pieza no gana nada llamandose "Unidad × 1 unidad". */
+  /* Un formato de una sola pieza no gana nada llamandose "Unidad × 1 unidad"
+     ni "Rollo x 1 unidad". */
   const esPiezaSuelta =
-    Number(cantidad) === 1 && empaque.toLowerCase() === unidad.toLowerCase();
+    Number(cantidad) === 1 &&
+    (unidad.toLowerCase() === 'unidad' || empaque.toLowerCase() === unidad.toLowerCase());
 
   const base =
     esPiezaSuelta || !cantidad || !unidad

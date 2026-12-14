@@ -26,8 +26,9 @@ import {
   describeBuyerProfile,
   describeActivityLines,
   describeExporter,
+  hasBeneficialOwners,
 } from '../../lib/commercialProfile';
-import { formatDeliveryTime } from '../../lib/deliveryTime';
+import CoverageSummary from './CoverageSummary';
 import { formatTaxId, wrongCheckDigit } from '../../lib/taxId';
 import { getStatusLabel } from '../../lib/organizationStatus';
 import {
@@ -38,6 +39,8 @@ import BuyerLocationsPanel from './BuyerLocationsPanel';
 import ContactPeopleList from './ContactPeopleList';
 import DeclarationSummaryPanel from './DeclarationSummaryPanel';
 import WarehouseCcaaSlot from './WarehouseCcaaSlot';
+import CreditLetterSlot from './CreditLetterSlot';
+import PaymentTermsSummary from './PaymentTermsSummary';
 import LegalDocumentsPanel from './LegalDocumentsPanel';
 import StatusBadge from './StatusBadge';
 
@@ -342,6 +345,7 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
                 declaration={organization.declaration}
                 title='Declaración de autocontrol (SAGRILAFT)'
                 showCommercialCommitments={esProveedor}
+                ownersInDocument={hasBeneficialOwners({ documents: organization.documents })}
               />
             ) : (
               <Panel title='Declaración de autocontrol (SAGRILAFT)'>
@@ -349,7 +353,7 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
                   <AlertTriangle size={16} />
                   {decidiendo
                     ? `El ${esProveedor ? 'proveedor' : 'comprador'} todavía no la envía. No se puede aprobar hasta que lo haga.`
-                    : 'Se aprobó antes de que Suminia pidiera esta declaración.'}
+                    : `El ${esProveedor ? 'proveedor' : 'comprador'} todavía no ha enviado su declaración.`}
                 </p>
               </Panel>
             ))}
@@ -416,8 +420,10 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
               Boolean(organization.deliveryTimes?.length) ||
               organization.shippingCost != null ||
               organization.freeShippingFrom != null ||
+              Boolean(organization.zones?.length) ||
               tieneCuenta ||
-              organization.offersEarlyPaymentDiscount != null) && (
+              organization.offersEarlyPaymentDiscount != null ||
+              organization.paymentTermDays != null) && (
             <Panel
               title='Condiciones comerciales'
               description='Las registra el proveedor desde su panel, después de quedar aprobado.'
@@ -435,59 +441,8 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
                       : 'Sin mínimo'}
                   </span>
                 </li>
-                <li>
-                  <span className='font-light'>Tiempo de entrega</span>
-                  <span>
-                    {formatDeliveryTime(organization.deliveryDaysMin, organization.deliveryDaysMax) ??
-                      '—'}
-                  </span>
-                </li>
-                {organization.deliveryTimes?.map((time) => (
-                  <li key={time.city}>
-                    <span className='font-light'>Entrega en {time.city}</span>
-                    <span>{formatDeliveryTime(time.daysMin, time.daysMax)}</span>
-                  </li>
-                ))}
-                <li>
-                  <span className='font-light'>Envío gratis desde</span>
-                  <span>
-                    {organization.freeShippingFrom != null
-                      ? `${dinero(organization.freeShippingFrom)} + IVA`
-                      : 'No ofrece'}
-                  </span>
-                </li>
-                <li>
-                  <span className='font-light'>Costo de envío</span>
-                  <span>
-                    {organization.shippingCost ? dinero(organization.shippingCost) : 'No cobra envío'}
-                  </span>
-                </li>
-                {organization.shippingCosts?.map((row) => (
-                  <li key={`envio-${row.city}`}>
-                    <span className='font-light'>Envío a {row.city}</span>
-                    <span>{dinero(row.cost)}</span>
-                  </li>
-                ))}
-                <li>
-                  <span className='font-light'>Condición de pago</span>
-                  <span>
-                    {organization.paymentTermDays == null
-                      ? 'Sin registrar'
-                      : organization.paymentTermDays === 0
-                        ? 'De contado'
-                        : `Crédito a ${organization.paymentTermDays} días`}
-                  </span>
-                </li>
-                <li>
-                  <span className='font-light'>Pronto pago</span>
-                  <span>
-                    {organization.offersEarlyPaymentDiscount
-                      ? `${organization.earlyPaymentDiscountRate}% si paga en ${organization.earlyPaymentDiscountDays} días`
-                      : organization.offersEarlyPaymentDiscount === false
-                        ? 'No ofrece'
-                        : '—'}
-                  </span>
-                </li>
+                <CoverageSummary organization={organization} />
+                <PaymentTermsSummary organization={organization} />
                 {tieneCuenta && (
                   <>
                     <li>
@@ -518,6 +473,18 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
                   </>
                 )}
               </ul>
+              {/* La carta que respalda el cupo, para abrirla y revisarla como los
+                  demas documentos. Solo a credito: de contado no hay cupo. */}
+              {(organization.paymentTermDays ?? 0) > 0 && (
+                <div className='document-slots mt-3'>
+                  <CreditLetterSlot
+                    organizationId={organization.id}
+                    documents={organization.documents ?? []}
+                    editable={false}
+                    reviewable={canDecide}
+                  />
+                </div>
+              )}
             </Panel>
           )}
 

@@ -9,6 +9,7 @@ import type {
 } from '@/shared/api/types';
 
 import type {
+  OrganizationDocumentType,
   OrganizationStatusChange,
   StatusDecisionRequest,
 } from '../model/organization.types';
@@ -141,12 +142,12 @@ export const suppliersApi = baseApi.injectEndpoints({
     /* Los documentos legales: permiso, subida directa a S3 y confirmacion. */
     createSupplierDocumentUploadUrl: builder.mutation<
       ApiResponse<UploadTicket>,
-      { supplierId: string; contentType: string }
+      { supplierId: string; contentType: string; type?: OrganizationDocumentType }
     >({
-      query: ({ supplierId, contentType }) => ({
+      query: ({ supplierId, contentType, type }) => ({
         url: `/suppliers/${supplierId}/documents/upload-url`,
         method: 'POST',
-        body: { contentType },
+        body: { contentType, ...(type && { type }) },
       }),
     }),
 
@@ -190,6 +191,12 @@ export const suppliersApi = baseApi.injectEndpoints({
       ],
     }),
 
+    /* El registro esta completo: se pide a Suminia que lo valide. */
+    requestSupplierValidation: builder.mutation<ApiResponse<Supplier>, string>({
+      query: (id) => ({ url: `/suppliers/${id}/validation-request`, method: 'POST' }),
+      invalidatesTags: (_result, _error, id) => [{ type: 'Supplier', id }],
+    }),
+
     deleteSupplier: builder.mutation<ApiResponse<void>, string>({
       query: (id) => ({ url: `/suppliers/${id}`, method: 'DELETE' }),
       invalidatesTags: [{ type: 'Supplier', id: 'LIST' }],
@@ -213,4 +220,5 @@ export const {
   useReviewSupplierDocumentMutation,
   useSaveSupplierDeclarationMutation,
   useAcceptCommercialCommitmentsMutation,
+  useRequestSupplierValidationMutation,
 } = suppliersApi;

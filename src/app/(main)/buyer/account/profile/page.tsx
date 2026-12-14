@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { MyProfileScreen } from '@/modules/auth';
 
 export const metadata: Metadata = {
-  title: 'Mi perfil',
+  title: 'Perfil',
   description: 'Tus datos personales en Suminia.',
 };
 

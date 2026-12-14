@@ -9,9 +9,11 @@ import {
   Check,
   ChevronLeft,
   Download,
+  FileText,
   MapPin,
   Package,
   RotateCcw,
+  ShoppingBag,
   Truck,
   User,
 } from 'react-feather';
@@ -27,7 +29,6 @@ import { useAppSelector } from '@/store/hooks';
 import {
   useChangeOrderStatusMutation,
   useGetOrderQuery,
-  useReorderMutation,
 } from '../../api/ordersApi';
 import {
   buyerCanAnswerAvailability,
@@ -36,11 +37,12 @@ import {
   BUYER_STAGE_HINT,
   BUYER_TIMELINE,
   buyerStage,
+  buyerTimelinePosition,
   closedHint,
   deliveredHint,
   displayStatus,
   formatDeliveryDate,
-  type BuyerStage,
+  type BuyerTimelineStep,
   ORDER_STATUS_HINT,
   ORDER_STATUS_HINT_SUPPLIER,
   ORDER_STATUS_LABEL,
@@ -55,6 +57,7 @@ import {
   supplierWaitsPayment,
 } from '../../lib/orderStatus';
 import { condicionDePago, pesos } from '../../lib/orderFormat';
+import { useReorder } from '../../hooks/useReorder';
 import { usePurchaseOrderPdf } from '../../hooks/usePurchaseOrderPdf';
 import type { Order, OrderStatus } from '../../model/order.types';
 import BuyerAvailabilityResponse from './BuyerAvailabilityResponse';
@@ -223,15 +226,17 @@ const Timeline = ({ order, side }: { order: Order; side: OrderSide }) => {
    llega. Un pedido cancelado o no disponible no lo dibuja. */
 const BuyerTimeline = ({ order }: { order: Order }) => {
   const etapa = buyerStage(order);
-  const orden: BuyerStage[] = ['received', 'preparing', 'shipped', 'delivered'];
-  const actual = orden.indexOf(etapa);
+  const actual = buyerTimelinePosition(order);
   if (actual === -1 && etapa !== 'awaitingPayment') return null;
 
-  const fechas: Partial<Record<BuyerStage, string | null>> = {
+  /* Se cierra al acabar los dias de reclamo; si el comprador confirmo antes
+     que llego bien, el plazo se acorta a ese momento. */
+  const fechas: Record<BuyerTimelineStep, string | null> = {
     received: order.paidAt ?? (order.paymentMethod === 'CREDIT' ? order.createdAt : null),
     preparing: order.confirmedAt,
     shipped: order.shippedAt,
     delivered: order.deliveredAt,
+    closed: order.claimableUntil,
   };
 
   return (
@@ -314,7 +319,7 @@ export const OrderDetailScreen = ({
     skip: !hydrated,
   });
   const [changeStatus, { isLoading: isSaving }] = useChangeOrderStatusMutation();
-  const [reorder, { isLoading: isReordering }] = useReorderMutation();
+  const { volverAComprar, isLoading: isReordering } = useReorder();
   const ordenDeCompra = usePurchaseOrderPdf();
   const router = useRouter();
   const [motivo, setMotivo] = useState('');
@@ -369,24 +374,6 @@ export const OrderDetailScreen = ({
           supplierCanConfirmDelivery(order.status) ||
           supplierCanCancel(order.status)
         : true;
-
-  const volverAPedir = async () => {
-    try {
-      const { added, skipped } = (await reorder(order.id).unwrap()).data;
-      if (added === 0) {
-        toast.error('Ninguno de estos productos sigue a la venta.');
-        return;
-      }
-      toast.success(
-        skipped > 0
-          ? `Agregamos ${added} al carrito. ${skipped} ya no están a la venta.`
-          : 'Agregamos los productos al carrito',
-      );
-      router.push('/cart');
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'No se pudo agregar al carrito.'));
-    }
-  };
 
   const mover = async (
     status: Order['status'],
@@ -578,6 +565,21 @@ export const OrderDetailScreen = ({
                   <Link href={`${copy.basePath}/${pendiente.id}`}>{pendiente.code}</Link>
                 </span>
               ))}
+            </span>
+          )}
+          {/* La compra de la que hace parte, si lleva mas de un envio, y la
+              orden de compra interna de la clinica. Al proveedor no le llega
+              ninguna de las dos. */}
+          {order.group && order.group.shipments > 1 && (
+            <span className='order-hint-tag'>
+              <ShoppingBag size={14} />
+              Compra {order.group.code} · {order.group.shipments} envíos
+            </span>
+          )}
+          {order.group?.buyerReference && (
+            <span className='order-hint-tag'>
+              <FileText size={14} />
+              Orden de compra interna {order.group.buyerReference}
             </span>
           )}
         </div>
@@ -905,9 +907,9 @@ export const OrderDetailScreen = ({
             type='button'
             className='btn btn-outline-secondary btn-sm btn-with-icon'
             disabled={isReordering}
-            onClick={volverAPedir}
+            onClick={() => volverAComprar(order.id)}
           >
-            <RotateCcw size={14} /> Volver a pedir
+            <RotateCcw size={14} /> Volver a comprar
           </button>
         )}
 

@@ -36,7 +36,7 @@ const SearchForVegitable = () => {
         <Input
           type='search'
           className='form-control typeahead'
-          placeholder='Buscar un medicamento o insumo'
+          placeholder='Busca por producto, marca o referencia'
           value={term}
           onChange={(event) => setTerm(event.target.value)}
         />

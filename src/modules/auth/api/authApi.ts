@@ -1,7 +1,7 @@
 import { baseApi } from '@/shared/api/baseApi';
 import { tokenStorage } from '@/shared/lib/tokenStorage';
 
-import { setCredentials } from '../model/authSlice';
+import { passwordChanged, setCredentials } from '../model/authSlice';
 import type {
   LoginRequest,
   LoginResponse,
@@ -71,6 +71,14 @@ export const authApi = baseApi.injectEndpoints({
       { currentPassword: string; newPassword: string }
     >({
       query: (body) => ({ url: '/auth/change-password', method: 'PATCH', body }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(passwordChanged());
+        } catch {
+          /* El error lo muestra la pantalla que pidio el cambio. */
+        }
+      },
     }),
 
     /* Al arrancar la app se vuelve a pedir el perfil para que la sesion refleje

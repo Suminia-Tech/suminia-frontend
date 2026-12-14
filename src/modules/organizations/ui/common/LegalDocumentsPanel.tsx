@@ -69,14 +69,30 @@ const LegalDocumentsPanel = ({
     organizationId,
   );
   const revision = useReviewOrganizationDocument(kind, organizationId);
-  const opciones = sanitarias
-    ? SANITARY_CERTIFICATION_OPTIONS
-    : legalDocumentOptions(kind, legalNature);
+  /* El soporte de beneficiarios finales se sube desde la declaracion, no
+     aqui. Al personal de Suminia se le muestra cuando la empresa lo subio,
+     para revisarlo con los demas. */
+  const opciones = (
+    sanitarias ? SANITARY_CERTIFICATION_OPTIONS : legalDocumentOptions(kind, legalNature)
+  ).filter(
+    (option) =>
+      option.value !== 'SHAREHOLDING' ||
+      (!editable && documents.some((document) => document.type === 'SHAREHOLDING')),
+  );
 
   const pick = (type: OrganizationDocumentType) => {
     setTarget(type);
     clearError();
     inputRef.current?.click();
+  };
+
+  /* El mismo camino para el archivo elegido con el boton y el soltado encima
+     del hueco. */
+  const subir = async (type: OrganizationDocumentType, file: File) => {
+    if (await upload(type, file)) {
+      const label = opciones.find((option) => option.value === type)?.label;
+      toast.success(`${label ?? 'Documento'} cargado`);
+    }
   };
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -85,11 +101,7 @@ const LegalDocumentsPanel = ({
        cambio. */
     event.target.value = '';
     if (!file || !target) return;
-
-    if (await upload(target, file)) {
-      const label = opciones.find((option) => option.value === target)?.label;
-      toast.success(`${label ?? 'Documento'} cargado`);
-    }
+    await subir(target, file);
   };
 
   return (
@@ -124,6 +136,10 @@ const LegalDocumentsPanel = ({
             opening={opening}
             reviewing={revision.reviewing !== null}
             onUpload={() => pick(option.value)}
+            onDropFile={(file) => {
+              clearError();
+              void subir(option.value, file);
+            }}
             onOpen={open}
             onReview={async (documentId, data) => {
               const ok = await revision.review(documentId, data);

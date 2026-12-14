@@ -13,6 +13,7 @@ const ROLE_LABELS: Record<RoleName, string> = {
   supplier_operator: 'Operador · Proveedor',
   buyer_admin: 'Administrador · Comprador',
   buyer_operator: 'Operador · Comprador',
+  blog_editor: 'Editor del blog',
 };
 
 /** Etiqueta del primer rol reconocido, o null si no tiene ninguno mapeado. */

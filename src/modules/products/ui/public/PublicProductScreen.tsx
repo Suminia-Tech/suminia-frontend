@@ -16,6 +16,14 @@ import { Col, Row, Table } from 'reactstrap';
 
 import { useMounted } from '@/shared/hooks/useMounted';
 import { extractErrorMessage } from '@/shared/lib/apiError';
+import {
+  describeDeliveryDays,
+  describeExclusions,
+  describeLegacyShipping,
+  describeZone,
+  describeZoneShipping,
+  formatPesos,
+} from '@/shared/lib/shippingTerms';
 import { Breadcrumbs } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
@@ -24,8 +32,9 @@ import { useCatalogProduct } from '../../hooks/useCatalogProducts';
 import { humanizeAttributeKey, toDisplayPairs } from '../../lib/attributes';
 import { formatPrice, unitPriceText } from '../../lib/productLabels';
 import { normalizeUnit } from '../../lib/units';
+import type { Product } from '../../model/product.types';
 import { cantidadConUnidad } from '../../lib/presentationName';
-import { priceTaxSuffix, taxConditionLabel } from '../../lib/tax';
+import { priceWithTax, taxConditionLabel, taxLabel, taxRate } from '../../lib/tax';
 import { Price } from '../common/Price';
 import { ImageLightbox } from '../common/ImageLightbox';
 import { ProductActions } from './ProductActions';
@@ -67,13 +76,6 @@ interface PublicProductScreenProps {
   BuyBox?: ComponentType<BuyableFormatProps>;
 }
 
-const pesos = (valor: number, moneda: string) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: moneda,
-    maximumFractionDigits: 0,
-  }).format(valor);
-
 /* El tiempo en palabras: "mismo día", "3 días hábiles" o "2 a 5 días
    hábiles". Los dos en 0 son el mismo dia, como los guarda el proveedor. */
 const tiempo = (min: number, max: number): string =>
@@ -84,26 +86,6 @@ const tiempo = (min: number, max: number): string =>
       : `${min} a ${max} días hábiles`;
 
 /* "Entrega en 2 a 5 días hábiles", o null si el proveedor no lo ha dicho. */
-/* El envio, como lo fijo el proveedor: gratis desde un monto, y el costo si
-   no se llega. Es lo que el comprador pregunta antes de armar el pedido. */
-const envioGeneral = (
-  politica: {
-    freeShippingFrom?: number | null;
-    shippingCost?: number | null;
-  },
-  moneda: string,
-): string => {
-  const gratis = politica.freeShippingFrom ?? null;
-  const costo = politica.shippingCost ?? null;
-  if (gratis === 0 || (gratis === null && !costo)) return 'Envío gratis';
-  if (gratis !== null) {
-    return costo
-      ? `Envío gratis desde ${pesos(gratis, moneda)} + IVA; si no, ${pesos(costo, moneda)}`
-      : `Envío gratis desde ${pesos(gratis, moneda)} + IVA`;
-  }
-  return `Envío ${pesos(costo ?? 0, moneda)}`;
-};
-
 const plazoDeEntrega = (min: number | null, max: number | null): string | null => {
   if (min === null || max === null) return null;
   return max === 0 ? 'Entrega el mismo día' : `Entrega en ${tiempo(min, max)}`;
@@ -186,6 +168,15 @@ export const PublicProductScreen = ({
   const desde = precios.length > 0 ? Math.min(...precios) : null;
   const variosPrecios = new Set(precios).size > 1;
   const moneda = presentations[0]?.currency ?? 'COP';
+  /* En B2B se compara y se negocia sin IVA: esa cifra manda, y justo debajo
+     va lo que de verdad se paga con el impuesto. Con un solo precio la
+     etiqueta dice a que presentacion corresponde. */
+  const gravado = taxRate(product.taxCategory) > 0;
+  const presentacionDesde = presentations.find((p) => p.price === desde);
+  const etiquetaPrecio =
+    variosPrecios || !presentacionDesde
+      ? 'Precio desde'
+      : `Precio por ${presentacionDesde.name.toLocaleLowerCase('es-CO')}`;
 
   const enStock = presentations.some((p) => p.stock > 0);
   /* El registro del producto, o el del medicamento en el maestro del INVIMA
@@ -197,6 +188,9 @@ export const PublicProductScreen = ({
     deliveryDaysMax: null,
   };
   const plazo = plazoDeEntrega(politica.deliveryDaysMin, politica.deliveryDaysMax);
+  const zonas = politica.zones ?? [];
+  const zonaPais = zonas.find((zone) => zone.department === null);
+  const otrasZonas = zonas.filter((zone) => zone.department !== null);
 
   return (
     <section className='section-b-space'>
@@ -207,7 +201,7 @@ export const PublicProductScreen = ({
         <Breadcrumbs
           steps={[
             { label: 'Inicio', href: '/' },
-            { label: 'Productos', href: '/catalog' },
+            { label: 'Catálogo de productos', href: '/catalog' },
             ...(product.categoryName
               ? [
                   {
@@ -329,13 +323,22 @@ export const PublicProductScreen = ({
               <div className='product-detail-price'>
                 {desde !== null ? (
                   <>
-                    {variosPrecios && (
-                      <span className='product-detail-price-from'>desde</span>
+                    <span className='product-detail-price-label'>{etiquetaPrecio}</span>
+                    <div className='product-detail-price-main'>
+                      <strong>{formatPrice(desde, moneda)}</strong>
+                      <span>{gravado ? 'Antes de IVA' : taxLabel(product.taxCategory)}</span>
+                    </div>
+                    {gravado && (
+                      <span className='product-detail-price-tax'>
+                        {formatPrice(priceWithTax(desde, product.taxCategory), moneda)} IVA
+                        incluido ({Math.round(taxRate(product.taxCategory) * 100)}%)
+                      </span>
                     )}
-                    <strong>{formatPrice(desde, moneda)}</strong>
-                    <span className='font-light'>
-                      {priceTaxSuffix(product.taxCategory)}
-                    </span>
+                    <small className='font-light'>
+                      {moneda === 'COP'
+                        ? 'Precios en pesos colombianos (COP)'
+                        : `Precios en ${moneda}`}
+                    </small>
                   </>
                 ) : (
                   <Price value={null} currency={moneda} />
@@ -410,6 +413,38 @@ export const PublicProductScreen = ({
                     {presentations.length === 1 ? 'presentación' : 'presentaciones'}
                   </span>
                 </li>
+                {/* Con zonas, el tiempo y el envio van juntos por destino: la
+                    zona del pais como condicion general y, debajo, donde
+                    cambian. Sin zonas, como se configuraban antes. */}
+                {zonas.length > 0 ? (
+                  <li>
+                    <Truck size={16} />
+                    <span>
+                      {zonaPais
+                        ? `${describeDeliveryDays(zonaPais.daysMin, zonaPais.daysMax)}, ${describeZoneShipping(zonaPais, moneda)}.`
+                        : 'Entrega solo en zonas específicas.'}
+                      {otrasZonas.map((zone) => (
+                        <small
+                          key={`${zone.department}|${zone.city ?? ''}`}
+                          className='product-delivery-cities font-light'
+                        >
+                          {describeZone(zone, moneda)}
+                        </small>
+                      ))}
+                      {describeExclusions(politica.coverageExclusions ?? []) && (
+                        <small className='product-delivery-cities font-light'>
+                          {describeExclusions(politica.coverageExclusions ?? [])}
+                        </small>
+                      )}
+                      {!zonaPais && (
+                        <small className='product-delivery-cities font-light'>
+                          Sin entrega en los demás destinos.
+                        </small>
+                      )}
+                    </span>
+                  </li>
+                ) : (
+                  <>
                 <li>
                   <Truck size={16} />
                   <span>
@@ -429,22 +464,26 @@ export const PublicProductScreen = ({
                 <li>
                   <Send size={16} />
                   <span>
-                    {envioGeneral(politica, moneda)}
+                    {describeLegacyShipping(politica, moneda)}
                     {politica.shippingCosts?.length ? (
                       <small className='product-delivery-cities font-light'>
                         {politica.shippingCosts
-                          .map((row) => `${row.city}: ${pesos(row.cost, moneda)}`)
+                          .map((row) => `${row.city}: ${formatPesos(row.cost, moneda)}`)
                           .join(' · ')}
                         . En las demás ciudades, el envío general.
                       </small>
                     ) : null}
+                    {/* A donde despacha, si no es todo el pais: el comprador
+                        tiene que saberlo antes de armar el pedido. */}
                   </span>
                 </li>
+                  </>
+                )}
                 <li>
                   <ShoppingBag size={16} />
                   <span>
                     {politica.minOrderValue !== null && politica.minOrderValue > 0
-                      ? `Monto mínimo ${pesos(politica.minOrderValue, moneda)} + IVA`
+                      ? `Monto mínimo ${formatPesos(politica.minOrderValue, moneda)} + IVA`
                       : 'Sin monto mínimo'}
                   </span>
                 </li>

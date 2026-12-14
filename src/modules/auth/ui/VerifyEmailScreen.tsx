@@ -112,8 +112,8 @@ export const VerifyEmailScreen = () => {
                   </p>
 
                   <p className='text-muted mt-4'>
-                    Los enlaces caducan a las 2 horas y solo se pueden usar una vez. Escribe tu
-                    correo y te enviamos uno nuevo.
+                    El enlace enviado a tu correo caduca en 2 horas. Escribe tu correo y te
+                    enviaremos uno nuevo.
                   </p>
 
                   <form onSubmit={handleResend} className='mt-3'>

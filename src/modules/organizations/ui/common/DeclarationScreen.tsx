@@ -33,10 +33,14 @@ import type {
   SupplierDeclaration,
 } from '../../model/organization.types';
 import type { SaveSupplierDeclarationRequest } from '../../model/supplier.types';
+import { hasBeneficialOwners } from '../../lib/commercialProfile';
+import BeneficialOwnersDocument from './BeneficialOwnersDocument';
 import BeneficialOwnersFields, {
   emptyOwner,
   ownerErrorsOf,
   parseOwnership,
+  toOwnerValues,
+  type OwnersMode,
   type OwnerValues,
 } from './BeneficialOwnersFields';
 import DeclarationSummaryPanel from './DeclarationSummaryPanel';
@@ -69,6 +73,7 @@ interface DeclarationValues {
   /* Solo el proveedor. */
   commercialCommitments: boolean;
   marketingConsent: boolean;
+  beneficialOwnersMode: OwnersMode;
   beneficialOwners: OwnerValues[];
 }
 
@@ -81,7 +86,7 @@ const toYesNo = (value: boolean | undefined): YesNo =>
    enviarla, y volver a pedirlas al corregir un dato seria fingir que no. */
 const toValues = (
   declaration: SupplierDeclaration | null | undefined,
-  company: { name: string; taxId: string },
+  hasOwnersDocument: boolean,
 ): DeclarationValues => {
   const listed = (declaration?.currencies ?? []).filter((currency) =>
     (LISTED_CURRENCIES as readonly string[]).includes(currency),
@@ -103,23 +108,31 @@ const toValues = (
     operationCountries: declaration?.operationCountries ?? '',
     currencies: listed,
     otherCurrency: other.join(', '),
-    dataPolicy: Boolean(declaration),
+    /* Desmarcada siempre: cada envio vuelve a sellar la aceptacion, y una
+       casilla de consentimiento no se entrega marcada. La comercial conserva
+       lo que la empresa eligio la ultima vez. */
+    dataPolicy: false,
     commercialCommitments: Boolean(declaration?.commercialCommitmentsAcceptedAt),
     marketingConsent: declaration?.marketingConsent ?? false,
-    /* Una fila de entrada, con la propia empresa como sociedad: es el caso
-       comun, el accionista directo. */
+    /* Una declaracion enviada sin filas y con el documento subido eligio
+       adjuntarlo; cualquier otra arranca diligenciando, con una fila. */
+    beneficialOwnersMode:
+      declaration && !declaration.beneficialOwners?.length && hasOwnersDocument
+        ? 'DOCUMENT'
+        : 'MANUAL',
     beneficialOwners: declaration?.beneficialOwners?.length
-      ? declaration.beneficialOwners.map((owner) => ({
-          ...owner,
-          ownership: String(owner.ownership).replace('.', ','),
-        }))
-      : [emptyOwner(company.name, company.taxId)],
+      ? declaration.beneficialOwners.map(toOwnerValues)
+      : [emptyOwner()],
   };
 };
 
 const MUST_ACCEPT = 'Debes aceptar esta declaración para continuar.';
 
-const validate = (values: DeclarationValues, kind: OrganizationKind): Errors => {
+const validate = (
+  values: DeclarationValues,
+  kind: OrganizationKind,
+  hasOwnersDocument: boolean,
+): Errors => {
   const errors: Errors = {};
 
   if (!values.lawfulOrigin) errors.lawfulOrigin = MUST_ACCEPT;
@@ -147,10 +160,14 @@ const validate = (values: DeclarationValues, kind: OrganizationKind): Errors => 
     }
   }
 
-  if (values.beneficialOwners.length === 0) {
-    errors.beneficialOwners = 'Agrega al menos un accionista o beneficiario final.';
+  if (values.beneficialOwnersMode === 'DOCUMENT') {
+    if (!hasOwnersDocument) {
+      errors.beneficialOwners = 'Adjunta el documento que identifica a los beneficiarios finales.';
+    }
+  } else if (values.beneficialOwners.length === 0) {
+    errors.beneficialOwners = 'Agrega al menos un beneficiario final.';
   } else if (Object.keys(ownerErrorsOf(values.beneficialOwners)).length > 0) {
-    errors.beneficialOwners = 'Revisa los datos de los accionistas.';
+    errors.beneficialOwners = 'Revisa los datos de los beneficiarios finales.';
   }
 
   if (!values.dataPolicy) {
@@ -169,7 +186,8 @@ const FieldError = ({ message }: { message?: string }) =>
   message ? <small className='text-danger d-block'>{message}</small> : null;
 
 /* Una declaracion que se acepta con una casilla: el titulo arriba, el texto
-   completo debajo, y la casilla ata las dos cosas. */
+   completo debajo, y la casilla ata las dos cosas. Sin titulo, el texto solo,
+   como en las autorizaciones de datos. */
 const DeclarationCheck = ({
   id,
   title,
@@ -179,7 +197,7 @@ const DeclarationCheck = ({
   error,
 }: {
   id: string;
-  title: string;
+  title?: string;
   text: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -195,8 +213,8 @@ const DeclarationCheck = ({
         onChange={(event) => onChange(event.target.checked)}
       />
       <label className='form-check-label' htmlFor={id}>
-        <strong>{title}</strong>
-        <span className='font-light d-block'>{text}</span>
+        {title && <strong>{title}</strong>}
+        <span className={title ? 'font-light d-block' : 'd-block'}>{text}</span>
       </label>
     </div>
     <FieldError message={error} />
@@ -264,9 +282,11 @@ const DeclarationForm = ({
   kind: OrganizationKind;
   organization: Organization;
 }) => {
-  const empresa = { name: supplier.legalName, taxId: supplier.taxId };
+  /* El documento ya subido: decide con que modo se abre una declaracion
+     enviada, y si el modo documento esta completo. */
+  const hasOwnersDocument = hasBeneficialOwners({ documents: supplier.documents });
   const [values, setValues] = useState<DeclarationValues>(() =>
-    toValues(supplier.declaration, empresa),
+    toValues(supplier.declaration, hasOwnersDocument),
   );
   /* Los errores de cada accionista se muestran despues del primer intento de
      enviar, no mientras se escribe. */
@@ -297,7 +317,7 @@ const DeclarationForm = ({
     event.preventDefault();
     setServerError(null);
 
-    const nextErrors = validate(values, kind);
+    const nextErrors = validate(values, kind, hasOwnersDocument);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       toast.error('Revisa los campos marcados antes de enviar.');
@@ -329,14 +349,23 @@ const DeclarationForm = ({
           operationCountries: international ? values.operationCountries.trim() : null,
           currencies: international ? [...values.currencies, ...otherCurrencies] : [],
           marketingConsent: values.marketingConsent,
-          beneficialOwners: values.beneficialOwners.map((owner) => ({
-            idType: owner.idType,
-            idNumber: owner.idNumber.trim(),
-            name: owner.name.trim(),
-            companyName: owner.companyName.trim(),
-            companyTaxId: owner.companyTaxId.trim(),
-            ownership: parseOwnership(owner.ownership) ?? 0,
-          })),
+          /* Con el documento adjunto no viajan filas: los beneficiarios
+             estan en el documento, y el backend comprueba que este. */
+          beneficialOwners:
+            values.beneficialOwnersMode === 'DOCUMENT'
+              ? []
+              : values.beneficialOwners.map((owner) => {
+                  const porParticipacion = owner.criteria.includes('OWNERSHIP');
+                  return {
+                    name: owner.name.trim(),
+                    idType: owner.idType,
+                    idNumber: owner.idNumber.trim(),
+                    nationality: owner.nationality,
+                    criteria: owner.criteria,
+                    ownership: porParticipacion ? parseOwnership(owner.ownership) : null,
+                    isPep: owner.isPep === 'yes',
+                  };
+                }),
       });
       toast.success(supplier.declaration ? 'Declaración actualizada' : 'Declaración enviada');
     } catch (err) {
@@ -421,11 +450,19 @@ const DeclarationForm = ({
       </Panel>
 
       <BeneficialOwnersFields
+        mode={values.beneficialOwnersMode}
+        onModeChange={(mode) => set('beneficialOwnersMode', mode)}
         owners={values.beneficialOwners}
         onChange={(owners) => set('beneficialOwners', owners)}
         errors={intentado ? ownerErrorsOf(values.beneficialOwners) : {}}
         emptyError={intentado ? errors.beneficialOwners : undefined}
-        defaultCompany={empresa}
+        document={
+          <BeneficialOwnersDocument
+            kind={kind}
+            organizationId={supplier.id}
+            documents={supplier.documents ?? []}
+          />
+        }
       />
 
       <Panel title='Operaciones internacionales'>
@@ -555,30 +592,30 @@ const DeclarationForm = ({
       )}
 
       <Panel title='Autorización para el tratamiento de datos personales'>
-        <DeclarationCheck
-          id='declaracion-datos'
-          title='Política de Tratamiento de Datos'
-          text={
-            <>
-              {DATA_POLICY_TEXT.before}
-              {/* En otra pestaña: abrirla aqui perderia lo que ya se lleno. */}
-              <a href={DATA_POLICY_PATH} target='_blank' rel='noreferrer'>
-                {DATA_POLICY_TEXT.link}
-              </a>
-              {DATA_POLICY_TEXT.after}
-            </>
-          }
-          checked={values.dataPolicy}
-          onChange={(checked) => set('dataPolicy', checked)}
-          error={errors.dataPolicy}
-        />
-        <DeclarationCheck
-          id='declaracion-comunicaciones'
-          title='Quiero recibir comunicaciones de Suminia'
-          text={MARKETING_TEXT}
-          checked={values.marketingConsent}
-          onChange={(checked) => set('marketingConsent', checked)}
-        />
+        <div className='declaration-consents'>
+          <DeclarationCheck
+            id='declaracion-datos'
+            text={
+              <>
+                {DATA_POLICY_TEXT.before}
+                {/* En otra pestaña: abrirla aqui perderia lo que ya se lleno. */}
+                <a href={DATA_POLICY_PATH} target='_blank' rel='noreferrer'>
+                  {DATA_POLICY_TEXT.link}
+                </a>
+                {DATA_POLICY_TEXT.after}
+              </>
+            }
+            checked={values.dataPolicy}
+            onChange={(checked) => set('dataPolicy', checked)}
+            error={errors.dataPolicy}
+          />
+          <DeclarationCheck
+            id='declaracion-comunicaciones'
+            text={MARKETING_TEXT}
+            checked={values.marketingConsent}
+            onChange={(checked) => set('marketingConsent', checked)}
+          />
+        </div>
       </Panel>
 
       {serverError && <div className='alert alert-danger'>{serverError}</div>}
@@ -692,7 +729,9 @@ export const DeclarationScreen = ({ kind }: { kind: OrganizationKind }) => {
 
   const supplier = data.data;
 
-  if (supplier.status === 'PENDING') {
+  /* Se llena mientras la empresa esta pendiente, y tambien si ya fue
+     revisada sin haberla enviado: es un requisito y se cumple igual. */
+  if (supplier.status === 'PENDING' || !supplier.declaration) {
     return (
       <>
         {header}
@@ -713,25 +752,15 @@ export const DeclarationScreen = ({ kind }: { kind: OrganizationKind }) => {
         Tu empresa ya fue revisada con esta declaración. Para cambiar algo, escribe a{' '}
         <SupportLink /> contándonos qué hay que modificar.
       </div>
-      {supplier.declaration ? (
-        <>
-          {kind === 'supplier' && !supplier.declaration.commercialCommitmentsAcceptedAt && (
-            <CommercialCommitmentsAcceptance supplierId={supplier.id} />
-          )}
-          <DeclarationSummaryPanel
-            declaration={supplier.declaration}
-            title='Lo que declaraste'
-            showCommercialCommitments={kind === 'supplier'}
-          />
-        </>
-      ) : (
-        <Panel title='Sin declaración registrada'>
-          <p className='font-light mb-0'>
-            Tu empresa se aprobó antes de que Suminia pidiera esta declaración. Escríbenos a{' '}
-            <SupportLink /> para completarla.
-          </p>
-        </Panel>
+      {kind === 'supplier' && !supplier.declaration.commercialCommitmentsAcceptedAt && (
+        <CommercialCommitmentsAcceptance supplierId={supplier.id} />
       )}
+      <DeclarationSummaryPanel
+        declaration={supplier.declaration}
+        title='Lo que declaraste'
+        showCommercialCommitments={kind === 'supplier'}
+        ownersInDocument={hasBeneficialOwners({ documents: supplier.documents })}
+      />
     </>
   );
 };

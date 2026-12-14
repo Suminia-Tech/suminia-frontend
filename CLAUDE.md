@@ -84,6 +84,7 @@ app/(main)/buyer/       ← area del comprador
 app/(main)/admin/       ← area del personal interno de Suminia
 app/(main)/(suminia)/   ← publico: registro, verificacion, recuperar contrasena
 app/(main)/(template)/  ← demos de Voxo, se borran por partes
+app/(site)/blog/        ← blog publico, pintado en el servidor y sin loading.tsx
 ```
 
 **Las URLs van en ingles**, como los modulos y los endpoints del backend; el espanol se
@@ -111,9 +112,11 @@ verificacion de correo— va en `(suminia)/`.
 
 - **Datos: un solo camino.** RTK Query sobre `shared/api/baseApi.ts`, con
   `injectEndpoints` desde cada módulo. No crear otras instancias de `createApi`, ni usar
-  axios o `fetch` sueltos en componentes.
+  axios o `fetch` sueltos en componentes. Única excepción: las páginas públicas que se
+  pintan en el servidor por SEO (el blog) leen con `shared/api/publicFetch.ts`, y viven
+  en `app/(site)/`, fuera del `loading.tsx` de `(main)`, para responder 404 y 301 reales.
 - **`localStorage` solo en `shared/lib/`.** Hoy lo tocan `tokenStorage.ts` (la sesión),
-  `cookieConsent.ts` (el aviso de cookies) y `uiPreferences.ts` (el panel contraído).
+  `cookieConsent.ts` (el aviso de cookies) y `uiPreferences.ts` (el panel contraído y la sede de entrega de la cabecera).
   Ningún otro archivo lo usa: si hace falta persistir algo nuevo, se añade un módulo ahí.
   Para leerlo desde un componente, `useSyncExternalStore` en lugar de un efecto: el
   servidor no ve `localStorage`, y arrancar con otro valor desajusta la hidratación.

@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { Col, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 
 import { extractErrorMessage, extractFieldErrors } from '@/shared/lib/apiError';
-import { ConfirmModal, SelectWithCustom } from '@/shared/ui';
+import { ConfirmModal, MoneyInput, SelectWithCustom } from '@/shared/ui';
 
 import {
   useAddPresentationMutation,
@@ -331,6 +331,14 @@ const ProductPresentationsModal = ({
   ) => (
     <>
       <label className='form-label font-light'>{label}</label>
+      {props.type === 'money' ? (
+        <MoneyInput
+          decimals
+          placeholder={props.placeholder}
+          value={draft[key]}
+          onChange={(value) => set(key)(value)}
+        />
+      ) : (
       <input
         type={props.type ?? 'text'}
         min={props.type === 'number' ? '0' : undefined}
@@ -341,6 +349,7 @@ const ProductPresentationsModal = ({
         value={draft[key]}
         onChange={(event) => set(key)(event.target.value)}
       />
+      )}
       {errors[key] && <small className='text-danger'>{errors[key]}</small>}
     </>
   );
@@ -582,7 +591,7 @@ const ProductPresentationsModal = ({
             <Row>
               <Col md='4' className='mb-3'>
                 {field(`Tu precio a Suminia ${precioPor(draft.packaging)} (COP, sin IVA)`, 'price', {
-                  type: 'number',
+                  type: 'money',
                 })}
                 {unitarioDraft && (
                   <small className='font-light'>
@@ -641,13 +650,12 @@ const ProductPresentationsModal = ({
                         }
                       />
                       <span className='font-light'>unidades, a</span>
-                      <input
-                        type='number'
-                        min='0'
-                        className='form-control'
+                      <MoneyInput
+                        decimals
+                        aria-label={`Precio de la escala ${index + 1}`}
                         placeholder='17200'
                         value={tier.price}
-                        onChange={(event) => setTier(index, 'price', event.target.value)}
+                        onChange={(value) => setTier(index, 'price', value)}
                       />
                       <button
                         type='button'

@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 
-import { CartScreen } from '@/modules/cart';
-import { CreateQuoteButton } from '@/modules/orders';
+import { AddToCartButton, CartScreen } from '@/modules/cart';
+import {
+  CreateQuoteButton,
+  EligibleProductsProvider,
+  OrderSummary,
+  ShipmentFreeShipping,
+} from '@/modules/orders';
+import { EligibleProductsList } from '@/modules/products';
 import { Breadcrumbs } from '@/shared/ui';
 
 export const metadata: Metadata = {
@@ -16,7 +22,7 @@ export default function CarritoPage() {
         <Breadcrumbs
           steps={[
             { label: 'Inicio', href: '/' },
-            { label: 'Productos', href: '/catalog' },
+            { label: 'Catálogo de productos', href: '/catalog' },
             { label: 'Mi carrito' },
           ]}
         />
@@ -25,7 +31,15 @@ export default function CarritoPage() {
           <h3>Mi carrito</h3>
         </div>
         {/* La cotizacion es de orders: el carrito solo le da el sitio. */}
-        <CartScreen extra={<CreateQuoteButton />} />
+        {/* "Ver productos elegibles" abre un panel con la lista de products y
+            el boton de agregar de cart: orders los recibe de aqui. */}
+        <EligibleProductsProvider List={EligibleProductsList} Action={AddToCartButton}>
+          <CartScreen
+            extra={<CreateQuoteButton />}
+            Summary={OrderSummary}
+            GroupShipping={ShipmentFreeShipping}
+          />
+        </EligibleProductsProvider>
       </div>
     </section>
   );

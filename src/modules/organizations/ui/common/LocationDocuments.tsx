@@ -1,8 +1,10 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent } from 'react';
-import { CheckCircle, ExternalLink, FileText, Upload } from 'react-feather';
+import { CheckCircle, Eye, FileText, Upload } from 'react-feather';
 import { toast } from 'react-toastify';
+
+import { FileDropZone } from '@/shared/ui';
 
 import { DOCUMENT_ACCEPT } from '../../hooks/useDocumentFlow';
 import { useLocationDocuments } from '../../hooks/useOrganizationDocuments';
@@ -46,14 +48,19 @@ export const LocationDocuments = ({ locationId, documents, editable }: LocationD
     inputRef.current?.click();
   };
 
+  /* El mismo camino para el archivo elegido con el boton y el soltado encima
+     del hueco. */
+  const subir = async (type: LocationDocumentType, file: File) => {
+    if (await upload(type, file)) {
+      toast.success(`${OPCIONES.find((o) => o.value === type)?.label ?? 'Documento'} cargado`);
+    }
+  };
+
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || !target) return;
-
-    if (await upload(target, file)) {
-      toast.success(`${OPCIONES.find((o) => o.value === target)?.label ?? 'Documento'} cargado`);
-    }
+    await subir(target, file);
   };
 
   return (
@@ -62,9 +69,14 @@ export const LocationDocuments = ({ locationId, documents, editable }: LocationD
         {OPCIONES.map((option) => {
           const document = documents.find((item) => item.type === option.value);
           return (
-            <div
+            <FileDropZone
               className={`document-slot${document ? ' is-filled' : ''}`}
               key={option.value}
+              disabled={!editable || uploading !== null}
+              onFile={(file) => {
+                clearError();
+                void subir(option.value, file);
+              }}
             >
               <span className='document-slot-icon'>
                 {document ? <CheckCircle size={18} /> : <FileText size={18} />}
@@ -84,7 +96,7 @@ export const LocationDocuments = ({ locationId, documents, editable }: LocationD
                     disabled={opening === document.id}
                     onClick={() => open(document.id)}
                   >
-                    <ExternalLink size={15} />
+                    <Eye size={15} />
                   </button>
                 )}
                 {editable && (
@@ -106,7 +118,7 @@ export const LocationDocuments = ({ locationId, documents, editable }: LocationD
                   </button>
                 )}
               </div>
-            </div>
+            </FileDropZone>
           );
         })}
       </div>

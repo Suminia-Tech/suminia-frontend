@@ -8,21 +8,27 @@ import ThreeBarToggle from '@/_template/Layout/Element/ThreeBarToggle';
 import SearchBarWithBgColor from '@/_template/Layout/Element/SearchBarWithBgColor';
 import { CartWidget } from '@/modules/cart';
 import { NotificationBell } from '@/modules/notifications';
+import { DeliveryCityPicker } from '@/modules/organizations';
 import NavBar from '@/_template/Layout/Element/NavBar';
 import { useAuth } from '@/modules/auth';
 import { useMounted } from '@/shared/hooks/useMounted';
-import { getAccountLabel, getAccountPath } from '@/modules/auth';
+import { useSessionHint } from '@/shared/ui';
+import { getAccountLabel, getAccountPath, getUserArea } from '@/modules/auth';
 import { LOGINMODAL } from '@/_template/ReduxToolkit/Reducers/ModalReducer';
 import { useDispatch } from 'react-redux';
 
 const Header5 = ({ noStyle, isCategories }) => {
   const UpScroll = useHeaderScroll(false);
   const [loginOpen, setLoginOpen] = useState(false);
-  const { user, isAuthenticated: conSesion, logout } = useAuth();
-  /* El servidor no ve la sesion: hasta hidratar se pinta "Iniciar Sesion" en
-     las dos partes. Ver useMounted. */
+  const { user, isAuthenticated: conSesion, hydrated, logout } = useAuth();
+  /* El servidor no ve la sesion: hasta hidratar no se sabe quien es. Si la
+     cookie dice que hay alguien dentro, ese hueco se queda vacio en lugar de
+     ofrecer "Iniciar sesión" y cambiarlo un instante despues. Ver useMounted y
+     shared/lib/sessionHint. */
   const mounted = useMounted();
   const isAuthenticated = mounted && conSesion;
+  const sesionPrevista = useSessionHint();
+  const leyendoSesion = sesionPrevista && !(mounted && hydrated);
   const dispatch = useDispatch();
 
   const handleLogout = () => {
@@ -40,6 +46,9 @@ const Header5 = ({ noStyle, isCategories }) => {
                 <div className='menu-left'>
                   <HeadingLogo />
                   <AllCategories isCategories={isCategories} />
+                  {/* A donde se compra: solo quien compra a nombre de una
+                      institucion tiene sedes. */}
+                  {isAuthenticated && getUserArea(user) === 'buyer' && <DeliveryCityPicker />}
                 </div>
                 <SearchForVegitable />
                 <div className='menu-right'>
@@ -69,7 +78,9 @@ const Header5 = ({ noStyle, isCategories }) => {
                 <div className='menu-right'>
                   <ul>
                     <li>
-                      {isAuthenticated ? (
+                      {leyendoSesion ? (
+                        <span className='header-session-pending' aria-hidden='true' />
+                      ) : isAuthenticated ? (
                         <Dropdown className='top-header-dropdown' isOpen={loginOpen} toggle={() => setLoginOpen(!loginOpen)}>
                           <DropdownToggle tag='a' href='#javascript' className='nav-link menu-title' style={{ cursor: 'pointer' }}>
                             <span>{user?.name}</span>
@@ -82,13 +93,22 @@ const Header5 = ({ noStyle, isCategories }) => {
                             {getAccountPath(user) && (
                               <DropdownItem href={getAccountPath(user)}>{getAccountLabel(user)}</DropdownItem>
                             )}
+                            {/* Los datos y la contraseña de quien entra: son de
+                                la persona y no de la empresa, por eso van aqui y
+                                no en el menu de la cuenta. */}
+                            {getAccountPath(user) && (
+                              <DropdownItem href={`${getAccountPath(user)}/profile`}>Perfil y seguridad</DropdownItem>
+                            )}
                             <DropdownItem onClick={handleLogout}>Cerrar sesión</DropdownItem>
                           </DropdownMenu>
                         </Dropdown>
                       ) : (
-                        <a className='nav-link menu-title' style={{ cursor: 'pointer' }} onClick={() => dispatch(LOGINMODAL())}>
-                          <span>Iniciar Sesión</span>
-                        </a>
+                        /* Un boton y no un enlace de menu: entre Inicio,
+                           Productos y Blog se leia como una seccion mas, y no
+                           como la accion de entrar. */
+                        <button type='button' className='btn btn-solid-default header-login' onClick={() => dispatch(LOGINMODAL())}>
+                          Iniciar sesión
+                        </button>
                       )}
                     </li>
                   </ul>

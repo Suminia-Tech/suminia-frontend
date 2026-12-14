@@ -1,10 +1,5 @@
 'use client';
 
-import { Plus, X } from 'react-feather';
-
-import { resolvePlace } from '@/shared/lib/colombia';
-import { CitySelect, DepartmentSelect } from '@/shared/ui';
-
 import {
   DELIVERY_KIND_OPTIONS,
   emptyDelivery,
@@ -13,7 +8,6 @@ import {
   type DeliveryKind,
   type DeliveryValues,
 } from '../../lib/deliveryTime';
-import type { SupplierDeliveryTime } from '../../model/organization.types';
 
 interface DeliveryTimeInputProps {
   id: string;
@@ -81,119 +75,6 @@ export const DeliveryTimeInput = ({
       )}
       {(value.kind === 'fixed' || value.kind === 'range') && (
         <span className='font-light'>días hábiles</span>
-      )}
-    </div>
-  );
-};
-
-/* Un tiempo distinto del general en una ciudad. */
-export interface CityDeliveryValues {
-  department: string;
-  city: string;
-  delivery: DeliveryValues;
-}
-
-/* El tope que acepta el backend. */
-export const MAX_DELIVERY_CITIES = 50;
-
-export const toCityDeliveryValues = (
-  times: SupplierDeliveryTime[] | undefined,
-): CityDeliveryValues[] =>
-  (times ?? []).map((time) => ({
-    ...resolvePlace(time.city, time.department),
-    delivery: toDeliveryValues(time.daysMin, time.daysMax),
-  }));
-
-export const isCityDeliveryEmpty = (value: CityDeliveryValues): boolean =>
-  value.department === '' &&
-  value.city === '' &&
-  value.delivery.min === '' &&
-  value.delivery.max === '';
-
-/* De vuelta al contrato del backend. Las filas que se añadieron y nadie lleno
-   no viajan. */
-export const toDeliveryTimeRows = (values: CityDeliveryValues[]): SupplierDeliveryTime[] =>
-  values
-    .filter((value) => !isCityDeliveryEmpty(value))
-    .map((value) => {
-      const { min, max } = toDeliveryDays(value.delivery);
-      return {
-        city: value.city,
-        department: value.department,
-        daysMin: min ?? 0,
-        daysMax: max ?? 0,
-      };
-    });
-
-interface CityDeliveryTimesFieldsProps {
-  values: CityDeliveryValues[];
-  /* Por indice; el formulario los calcula al guardar. */
-  errors: Record<number, string>;
-  onChange: (values: CityDeliveryValues[]) => void;
-}
-
-/* Las ciudades donde entrega en un tiempo distinto del general: el mismo dia
-   en la suya y en cinco en la costa, por ejemplo. Empieza vacia: muchos
-   proveedores tienen un solo tiempo, y una fila en blanco pareceria algo que
-   falta. */
-export const CityDeliveryTimesFields = ({
-  values,
-  errors,
-  onChange,
-}: CityDeliveryTimesFieldsProps) => {
-  const setRow = (index: number, patch: Partial<CityDeliveryValues>) =>
-    onChange(values.map((value, i) => (i === index ? { ...value, ...patch } : value)));
-
-  return (
-    <div className='delivery-cities'>
-      {values.map((value, index) => (
-        <div className='delivery-city' key={index}>
-          <div className='delivery-city-row'>
-            <DepartmentSelect
-              className='form-control delivery-city-name'
-              aria-label='Departamento'
-              value={value.department}
-              onChange={(department) => setRow(index, { department, city: '' })}
-            />
-            <CitySelect
-              className='form-control delivery-city-name'
-              aria-label='Ciudad'
-              department={value.department}
-              value={value.city}
-              onChange={(city) => setRow(index, { city })}
-            />
-            <DeliveryTimeInput
-              id={`entrega-ciudad-${index}`}
-              value={value.delivery}
-              onChange={(delivery) => setRow(index, { delivery })}
-            />
-            <button
-              type='button'
-              className='btn btn-outline-secondary btn-sm'
-              aria-label='Quitar ciudad'
-              title='Quitar ciudad'
-              onClick={() => onChange(values.filter((_, i) => i !== index))}
-            >
-              <X size={15} />
-            </button>
-          </div>
-          {errors[index] && <small className='text-danger'>{errors[index]}</small>}
-        </div>
-      ))}
-
-      {values.length < MAX_DELIVERY_CITIES && (
-        <button
-          type='button'
-          className='btn btn-outline-secondary btn-sm btn-with-icon'
-          onClick={() =>
-            onChange([
-              ...values,
-              { department: '', city: '', delivery: { ...emptyDelivery(), kind: 'same-day' } },
-            ])
-          }
-        >
-          <Plus size={15} /> Añadir ciudad
-        </button>
       )}
     </div>
   );

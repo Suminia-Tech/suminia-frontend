@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle, ExternalLink, FileText } from 'react-feather';
+import { CheckCircle, Eye, FileText } from 'react-feather';
 import { toast } from 'react-toastify';
 import { useState } from 'react';
 
@@ -101,7 +101,7 @@ export const ProductDocumentsSection = ({ productId, documents }: ProductDocumen
                 disabled={abriendo === document.id}
                 onClick={() => abrir(document.id)}
               >
-                <ExternalLink size={14} /> Ver
+                <Eye size={14} /> Ver
               </button>
             )}
           </div>

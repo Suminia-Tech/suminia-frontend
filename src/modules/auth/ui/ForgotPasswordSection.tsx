@@ -12,8 +12,15 @@ import { useAppDispatch } from '@/store/hooks';
 import { useForgotPasswordMutation } from '../api/authApi';
 import { authLabels } from '../lib/labels';
 
-const ForgotPasswordSection = () => {
+interface ForgotPasswordSectionProps {
+  /* Lo que hace "Volver a iniciar sesión". En la pagina basta con abrir el
+     acceso; en el modal hay que cerrar antes este, que es una ruta. */
+  onLogin?: () => void;
+}
+
+const ForgotPasswordSection = ({ onLogin }: ForgotPasswordSectionProps) => {
   const dispatch = useAppDispatch();
+  const irAlAcceso = onLogin ?? (() => dispatch(LOGINMODAL()));
   const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
 
   const [email, setEmail] = useState('');
@@ -47,12 +54,12 @@ const ForgotPasswordSection = () => {
               Si <strong>{sentTo}</strong> corresponde a una cuenta, te enviamos un enlace para
               restablecer la contraseña.
             </p>
-            <p className='text-muted'>El enlace caduca en 2 horas y solo se puede usar una vez.</p>
+            <p className='text-muted'>El enlace enviado a tu correo caduca en 2 horas.</p>
             <p>
               <a
                 className='theme-color'
                 style={{ cursor: 'pointer' }}
-                onClick={() => dispatch(LOGINMODAL())}
+                onClick={irAlAcceso}
               >
                 {authLabels.backToLogin}
               </a>
@@ -100,7 +107,7 @@ const ForgotPasswordSection = () => {
             <a
               className='theme-color'
               style={{ cursor: 'pointer' }}
-              onClick={() => dispatch(LOGINMODAL())}
+              onClick={irAlAcceso}
             >
               {authLabels.backToLogin}
             </a>

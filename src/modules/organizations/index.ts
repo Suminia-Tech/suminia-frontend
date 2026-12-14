@@ -16,6 +16,9 @@ export { BuyerCompanyScreen } from './ui/buyer/MyCompanyScreen';
 export type { CompanySection } from './lib/companySections';
 export { DeliveryLocationsScreen } from './ui/common/DeliveryLocationsScreen';
 export { DeliveryLocationPicker } from './ui/common/DeliveryLocationPicker';
+/* La sede a la que se entregaria, para el catalogo. */
+export { DeliveryCityPicker } from './ui/buyer/DeliveryCityPicker';
+export { DeliveryLocationFilter } from './ui/buyer/DeliveryLocationFilter';
 
 export { default as organizationsReducer } from './model/organizationsSlice';
 

@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Plus, X } from 'react-feather';
 import { toast } from 'react-toastify';
 
-import { resolvePlace } from '@/shared/lib/colombia';
+import { citiesOf, resolvePlace } from '@/shared/lib/colombia';
+import { describeExclusions, describeZone } from '@/shared/lib/shippingTerms';
 import { isColombianMobile, isEmail } from '@/shared/lib/validators';
-import { CitySelect, DepartmentSelect, Panel } from '@/shared/ui';
+import { CitySelect, DepartmentSelect, MoneyInput, Panel } from '@/shared/ui';
 
 import { isListedBank, OTHER_BANKS, RECOMMENDED_BANKS } from '@/shared/lib/banks';
 import {
@@ -21,47 +23,62 @@ const TAB_TITLE: Record<CompanyTab, string> = {
   empresa: 'Datos generales',
   documentos: 'Documentos',
   contacto: 'Contactos',
-  condiciones: 'Condiciones y pagos',
+  condiciones: 'Condiciones comerciales',
+  logistica: 'Condiciones logísticas',
   perfil: 'Perfil y medio de pago',
 };
 import { avisoDe, SECTION, type Pending } from '../../lib/pendings';
-import { deliveryError as deliveryErrorOf, toDeliveryValues, type DeliveryValues } from '../../lib/deliveryTime';
+import {
+  emptyZone,
+  exclusionDepartments,
+  toCoverageValues,
+  toZoneTerms,
+  zoneErrors,
+  type CoverageKind,
+  type ZoneValues,
+} from '../../lib/zones';
+import { paymentTermsLocked } from '../../lib/paymentTerms';
 import { formatTaxId } from '../../lib/taxId';
 import type {
   ActivityLines,
   Organization,
+  Place,
   SupplierActivity,
   SupplierProductLine,
 } from '../../model/organization.types';
+import CreditLetterSlot from './CreditLetterSlot';
+import PaymentTermsSummary from './PaymentTermsSummary';
+import { CityPicker } from './PlacePicker';
+import ZonesFields from './ZonesFields';
 import BuyerProfileFields, {
   type BuyerProfileErrors,
   type BuyerProfileValues,
   validateBuyerProfile,
 } from './BuyerProfileFields';
-import {
-  CityDeliveryTimesFields,
-  DeliveryTimeInput,
-  isCityDeliveryEmpty,
-  toCityDeliveryValues,
-  type CityDeliveryValues,
-} from './DeliveryTimeFields';
-import {
-  CityShippingCostsFields,
-  isCityShippingEmpty,
-  toCityShippingValues,
-  type CityShippingValues,
-} from './ShippingCostFields';
 import SupplierWarehousesFields, {
   isWarehouseEmpty,
   toWarehouseValues,
   type WarehouseValues,
 } from './SupplierWarehousesFields';
-import ContactPeopleFields from './ContactPeopleFields';
+import ContactPeopleFields, { type ContactError } from './ContactPeopleFields';
 import SupplierContactsFields, {
   isContactEmpty,
   toContactsValues,
   type ContactValues,
 } from './SupplierContactsFields';
+
+const COVERAGE_OPTIONS: { value: Exclude<CoverageKind, ''>; label: string; help: string }[] = [
+  {
+    value: 'national',
+    label: 'Todo el país',
+    help: 'Defines unas condiciones generales y, si lo necesitas, condiciones distintas para departamentos o municipios.',
+  },
+  {
+    value: 'zones',
+    label: 'Zonas específicas',
+    help: 'Atiendes solo los departamentos o municipios que agregues, cada uno con sus condiciones.',
+  },
+];
 
 /* A donde se escribe para cambiar lo que no se edita desde el panel. */
 const SUPPORT_EMAIL = 'soporte@suminia.io';
@@ -69,6 +86,18 @@ const SUPPORT_EMAIL = 'soporte@suminia.io';
 /* El valor de "Otro" en la lista de bancos. No es un nombre que pueda tener
    un banco, para no confundirse con uno. */
 const OTHER_BANK = '__otro__';
+
+/* Un descuento por pronto pago tal como se escribe: texto, para distinguir
+   el campo en blanco del cero. */
+export interface EarlyPaymentDiscountValues {
+  rate: string;
+  days: string;
+}
+
+const emptyDiscount = (): EarlyPaymentDiscountValues => ({ rate: '', days: '' });
+
+/* Hasta cinco, como acepta el backend: mas escalas no las lee nadie. */
+const MAX_DISCOUNTS = 5;
 
 /* Formulario comun a proveedores y compradores: los campos salen de
    Organization, que es la tabla que ambos comparten en el backend.
@@ -91,20 +120,22 @@ export interface OrganizationFormValues {
   city: string;
   /* Solo lo manda el proveedor. Cadena vacia significa "sin minimo", que no es
      lo mismo que cero: cero seria exigir un minimo de nada. */
+  /* Si exige un minimo. Aparte del valor porque "No" y "aun sin escribir el
+     monto" se ven igual en el campo vacio. */
+  minOrder: 'yes' | 'no';
   minOrderValue: string;
-  /* El tiempo de entrega general, y las ciudades donde es otro. */
-  delivery: DeliveryValues;
-  deliveryTimes: CityDeliveryValues[];
-  /* El envio: gratis desde (vacio: no ofrece), su costo si no (vacio: no
-     cobra), y las ciudades donde cuesta distinto. */
-  freeShippingFrom: string;
-  shippingCost: string;
-  shippingCosts: CityShippingValues[];
-  /* El descuento por pronto pago: si lo ofrece, cuanto y en cuantos dias.
-     Vacio es "no lo ha dicho". */
+  /* La cobertura: todo el pais o unas zonas, cada zona con su tiempo de
+     entrega y su envio, y los municipios excluidos. */
+  coverage: CoverageKind;
+  zones: ZoneValues[];
+  coverageExclusions: Place[];
+  /* Los descuentos por pronto pago: si los ofrece y, para cada uno, cuanto
+     y en cuantos dias. Vacio es "no lo ha dicho". */
   earlyPayment: '' | 'yes' | 'no';
-  earlyPaymentRate: string;
-  earlyPaymentDays: string;
+  earlyPaymentDiscounts: EarlyPaymentDiscountValues[];
+  /* El cupo que el proveedor le otorga a Suminia, solo a credito. Vacio es
+     "sin registrar". */
+  supplierCreditLimit: string;
   /* La condicion de pago: de contado o a credito, y a credito el plazo en
      dias. Se pregunta asi, y no con un numero donde 0 era "de contado",
      porque un campo de dias en blanco salia en la orden de compra como "Por
@@ -153,14 +184,16 @@ type TextField = Exclude<
   | 'contacts'
   | 'customAreas'
   | 'warehouses'
-  | 'delivery'
-  | 'deliveryTimes'
-  | 'shippingCosts'
+  | 'coverage'
+  | 'zones'
   | 'orderEmails'
   | 'legalNature'
   | 'buyerActivity'
   | 'ipsSector'
   | 'earlyPayment'
+  | 'earlyPaymentDiscounts'
+  | 'minOrder'
+  | 'coverageExclusions'
   | 'electronicInvoicing'
 >;
 
@@ -192,23 +225,28 @@ const contactErrorsOf = (
   contacts: ContactValues[],
   /* Del proveedor: quien cubre un area obligatoria necesita celular. */
   celularObligatorio = false,
-): Record<number, string> => {
-  const errors: Record<number, string> = {};
+): Record<number, ContactError> => {
+  const errors: Record<number, ContactError> = {};
   contacts.forEach((contact, index) => {
     if (isContactEmpty(contact)) return;
     const sinArea = contact.areas.length === 0 && contact.customAreas.length === 0;
     if (sinArea || !contact.name.trim() || !contact.email.trim()) {
-      errors[index] = 'Para guardar este contacto faltan al menos un área, el nombre y el correo.';
+      errors[index] = {
+        message: 'Para guardar este contacto faltan al menos un área, el nombre y el correo.',
+      };
     } else if (!isEmail(contact.email.trim())) {
-      errors[index] = 'El correo no es válido.';
+      errors[index] = { message: 'El correo no es válido.', field: 'email' };
     } else if (
       celularObligatorio &&
       !contact.phone.trim() &&
       contact.areas.some((area) => !MULTI_CONTACT_AREAS.includes(area))
     ) {
-      errors[index] = 'Falta el celular: Suminia lo necesita para coordinar con cada área.';
+      errors[index] = { message: 'Ingresa un número de contacto.', field: 'phone' };
     } else if (contact.phone.trim() && !isColombianMobile(contact.phone)) {
-      errors[index] = 'El celular debe tener 10 dígitos y empezar por 3, por ejemplo 300 123 4567.';
+      errors[index] = {
+        message: 'El celular debe tener 10 dígitos y empezar por 3, por ejemplo 300 123 4567.',
+        field: 'phone',
+      };
     }
   });
   return errors;
@@ -222,27 +260,24 @@ const toValues = (organization: Organization): OrganizationFormValues => ({
   /* Una ciudad escrita a mano antes de la lista se lleva a ella si se
      reconoce; si no, queda por elegir. */
   ...resolvePlace(organization.city, organization.department),
+  minOrder: (organization.minOrderValue ?? 0) > 0 ? 'yes' : 'no',
   minOrderValue: organization.minOrderValue === null ? '' : String(organization.minOrderValue),
-  delivery: toDeliveryValues(organization.deliveryDaysMin, organization.deliveryDaysMax),
-  deliveryTimes: toCityDeliveryValues(organization.deliveryTimes),
-  freeShippingFrom:
-    organization.freeShippingFrom == null ? '' : String(organization.freeShippingFrom),
-  shippingCost: organization.shippingCost == null ? '' : String(organization.shippingCost),
-  shippingCosts: toCityShippingValues(organization.shippingCosts),
+  ...toCoverageValues(organization),
   earlyPayment:
     organization.offersEarlyPaymentDiscount == null
       ? ''
       : organization.offersEarlyPaymentDiscount
         ? 'yes'
         : 'no',
-  earlyPaymentRate:
-    organization.earlyPaymentDiscountRate == null
-      ? ''
-      : String(organization.earlyPaymentDiscountRate),
-  earlyPaymentDays:
-    organization.earlyPaymentDiscountDays == null
-      ? ''
-      : String(organization.earlyPaymentDiscountDays),
+  /* Siempre al menos una fila, para que haya donde escribir el primero. */
+  earlyPaymentDiscounts: organization.earlyPaymentDiscounts?.length
+    ? organization.earlyPaymentDiscounts.map(({ rate, days }) => ({
+        rate: String(rate),
+        days: String(days),
+      }))
+    : [emptyDiscount()],
+  supplierCreditLimit:
+    organization.supplierCreditLimit == null ? '' : String(organization.supplierCreditLimit),
   bankName: organization.bankName ?? '',
   bankAccountType: organization.bankAccountType ?? '',
   bankAccountNumber: organization.bankAccountNumber ?? '',
@@ -310,6 +345,15 @@ const OrganizationForm = ({
 }: OrganizationFormProps) => {
   const show = (target: CompanyTab) => tab === target;
 
+  /* Lo que falta de contactos se explica cuando ya hay alguno guardado. Con la
+     seccion sin empezar, el aviso aparecia antes de escribir nada y se leia
+     como un error; ahi basta con marcar el panel, que es lo que señala el
+     progreso del registro. */
+  const avisoContactos = avisoDe(pendientes, 'contacts');
+  const contactosEmpezados = (organization.contacts?.length ?? 0) > 0;
+  const contactsWarning = contactosEmpezados ? avisoContactos : undefined;
+  const contactsPending = Boolean(avisoContactos);
+
   /* El estado inicial se toma una sola vez. Para recoger los datos frescos tras
      guardar, quien renderiza este formulario le pasa una `key` que cambia con
      updatedAt: React lo remonta y vuelve a leer las props. Es preferible a
@@ -328,14 +372,53 @@ const OrganizationForm = ({
     () => Boolean(organization.bankName) && !isListedBank(organization.bankName ?? ''),
   );
 
-  const [contactErrors, setContactErrors] = useState<Record<number, string>>({});
+  const [contactErrors, setContactErrors] = useState<Record<number, ContactError>>({});
   const [orderEmailErrors, setOrderEmailErrors] = useState<Record<number, string>>({});
   const [warehouseErrors, setWarehouseErrors] = useState<Record<number, string>>({});
-  const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const [cityDeliveryErrors, setCityDeliveryErrors] = useState<Record<number, string>>({});
-  const [cityShippingErrors, setCityShippingErrors] = useState<Record<number, string>>({});
   const [earlyPaymentError, setEarlyPaymentError] = useState<string | null>(null);
+  const [minOrderError, setMinOrderError] = useState<string | null>(null);
+  const [zoneErrorsState, setZoneErrors] = useState<Record<number, string>>({});
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+
+  const nacional = values.coverage === 'national';
+  /* Los departamentos donde se pueden excluir municipios: con cobertura
+     nacional todos; por zonas, los que se cubren enteros. */
+  const departamentosExcluibles = exclusionDepartments(values.coverage, values.zones);
+  const zonasPrevia = toZoneTerms(values.zones);
+
+  /* Cambiar de nacional a zonas quita la zona del pais; al reves, la pone
+     primera. Las demas zonas se conservan: lo escrito no se pierde. */
+  const elegirCobertura = (coverage: CoverageKind) =>
+    setValues((current) => {
+      if (coverage === current.coverage) return current;
+      const sinPais =
+        current.coverage === 'national' ? current.zones.slice(1) : current.zones;
+      return {
+        ...current,
+        coverage,
+        zones: coverage === 'national' ? [emptyZone(), ...sinPais] : sinPais.length ? sinPais : [emptyZone()],
+      };
+    });
+
   const [paymentTermError, setPaymentTermError] = useState<string | null>(null);
+  const [creditLimitError, setCreditLimitError] = useState<string | null>(null);
+
+  /* Una vez guardadas, las condiciones de pago se leen y se solicita su
+     modificacion: no se editan desde aqui. */
+  const pagoBloqueado = paymentTermsLocked(organization);
+  const [showPaymentChange, setShowPaymentChange] = useState(false);
+
+  const cambiarDescuento =
+    (index: number, field: keyof EarlyPaymentDiscountValues) =>
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.target;
+      setValues((current) => ({
+        ...current,
+        earlyPaymentDiscounts: current.earlyPaymentDiscounts.map((d, i) =>
+          i === index ? { ...d, [field]: value } : d,
+        ),
+      }));
+    };
   const [activityLinesError, setActivityLinesError] = useState<string | null>(null);
 
   const handleChange =
@@ -420,48 +503,23 @@ const OrganizationForm = ({
       }
     });
 
-    const nextDeliveryError = deliveryErrorOf(values.delivery);
-
-    /* Cada ciudad, con su nombre y su tiempo, y una sola vez: con dos tiempos
-       para la misma, el comprador no sabria cual vale. La ciudad sale de la
-       lista, de modo que el par departamento y ciudad la identifica. */
-    const nextCityDeliveryErrors: Record<number, string> = {};
-    const seenCities = new Set<string>();
-    values.deliveryTimes.forEach((value, index) => {
-      if (isCityDeliveryEmpty(value)) return;
-      const key = value.city && `${value.department}|${value.city}`;
-      const error = !key ? 'Indica la ciudad.' : deliveryErrorOf(value.delivery);
-      if (error) {
-        nextCityDeliveryErrors[index] = error;
-      } else if (seenCities.has(key)) {
-        nextCityDeliveryErrors[index] = `${value.city} ya está en la lista.`;
-      }
-      seenCities.add(key);
-    });
-
-    /* Igual con el envio por ciudad: cada una con su costo, y una vez. */
-    const nextCityShippingErrors: Record<number, string> = {};
-    const seenShipping = new Set<string>();
-    values.shippingCosts.forEach((value, index) => {
-      if (isCityShippingEmpty(value)) return;
-      const key = value.city && `${value.department}|${value.city}`;
-      if (!key) {
-        nextCityShippingErrors[index] = 'Indica la ciudad.';
-      } else if (value.cost.trim() === '' || !(Number(value.cost) >= 0)) {
-        nextCityShippingErrors[index] = 'Indica el costo de envío.';
-      } else if (seenShipping.has(key)) {
-        nextCityShippingErrors[index] = `${value.city} ya está en la lista.`;
-      }
-      seenShipping.add(key);
-    });
+    /* Cada zona completa y una sola vez: con dos condiciones para el mismo
+       lugar, el comprador no sabria cual vale. */
+    const nextZoneErrors = zoneErrors(values.coverage, values.zones);
+    const nextCoverageError =
+      values.coverage === 'zones' && values.zones.length === 0
+        ? 'Añade al menos una zona.'
+        : null;
 
     const plazo = values.paymentCondition === 'credit' ? values.paymentTermDays.trim() : '';
     let nextPaymentTermError: string | null = null;
+    let nextCreditLimitError: string | null = null;
     /* Sin elegir no es un error al guardar: el formulario guarda todas las
        pestañas a la vez, y exigirla aqui impedia guardar los contactos de un
        proveedor que aun no la ha definido. Es requisito para aprobarlo, y lo
        dice el progreso del registro. */
     if (
+      !pagoBloqueado &&
       values.paymentCondition === 'credit' &&
       !(plazo !== '' && Number.isInteger(Number(plazo)) && Number(plazo) >= 1 && Number(plazo) <= 365)
     ) {
@@ -471,28 +529,54 @@ const OrganizationForm = ({
     /* Si ofrece pronto pago, el porcentaje y los dias son lo que lo define, y
        los dias tienen que caer antes del plazo neto: si no, no es pronto. */
     let nextEarlyPaymentError: string | null = null;
-    if (values.earlyPayment === 'yes') {
-      const tasa = Number(values.earlyPaymentRate);
-      const dias = Number(values.earlyPaymentDays);
+    /* Quien dice que si exige un minimo tiene que decir cuanto. */
+    const minimo = Number(values.minOrderValue);
+    const nextMinOrderError =
+      values.minOrder === 'yes' && !(values.minOrderValue.trim() !== '' && minimo > 0)
+        ? 'Indica el monto mínimo del pedido.'
+        : null;
+    /* Con las condiciones bloqueadas no se mandan, y no hay que validarlas. */
+    if (!pagoBloqueado && values.paymentCondition === 'credit') {
+      const cupo = values.supplierCreditLimit.trim();
+      if (cupo !== '' && !(Number(cupo) > 0)) {
+        nextCreditLimitError = 'El cupo de crédito debe ser un valor mayor que cero.';
+      }
+    }
+    if (!pagoBloqueado && values.earlyPayment === 'yes') {
+      const descuentos = values.earlyPaymentDiscounts;
+      const dias = descuentos.map((d) => Number(d.days));
       if (values.paymentCondition === 'cash') {
         nextEarlyPaymentError = 'El descuento por pronto pago aplica solo a la venta a crédito.';
-      } else if (!values.earlyPaymentRate.trim() || !(tasa > 0 && tasa <= 100)) {
-        nextEarlyPaymentError = 'Indica el porcentaje del descuento, entre 0 y 100.';
-      } else if (!values.earlyPaymentDays.trim() || !(Number.isInteger(dias) && dias >= 1)) {
-        nextEarlyPaymentError = 'Indica en cuántos días hay que pagar para tener el descuento.';
-      } else if (plazo !== '' && nextPaymentTermError === null && dias >= Number(plazo)) {
-        nextEarlyPaymentError = `Los días del pronto pago deben ser menos que el plazo neto (${plazo} días).`;
+      } else if (descuentos.length === 0) {
+        nextEarlyPaymentError = 'Registra al menos un descuento por pronto pago.';
+      } else if (
+        descuentos.some((d) => !d.rate.trim() || !(Number(d.rate) > 0 && Number(d.rate) <= 100))
+      ) {
+        nextEarlyPaymentError = 'Indica el porcentaje de cada descuento, entre 0 y 100.';
+      } else if (
+        descuentos.some((d) => !d.days.trim() || !(Number.isInteger(Number(d.days)) && Number(d.days) >= 1))
+      ) {
+        nextEarlyPaymentError = 'Indica en cuántos días hay que pagar para obtener cada descuento.';
+      } else if (new Set(dias).size !== dias.length) {
+        nextEarlyPaymentError = 'Hay dos descuentos con el mismo número de días.';
+      } else if (
+        plazo !== '' &&
+        nextPaymentTermError === null &&
+        dias.some((d) => d >= Number(plazo))
+      ) {
+        nextEarlyPaymentError = `Los días de cada descuento deben ser menos que el plazo del crédito (${plazo} días).`;
       }
     }
 
     setContactErrors(nextContactErrors);
     setOrderEmailErrors(nextOrderEmailErrors);
     setWarehouseErrors(nextWarehouseErrors);
-    setDeliveryError(nextDeliveryError);
-    setCityDeliveryErrors(nextCityDeliveryErrors);
-    setCityShippingErrors(nextCityShippingErrors);
+    setZoneErrors(nextZoneErrors);
     setEarlyPaymentError(nextEarlyPaymentError);
+    setMinOrderError(nextMinOrderError);
+    setCoverageError(nextCoverageError);
     setPaymentTermError(nextPaymentTermError);
+    setCreditLimitError(nextCreditLimitError);
     setActivityLinesError(nextActivityLinesError);
     if (Object.keys(nextWarehouseErrors).length > 0 || nextActivityLinesError !== null) {
       return 'empresa';
@@ -504,13 +588,15 @@ const OrganizationForm = ({
       return 'contacto';
     }
     if (
-      nextDeliveryError !== null ||
-      Object.keys(nextCityDeliveryErrors).length > 0 ||
-      Object.keys(nextCityShippingErrors).length > 0 ||
       nextPaymentTermError !== null ||
-      nextEarlyPaymentError !== null
+      nextCreditLimitError !== null ||
+      nextEarlyPaymentError !== null ||
+      nextMinOrderError !== null
     ) {
       return 'condiciones';
+    }
+    if (Object.keys(nextZoneErrors).length > 0 || nextCoverageError !== null) {
+      return 'logistica';
     }
     return null;
   };
@@ -819,7 +905,8 @@ const OrganizationForm = ({
           multiAreas={MULTI_CONTACT_AREAS}
           showPosition={false}
           description='Las personas de tu organización con las que Suminia coordina compras, pagos y entregas. Una misma persona puede encargarse de varias áreas, y puedes añadir todos los auxiliares de compras que tengas.'
-          warning={avisoDe(pendientes, 'contacts')}
+          warning={contactsWarning}
+          pending={contactsPending}
           contacts={values.contacts}
           customAreas={values.customAreas}
           onCustomAreasChange={(customAreas) =>
@@ -950,7 +1037,8 @@ const OrganizationForm = ({
 
           {show('contacto') && (
           <SupplierContactsFields
-            contactsWarning={avisoDe(pendientes, 'contacts')}
+            contactsWarning={contactsWarning}
+            contactsPending={contactsPending}
             orderEmailsWarning={avisoDe(pendientes, 'orderEmails')}
             contacts={values.contacts}
             customAreas={values.customAreas}
@@ -969,122 +1057,118 @@ const OrganizationForm = ({
 
           {show('condiciones') && (
           <>
-          {/* "Politicas" y no "condiciones": es como se dice en el sector. Y
-              "monto" porque es un valor en pesos, no un numero de unidades. */}
+          {/* Un panel por asunto en lugar de uno solo con todo: era una lista
+              larga en la que no se veia donde empezaba cada cosa. Lo logistico
+              va en su propia pestaña: no se mezcla con el pago. */}
           <Panel
-            warning={avisoDe(pendientes, 'paymentTerms')}
-            title='Políticas comerciales'
-            description='Lo que exiges para despachar un pedido.'
+            title='Monto mínimo de pedido'
+            description='Define el valor mínimo requerido para atender una orden de compra de Suminia, antes de IVA y costos de envío.'
           >
             <div className='form-grid'>
-              <div>
-                <label className='form-label' htmlFor='empresa-minimo'>Monto mínimo</label>
-                <input
-                  id='empresa-minimo'
-                  type='number'
-                  min={0}
-                  step={1000}
-                  className='form-control'
-                  placeholder='Sin mínimo'
-                  value={values.minOrderValue}
-                  onChange={handleChange('minOrderValue')}
-                />
-                <small className='font-light'>
-                  El valor mínimo en pesos que despachas por pedido, sumado antes de IVA. Déjalo
-                  vacío si no exiges mínimo. Es distinto de la cantidad mínima de cada presentación, que
-                  se fija en el producto.
-                </small>
-              </div>
-              {/* Ocupa el ancho entero: debajo del general van las ciudades,
-                  y cada una lleva su propio selector. */}
-              <div className='form-grid-full'>
-                <label className='form-label' htmlFor='empresa-entrega'>
-                  Tiempo de entrega
-                </label>
-                <DeliveryTimeInput
-                  id='empresa-entrega'
-                  value={values.delivery}
-                  onChange={(delivery) => setValues((current) => ({ ...current, delivery }))}
-                />
-                <small className='font-light'>
-                  Cuánto tardas en entregar un pedido confirmado. Puede ser el mismo día, un
-                  número de días o un rango. El comprador verá este tiempo en cada producto tuyo.
-                </small>
-                {deliveryError && <small className='text-danger'>{deliveryError}</small>}
+              <fieldset className='form-grid-full'>
+                <legend className='form-label'>¿Tu empresa establece un monto mínimo de pedido?</legend>
+                <div className='yes-no'>
+                  {(
+                    [
+                      { value: 'yes', label: 'Sí' },
+                      { value: 'no', label: 'No' },
+                    ] as const
+                  ).map((option) => (
+                    <div className='form-check' key={option.value}>
+                      <input
+                        id={`monto-minimo-${option.value}`}
+                        type='radio'
+                        name='monto-minimo'
+                        className='form-check-input'
+                        checked={values.minOrder === option.value}
+                        onChange={() =>
+                          setValues((current) => ({ ...current, minOrder: option.value }))
+                        }
+                      />
+                      <label className='form-check-label' htmlFor={`monto-minimo-${option.value}`}>
+                        {option.label}
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+              {values.minOrder === 'yes' && (
+                <div>
+                  <label className='form-label' htmlFor='empresa-minimo'>
+                    Monto mínimo (COP)
+                  </label>
+                  <MoneyInput
+                    id='empresa-minimo'
+                    placeholder='100000'
+                    value={values.minOrderValue}
+                    onChange={(minOrderValue) => setValues((current) => ({ ...current, minOrderValue }))}
+                  />
+                  <small className='font-light'>
+                    Es distinto de la cantidad mínima de cada presentación, que se define en el
+                    producto.
+                  </small>
+                  {minOrderError && <small className='text-danger'>{minOrderError}</small>}
+                </div>
+              )}
+            </div>
+          </Panel>
 
-                <span className='form-label d-block mt-3'>Tiempos por ciudad</span>
-                <small className='font-light d-block mb-2'>
-                  Si en alguna ciudad entregas en un tiempo distinto, añádela. En las demás vale
-                  el tiempo de arriba.
-                </small>
-                <CityDeliveryTimesFields
-                  values={values.deliveryTimes}
-                  errors={cityDeliveryErrors}
-                  onChange={(deliveryTimes) =>
-                    setValues((current) => ({ ...current, deliveryTimes }))
-                  }
-                />
-              </div>
-
-              {/* El envio lo pone el proveedor: Suminia lo cobra con el pedido y
-                  se lo pasa entero. */}
-              <div>
-                <label className='form-label' htmlFor='empresa-envio-gratis'>
-                  Envío gratis desde
-                </label>
-                <input
-                  id='empresa-envio-gratis'
-                  type='number'
-                  min={0}
-                  step={1000}
-                  className='form-control'
-                  placeholder='No ofrezco envío gratis'
-                  value={values.freeShippingFrom}
-                  onChange={handleChange('freeShippingFrom')}
-                />
-                <small className='font-light'>
-                  El monto del pedido, antes de IVA, desde el que no cobras envío. Déjalo vacío si
-                  no ofreces envío gratis.
-                </small>
-              </div>
-              <div>
-                <label className='form-label' htmlFor='empresa-envio'>
-                  Costo de envío
-                </label>
-                <input
-                  id='empresa-envio'
-                  type='number'
-                  min={0}
-                  step={1000}
-                  className='form-control'
-                  placeholder='No cobro envío'
-                  value={values.shippingCost}
-                  onChange={handleChange('shippingCost')}
-                />
-                <small className='font-light'>
-                  Lo que cobras por despachar un pedido que no llega al envío gratis, IVA incluido.
-                  Déjalo vacío si no cobras envío.
-                </small>
-              </div>
-              <div className='form-grid-full'>
-                <span className='form-label d-block'>Costos de envío por ciudad</span>
-                <small className='font-light d-block mb-2'>
-                  Si a alguna ciudad el envío te cuesta distinto, añádela con su costo. En las
-                  demás vale el de arriba, y el envío gratis aplica en todas.
-                </small>
-                <CityShippingCostsFields
-                  values={values.shippingCosts}
-                  errors={cityShippingErrors}
-                  onChange={(shippingCosts) =>
-                    setValues((current) => ({ ...current, shippingCosts }))
-                  }
-                />
-              </div>
-
+          <Panel
+            warning={pagoBloqueado ? undefined : avisoDe(pendientes, 'paymentTerms')}
+            title='Condiciones de pago'
+            description={
+              pagoBloqueado
+                ? 'Condiciones registradas. Para modificarlas, solicita el cambio a Suminia.'
+                : 'El plazo con el que recibes el pago de cada orden de compra y los descuentos que ofreces por pagar antes. Una vez guardadas, solo Suminia puede modificarlas.'
+            }
+            aside={
+              pagoBloqueado && (
+                <button
+                  type='button'
+                  className='btn btn-outline-secondary btn-sm'
+                  aria-expanded={showPaymentChange}
+                  onClick={() => setShowPaymentChange((current) => !current)}
+                >
+                  Solicitar modificación de condiciones de pago
+                </button>
+              )
+            }
+          >
+            {/* Bloqueadas se leen: pesan en las finanzas de Suminia, y el cambio
+                pasa por su equipo, igual que el de la información legal. */}
+            {pagoBloqueado ? (
+              <>
+                {showPaymentChange && (
+                  <div className='alert alert-info'>
+                    Escribe un correo a{' '}
+                    <a
+                      href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Modificación de condiciones de pago - NIT ${formatTaxId(organization.taxId)}`)}`}
+                    >
+                      {SUPPORT_EMAIL}
+                    </a>{' '}
+                    indicando las condiciones que deseas modificar y, si aplica, el documento que
+                    las respalde. Nuestro equipo realizará la revisión y te informará el resultado.
+                  </div>
+                )}
+                <ul className='data-list'>
+                  <PaymentTermsSummary organization={organization} />
+                </ul>
+                {(organization.paymentTermDays ?? 0) > 0 && (
+                  <div className='document-slots mt-3'>
+                    <CreditLetterSlot
+                      organizationId={organization.id}
+                      documents={organization.documents ?? []}
+                      editable
+                    />
+                  </div>
+                )}
+              </>
+            ) : (
+            <div className='form-grid'>
               {/* Va antes del pronto pago porque este se entiende contra el:
                   "2 % si paga en 15 días" dice algo solo si el plazo es 30. */}
               <fieldset className='form-grid-full'>
-                <legend className='form-label'>Condición de pago</legend>
+                <legend className='form-label'>Modalidad de pago</legend>
                 <small className='font-light d-block mb-2'>
                   Aparece en cada orden de compra que te emite Suminia.
                 </small>
@@ -1117,28 +1201,56 @@ const OrganizationForm = ({
                 )}
               </fieldset>
 
-              {/* El plazo solo a credito: de contado no hay plazo que pedir. */}
+              {/* El plazo y el cupo solo a credito: de contado no hay plazo ni
+                  cupo que pedir. */}
               {values.paymentCondition === 'credit' && (
-                <div>
-                  <label className='form-label' htmlFor='empresa-plazo-neto'>
-                    Plazo del crédito
-                  </label>
-                  <div className='delivery-days'>
-                    <input
-                      id='empresa-plazo-neto'
-                      type='number'
-                      min={1}
-                      max={365}
-                      className='form-control'
-                      placeholder='30'
-                      value={values.paymentTermDays}
-                      onChange={handleChange('paymentTermDays')}
-                    />
-                    <span className='font-light'>días</span>
+                <>
+                  <div>
+                    <label className='form-label' htmlFor='empresa-plazo-neto'>
+                      Plazo del crédito
+                    </label>
+                    <div className='delivery-days'>
+                      <input
+                        id='empresa-plazo-neto'
+                        type='number'
+                        min={1}
+                        max={365}
+                        className='form-control'
+                        placeholder='30'
+                        value={values.paymentTermDays}
+                        onChange={handleChange('paymentTermDays')}
+                      />
+                      <span className='font-light'>días</span>
+                    </div>
+                    <small className='font-light'>Contados desde la fecha de la factura.</small>
+                    {paymentTermError && <small className='text-danger'>{paymentTermError}</small>}
                   </div>
-                  <small className='font-light'>Contados desde la fecha de la factura.</small>
-                  {paymentTermError && <small className='text-danger'>{paymentTermError}</small>}
-                </div>
+                  <div>
+                    <label className='form-label' htmlFor='empresa-cupo'>
+                      Cupo de crédito (COP)
+                    </label>
+                    <MoneyInput
+                      id='empresa-cupo'
+                      placeholder='50000000'
+                      value={values.supplierCreditLimit}
+                      onChange={(supplierCreditLimit) =>
+                        setValues((current) => ({ ...current, supplierCreditLimit }))
+                      }
+                    />
+                    <small className='font-light'>
+                      Valor máximo que tu empresa otorga a Suminia en órdenes de compra pendientes
+                      de pago.
+                    </small>
+                    {creditLimitError && <small className='text-danger'>{creditLimitError}</small>}
+                  </div>
+                  <div className='document-slots form-grid-full'>
+                    <CreditLetterSlot
+                      organizationId={organization.id}
+                      documents={organization.documents ?? []}
+                      editable
+                    />
+                  </div>
+                </>
               )}
 
               <fieldset className='form-grid-full'>
@@ -1169,54 +1281,82 @@ const OrganizationForm = ({
                 </div>
               </fieldset>
 
-              {/* El porcentaje y los dias solo si lo ofrece: a quien dice que
-                  no, no se le pregunta cuanto. */}
+              {/* Un descuento por escala: "2 % si paga dentro de 15 días" y
+                  "1 % si paga dentro de 30 días". Cada fila se lee como la
+                  frase que vera el comprador. */}
               {values.earlyPayment === 'yes' && (
-                <>
-                  <div>
-                    <label className='form-label' htmlFor='pronto-pago-porcentaje'>
-                      Descuento (%)
-                    </label>
-                    <input
-                      id='pronto-pago-porcentaje'
-                      type='number'
-                      min={0}
-                      max={100}
-                      step={0.5}
-                      className='form-control'
-                      placeholder='2'
-                      value={values.earlyPaymentRate}
-                      onChange={handleChange('earlyPaymentRate')}
-                    />
-                  </div>
-                  <div>
-                    <label className='form-label' htmlFor='pronto-pago-dias'>
-                      Si paga dentro de (días)
-                    </label>
-                    <input
-                      id='pronto-pago-dias'
-                      type='number'
-                      min={1}
-                      max={365}
-                      className='form-control'
-                      placeholder='15'
-                      value={values.earlyPaymentDays}
-                      onChange={handleChange('earlyPaymentDays')}
-                    />
-                  </div>
-                  {earlyPaymentError && (
-                    <small className='text-danger form-grid-full'>{earlyPaymentError}</small>
+                <div className='discount-list form-grid-full'>
+                  {values.earlyPaymentDiscounts.map((discount, index) => (
+                    <div className='discount-row' key={index}>
+                      <input
+                        type='number'
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        className='form-control'
+                        aria-label={`Porcentaje del descuento ${index + 1}`}
+                        placeholder='2'
+                        value={discount.rate}
+                        onChange={cambiarDescuento(index, 'rate')}
+                      />
+                      <span className='font-light'>% si paga dentro de</span>
+                      <input
+                        type='number'
+                        min={1}
+                        max={365}
+                        className='form-control'
+                        aria-label={`Días del descuento ${index + 1}`}
+                        placeholder='15'
+                        value={discount.days}
+                        onChange={cambiarDescuento(index, 'days')}
+                      />
+                      <span className='font-light'>días</span>
+                      {values.earlyPaymentDiscounts.length > 1 && (
+                        <button
+                          type='button'
+                          className='btn btn-outline-secondary btn-sm'
+                          aria-label='Quitar descuento'
+                          title='Quitar descuento'
+                          onClick={() =>
+                            setValues((current) => ({
+                              ...current,
+                              earlyPaymentDiscounts: current.earlyPaymentDiscounts.filter(
+                                (_, i) => i !== index,
+                              ),
+                            }))
+                          }
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {values.earlyPaymentDiscounts.length < MAX_DISCOUNTS && (
+                    <button
+                      type='button'
+                      className='btn btn-outline-secondary btn-sm btn-with-icon'
+                      onClick={() =>
+                        setValues((current) => ({
+                          ...current,
+                          earlyPaymentDiscounts: [...current.earlyPaymentDiscounts, emptyDiscount()],
+                        }))
+                      }
+                    >
+                      <Plus size={15} /> Añadir descuento
+                    </button>
                   )}
-                </>
+                  {earlyPaymentError && <small className='text-danger'>{earlyPaymentError}</small>}
+                </div>
               )}
             </div>
+            )}
           </Panel>
 
           <Panel
             id={SECTION.bank}
             warning={avisoDe(pendientes, 'bank')}
-            title='Cuenta para recibir pagos'
-            description='A dónde Suminia te consigna lo que corresponde a tus facturas.'
+            title='Información bancaria'
+            description='Registra la cuenta bancaria en la que recibirás los pagos de Suminia.'
           >
             <div className='form-grid'>
               <div>
@@ -1338,6 +1478,100 @@ const OrganizationForm = ({
               </div>
             </div>
           </Panel>
+          </>
+          )}
+
+          {show('logistica') && (
+          <>
+          {/* La cobertura primero, y dentro de ella las condiciones: cada zona
+              que se atiende lleva su tiempo de entrega y su costo de envio. El
+              tiempo y el envio no se configuran sueltos, porque no existen sin
+              un destino al que aplicar. */}
+          <Panel
+            id={SECTION.coverage}
+            warning={avisoDe(pendientes, 'coverage')}
+            title='Cobertura de distribución'
+            description='Define los destinos que atiendes y, para cada uno, el tiempo de entrega y el costo de envío.'
+          >
+            <div className='form-grid'>
+              <fieldset className='form-grid-full'>
+                <legend className='visually-hidden'>Cobertura de distribución</legend>
+                <div className='option-list'>
+                  {COVERAGE_OPTIONS.map((option) => (
+                    <div className='form-check' key={option.value}>
+                      <input
+                        id={`cobertura-${option.value}`}
+                        type='radio'
+                        name='cobertura'
+                        className='form-check-input'
+                        checked={values.coverage === option.value}
+                        onChange={() => elegirCobertura(option.value)}
+                      />
+                      <label className='form-check-label' htmlFor={`cobertura-${option.value}`}>
+                        {option.label}
+                        <small className='font-light d-block'>{option.help}</small>
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+
+              {values.coverage !== '' && (
+                <>
+                  <ZonesFields
+                    zones={values.zones}
+                    errors={zoneErrorsState}
+                    national={nacional}
+                    onChange={(zones) => setValues((current) => ({ ...current, zones }))}
+                  />
+                  {coverageError && (
+                    <small className='text-danger form-grid-full'>{coverageError}</small>
+                  )}
+
+                  {(departamentosExcluibles === null || departamentosExcluibles.length > 0) && (
+                    <div className='form-grid-full'>
+                      <CityPicker
+                        id='cobertura-excluido'
+                        label='Municipios excluidos (opcional)'
+                        help={
+                          nacional
+                            ? 'Municipios en los que no realizas entregas. No recibirás órdenes de compra con destino a ellos.'
+                            : 'Municipios de los departamentos que atiendes en los que no realizas entregas.'
+                        }
+                        options={
+                          departamentosExcluibles === null
+                            ? undefined
+                            : { departments: departamentosExcluibles, cities: citiesOf }
+                        }
+                        values={values.coverageExclusions}
+                        onChange={(coverageExclusions) =>
+                          setValues((current) => ({ ...current, coverageExclusions }))
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* El proveedor ve lo que leera el comprador, con las mismas
+                      palabras de la ficha del producto. */}
+                  {zonasPrevia.length > 0 && (
+                    <div className='buyer-preview form-grid-full'>
+                      <span className='buyer-preview-label'>Así lo verá el comprador</span>
+                      {zonasPrevia.map((zone, index) => (
+                        <p key={index}>{describeZone(zone)}</p>
+                      ))}
+                      {describeExclusions(values.coverageExclusions) && (
+                        <p className='font-light'>{describeExclusions(values.coverageExclusions)}</p>
+                      )}
+                      {!nacional && (
+                        <p className='font-light'>Sin entrega en los demás destinos.</p>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </Panel>
+
           </>
           )}
         </>

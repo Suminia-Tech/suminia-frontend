@@ -30,15 +30,23 @@ import type { ProductCategory, ProductType } from '../../model/product.types';
 
 interface Draft {
   name: string;
+  description: string;
   slug: string;
   position: string;
   productType: ProductType;
 }
 
-const EMPTY: Draft = { name: '', slug: '', position: '', productType: 'HOSPITAL_SUPPLY' };
+const EMPTY: Draft = {
+  name: '',
+  description: '',
+  slug: '',
+  position: '',
+  productType: 'HOSPITAL_SUPPLY',
+};
 
 const toDraft = (category: ProductCategory): Draft => ({
   name: category.name,
+  description: category.description ?? '',
   slug: category.slug,
   position: String(category.position),
   productType: category.productType,
@@ -97,6 +105,8 @@ export const CategoriesScreen = () => {
           id: editingId,
           data: {
             name: draft.name.trim(),
+            /* Vacia se manda vacia: es como se quita. */
+            description: draft.description.trim(),
             slug: draft.slug.trim() || undefined,
             position: draft.position ? Number(draft.position) : undefined,
             productType: draft.productType,
@@ -106,6 +116,7 @@ export const CategoriesScreen = () => {
       } else {
         await createCategory({
           name: draft.name.trim(),
+          description: draft.description.trim() || undefined,
           /* Vacio significa "derivalo del nombre", que es lo habitual. */
           slug: draft.slug.trim() || undefined,
           position: draft.position ? Number(draft.position) : undefined,
@@ -152,6 +163,16 @@ export const CategoriesScreen = () => {
           autoFocus
         />
         {errors.name && <small className='text-danger'>{errors.name}</small>}
+        {/* Lo que reune, para quien compra y para quien elige donde publicar. */}
+        <input
+          type='text'
+          className='form-control mt-2'
+          placeholder='Descripción: jeringas, catéteres, guantes'
+          maxLength={200}
+          value={draft.description}
+          onChange={(event) => set('description')(event.target.value)}
+        />
+        {errors.description && <small className='text-danger'>{errors.description}</small>}
       </td>
       <td>
         <input
@@ -163,8 +184,8 @@ export const CategoriesScreen = () => {
         />
         {errors.slug && <small className='text-danger'>{errors.slug}</small>}
       </td>
-      {/* Lo que se le pide a un producto de esta categoria. El proveedor
-          solo elige la categoria: el tipo regulatorio sale de aqui. */}
+      {/* La clasificacion sanitaria que se propone a un producto nuevo de esta
+          categoria. El proveedor la puede cambiar: el tipo es del producto. */}
       <td>
         <select
           className='form-control'
@@ -240,8 +261,8 @@ export const CategoriesScreen = () => {
                   <tr>
                     <th>Nombre</th>
                     <th>Identificador</th>
-                    <th title='Lo que se le pide a un producto de esta categoría'>
-                      Requisitos
+                    <th title='La que se propone a un producto nuevo de esta categoría'>
+                      Clasificación sanitaria sugerida
                     </th>
                     <th className='num'>Orden</th>
                     <th className='num'>Productos</th>
@@ -262,6 +283,9 @@ export const CategoriesScreen = () => {
                       <tr key={category.id}>
                         <td>
                           <strong>{category.name}</strong>
+                          {category.description && (
+                            <small className='font-light d-block'>{category.description}</small>
+                          )}
                         </td>
                         <td className='font-light'>
                           <code>{category.slug}</code>

@@ -29,5 +29,13 @@ export interface SidebarItem {
    titulo del grupo lo resuelve sin gastar un clic. */
 export interface SidebarGroup {
   label: string;
+  /* El grupo se abre y se cierra como una fila mas del menu, y como tal
+     lleva su icono. Es tambien lo unico que distingue un grupo de otro sin
+     leer: con los grupos cerrados no se ve ninguna entrada. */
+  icon: Icon;
+  /* Abierto al entrar. Lo que se mira a diario empieza abierto; el resto,
+     cerrado, para que el menu no sea una columna larga. El grupo de la
+     pantalla actual se abre siempre, lo diga o no. */
+  defaultOpen?: boolean;
   items: SidebarItem[];
 }

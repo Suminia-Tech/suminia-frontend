@@ -6,6 +6,7 @@ import { DollarSign } from 'react-feather';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { formatDate } from '@/shared/lib/dates';
+import { canOperate } from '@/shared/lib/organizationAccess';
 import { Pagination, SkeletonRows } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
@@ -24,14 +25,27 @@ const ESTADOS = [
    proveedor ve las suyas y el personal de Suminia todas: el backend decide. */
 export const PayoutsList = ({ basePath, side }: { basePath: string; side: 'staff' | 'supplier' }) => {
   const hydrated = useAppSelector((state) => state.auth.hydrated);
+  /* Una empresa sin aprobar no tiene liquidaciones, y el backend responde
+     403: se dice por que, en lugar de mostrar el error. */
+  const organizationStatus = useAppSelector((state) => state.auth.user?.organizationStatus);
+  const sinAprobar = side === 'supplier' && !canOperate(organizationStatus);
   const [status, setStatus] = useState<'' | 'PENDING' | 'PAID'>('');
   const [page, setPage] = useState(1);
   const { data, isLoading, isError, error } = useGetPayoutsQuery(
     { page, limit: PAGE_SIZE, ...(status ? { status } : {}) },
-    { skip: !hydrated },
+    { skip: !hydrated || sinAprobar },
   );
 
   if (!hydrated || isLoading) return <SkeletonRows rows={4} />;
+  if (sinAprobar) {
+    return (
+      <div className='alert alert-warning'>
+        {organizationStatus === 'PENDING'
+          ? 'Tu empresa está pendiente de aprobación. Las liquidaciones estarán disponibles cuando el equipo de Suminia la apruebe.'
+          : 'Tu empresa no está habilitada para operar en Suminia. Para más información, escribe a soporte@suminia.io.'}
+      </div>
+    );
+  }
   if (isError) {
     return (
       <div className='alert alert-danger'>

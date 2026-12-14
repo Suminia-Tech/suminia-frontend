@@ -46,8 +46,9 @@ export const useOrganizationDocuments = (
     () =>
       kind === 'supplier'
         ? {
-            requestUpload: async (contentType: string) =>
-              (await supplierUpload({ supplierId: organizationId, contentType }).unwrap()).data,
+            requestUpload: async (contentType: string, type: OrganizationDocumentType) =>
+              (await supplierUpload({ supplierId: organizationId, contentType, type }).unwrap())
+                .data,
             confirm: (type: OrganizationDocumentType, storageKey: string, filename: string) =>
               supplierConfirm({
                 supplierId: organizationId,
@@ -57,8 +58,8 @@ export const useOrganizationDocuments = (
               (await supplierUrl({ supplierId: organizationId, documentId }).unwrap()).data.url,
           }
         : {
-            requestUpload: async (contentType: string) =>
-              (await buyerUpload({ organizationId, contentType }).unwrap()).data,
+            requestUpload: async (contentType: string, type: OrganizationDocumentType) =>
+              (await buyerUpload({ organizationId, contentType, type }).unwrap()).data,
             confirm: (type: OrganizationDocumentType, storageKey: string, filename: string) =>
               buyerConfirm({ organizationId, data: { type, storageKey, filename } }).unwrap(),
             getUrl: async (documentId: string) =>

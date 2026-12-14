@@ -1,14 +1,19 @@
+'use client';
+
 import Link from 'next/link';
 import type { ComponentType } from 'react';
-import { Image as ImageIcon } from 'react-feather';
+import { Clock, Image as ImageIcon, Truck } from 'react-feather';
+
+import { usePricesWithTax } from '@/shared/hooks/useStorePreferences';
 
 import {
   featuredPresentation,
   formatPrice,
+  cardShipping,
   getPrimaryImage,
-  saleUnitText,
   unitPriceText,
 } from '../../lib/productLabels';
+import { priceWithTax, taxLabel, taxRate } from '../../lib/tax';
 import type { Product } from '../../model/product.types';
 import type { BuyableFormatProps } from '../public/PublicProductScreen';
 import { Price } from './Price';
@@ -38,6 +43,15 @@ interface ProductCardProps {
   /** El boton de agregar al carrito, que pone el modulo del carrito: este
       modulo no puede importarlo. Lo pasa la pagina. */
   CardAction?: ComponentType<BuyableFormatProps>;
+  /** Si el producto suma al envio gratuito de un envio del carrito. Lo pone
+      orders, que es quien sabe del envio; lo pasa la pagina. */
+  CardNote?: ComponentType<ShipmentNoteProps>;
+}
+
+export interface ShipmentNoteProps {
+  shipmentKey: string;
+  /** Lo que suma agregarlo en la cantidad minima, antes de IVA. */
+  amount: number;
 }
 
 const principiosResumen = (product: Product): string | null => {
@@ -53,14 +67,23 @@ const principiosResumen = (product: Product): string | null => {
     .join(' + ');
 };
 
-export const ProductCard = ({ product, href, CardAction }: ProductCardProps) => {
+export const ProductCard = ({ product, href, CardAction, CardNote }: ProductCardProps) => {
   const image = getPrimaryImage(product);
   const principios = principiosResumen(product);
   const formatos = product.presentations.length;
   /* El precio de una presentacion concreta, y debajo su equivalente por
      unidad: el rango "$9.600 – $28.000" no decia cuanto cuesta cada cosa. */
   const destacada = featuredPresentation(product);
-  const precio = destacada?.price ?? null;
+  /* Con IVA o sin el, como lo eligio quien compra en el catalogo. Sin IVA por
+     omision. Solo cambia lo que se lee: el carrito y la orden siguen igual. */
+  const conIva = usePricesWithTax();
+  const gravado = taxRate(product.taxCategory) > 0;
+  const base = destacada?.price ?? null;
+  const precio = base !== null && conIva ? priceWithTax(base, product.taxCategory) : base;
+  const notaIva = gravado ? (conIva ? 'IVA incluido' : '+ IVA') : taxLabel(product.taxCategory);
+  /* "$90.275 / caja": a que corresponde el precio. */
+  const empaque = destacada?.packaging.trim().toLocaleLowerCase('es') ?? '';
+  const envio = cardShipping(product);
 
   const card = (
     <Link href={href} className='catalog-card'>
@@ -83,6 +106,9 @@ export const ProductCard = ({ product, href, CardAction }: ProductCardProps) => 
       </div>
 
       <div className='catalog-card-body'>
+        {product.categoryName && (
+          <span className='catalog-card-category font-light'>{product.categoryName}</span>
+        )}
         <h5>{product.name}</h5>
 
         {/* Para un medicamento, esto pesa mas que el nombre comercial: es como
@@ -90,17 +116,26 @@ export const ProductCard = ({ product, href, CardAction }: ProductCardProps) => 
         {principios && <p className='catalog-card-principios'>{principios}</p>}
 
         <p className='font-light catalog-card-supplier'>
-          {product.referenceCode}
+          {[product.brand, `Ref. ${product.referenceCode}`].filter(Boolean).join(' · ')}
         </p>
 
         <div className='catalog-card-foot'>
+          {destacada && (
+            <span className='catalog-card-presentation'>{destacada.name}</span>
+          )}
           <strong>
             {precio !== null && destacada ? (
-              formatPrice(precio, destacada.currency)
+              <>
+                {formatPrice(precio, destacada.currency)}
+                {empaque && <small className='font-light'> / {empaque}</small>}
+              </>
             ) : (
               <Price value={null} />
             )}
           </strong>
+          {precio !== null && (
+            <span className='catalog-card-tax font-light'>{notaIva}</span>
+          )}
           {destacada &&
             unitPriceText(precio, destacada.contentQuantity, destacada.contentUnit) && (
               <span className='catalog-card-unit font-light'>
@@ -112,14 +147,12 @@ export const ProductCard = ({ product, href, CardAction }: ProductCardProps) => 
                 )}
               </span>
             )}
-          {destacada && saleUnitText(destacada) && (
-            <span className='catalog-card-sale-unit'>{saleUnitText(destacada)}</span>
+          {/* Solo cuando hay para elegir: "1 presentación" no decia nada. */}
+          {formatos > 1 && (
+            <span className='catalog-card-meta font-light'>
+              {formatos} presentaciones disponibles
+            </span>
           )}
-
-          <span className='catalog-card-meta font-light'>
-            {formatos === 1 ? '1 presentación' : `${formatos} presentaciones`}
-            {product.categoryName ? ` · ${product.categoryName}` : ''}
-          </span>
 
           {product.offerCount > 1 && (
             <span className='catalog-card-offers'>
@@ -127,6 +160,32 @@ export const ProductCard = ({ product, href, CardAction }: ProductCardProps) => 
             </span>
           )}
         </div>
+
+        {/* El envio y la entrega solo junto a un precio: a quien no ve precios
+            no le sirven, y los montos son de venta. */}
+        {precio !== null && (envio.envio || envio.entrega) && (
+          <ul className='catalog-card-shipping'>
+            {envio.envio && (
+              <li className={envio.gratis ? 'is-free' : undefined}>
+                <Truck size={13} />
+                {envio.envio}
+              </li>
+            )}
+            {envio.entrega && (
+              <li>
+                <Clock size={13} />
+                {envio.entrega}
+              </li>
+            )}
+          </ul>
+        )}
+
+        {CardNote && product.shipmentKey && precio !== null && destacada && (
+          <CardNote
+            shipmentKey={product.shipmentKey}
+            amount={precio * Math.max(1, destacada.minOrderQuantity)}
+          />
+        )}
       </div>
     </Link>
   );

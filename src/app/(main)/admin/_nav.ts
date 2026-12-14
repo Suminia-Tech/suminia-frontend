@@ -1,17 +1,19 @@
 import {
+  Activity,
+  Briefcase,
   CheckSquare,
   Clipboard,
   CreditCard,
   DollarSign,
+  Edit3,
   BarChart2,
   Home,
   PieChart,
   Settings,
-  Shield,
+  Package,
   ShoppingBag,
   Tag,
   Truck,
-  User,
 } from 'react-feather';
 
 import { CREDIT_AVAILABLE } from '@/shared/config/features';
@@ -34,6 +36,8 @@ import type { SidebarGroup } from '../_shell/sidebar.types';
 export const ADMIN_SIDEBAR: SidebarGroup[] = [
   {
     label: 'Operación',
+    icon: Activity,
+    defaultOpen: true,
     items: [
       /* Primero, para el area comercial: como va el negocio. */
       {
@@ -42,8 +46,15 @@ export const ADMIN_SIDEBAR: SidebarGroup[] = [
         icon: BarChart2,
         permission: 'organization:list',
       },
-      { label: 'Resumen', href: '/admin', icon: Home },
-      { label: 'Pedidos', href: '/admin/orders', icon: Clipboard },
+      /* Con permiso aunque el backend no lo pida para leerlas: el area la
+         comparte el editor del blog, que no tiene que ver la operacion. */
+      { label: 'Resumen', href: '/admin', icon: Home, permission: 'organization:list' },
+      {
+        label: 'Pedidos',
+        href: '/admin/orders',
+        icon: Clipboard,
+        permission: 'organization:list',
+      },
     ],
   },
   {
@@ -53,6 +64,8 @@ export const ADMIN_SIDEBAR: SidebarGroup[] = [
        reglas. Configuracion y liquidaciones piden finance:manage; quien solo
        verifica pagos ve lo suyo. */
     label: 'Finanzas',
+    icon: DollarSign,
+    defaultOpen: true,
     items: [
       {
         label: 'Resumen financiero',
@@ -103,25 +116,49 @@ export const ADMIN_SIDEBAR: SidebarGroup[] = [
     /* Primero proveedores: son los que traen el catalogo, y sin catalogo el
        comprador aprobado no tiene que comprar. */
     label: 'Empresas',
+    icon: Briefcase,
     items: [
-      { label: 'Proveedores', href: '/admin/suppliers', icon: Truck },
-      { label: 'Compradores', href: '/admin/buyers', icon: ShoppingBag },
+      {
+        label: 'Proveedores',
+        href: '/admin/suppliers',
+        icon: Truck,
+        permission: 'organization:list',
+      },
+      {
+        label: 'Compradores',
+        href: '/admin/buyers',
+        icon: ShoppingBag,
+        permission: 'organization:list',
+      },
     ],
   },
   {
     label: 'Productos',
+    icon: Package,
     /* La revision primero: es trabajo que espera, las categorias son
        mantenimiento. */
     items: [
-      { label: 'Revisión', href: '/admin/products', icon: CheckSquare },
-      { label: 'Categorías', href: '/admin/categories', icon: Tag },
+      {
+        label: 'Revisión',
+        href: '/admin/products',
+        icon: CheckSquare,
+        permission: 'product:approve',
+      },
+      { label: 'Categorías', href: '/admin/categories', icon: Tag, permission: 'category:update' },
     ],
   },
   {
-    label: 'Mi cuenta',
+    /* Lo que Suminia publica para atraer a quien todavia no compra. Los
+       editores son una pestaña de la misma pantalla, solo del superusuario. */
+    label: 'Contenido',
+    icon: Edit3,
     items: [
-      { label: 'Mi perfil', href: '/admin/account/profile', icon: User },
-      { label: 'Seguridad', href: '/admin/account/security', icon: Shield },
+      {
+        label: 'Blog',
+        href: '/admin/blog',
+        icon: Edit3,
+        permission: 'blog:list',
+      },
     ],
   },
 ];

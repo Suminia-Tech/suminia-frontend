@@ -18,6 +18,9 @@ export interface PanelSection {
   permission?: string;
   /* Las subsecciones, que se despliegan debajo mientras se esta dentro. */
   children?: { label: string; href: string; permission?: string }[];
+  /* Otras rutas que tambien son esta entrada: una subseccion que vive fuera
+     de su ruta, como la declaracion dentro de Mi empresa. */
+  matches?: string[];
 }
 
 /* Las entradas van agrupadas, con el titulo del grupo como en el panel del
@@ -60,7 +63,7 @@ const PanelNav = ({ groups }: { groups: PanelGroup[] }) => {
                 {items.map((section) => {
                   const Icon = section.icon;
                   const children = (section.children ?? []).filter(allowed);
-                  const active = inside(section.href);
+                  const active = [section.href, ...(section.matches ?? [])].some(inside);
 
                   /* Una entrada con subsecciones es un grupo que se abre y se
                cierra, con la flecha que lo dice: si solo se desplegara al

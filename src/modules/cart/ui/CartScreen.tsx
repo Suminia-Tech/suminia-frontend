@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import Link from 'next/link';
 import { AlertCircle, Image as ImageIcon, Trash2 } from 'react-feather';
@@ -110,9 +110,16 @@ interface CartScreenProps {
      Lo pone la pagina —un modulo no importa otro— y se pinta solo cuando hay
      algo en el carrito. */
   extra?: ReactNode;
+  /* El resumen por envio, con el costo de cada uno y lo que falta para el
+     envio gratuito. Es de orders, que es quien calcula el envio; si no se
+     puede calcular, pinta `fallback`, los totales del carrito. */
+  Summary?: ComponentType<{ fallback?: ReactNode; withProgress?: boolean }>;
+  /* Dentro de cada grupo: cuanto le falta a ese envio para ser gratuito. Lo
+     pone orders, por la misma razon. */
+  GroupShipping?: ComponentType<{ label: string }>;
 }
 
-export const CartScreen = ({ extra }: CartScreenProps = {}) => {
+export const CartScreen = ({ extra, Summary, GroupShipping }: CartScreenProps = {}) => {
   const { canBuy, hydrated, reason } = useCanBuy();
   const { data, isLoading, isError, error } = useGetCartQuery(undefined, {
     skip: !hydrated || !canBuy,
@@ -180,6 +187,23 @@ export const CartScreen = ({ extra }: CartScreenProps = {}) => {
 
   const cart = data.data;
 
+  const totales = (
+    <ul className='cart-summary-lines'>
+      <li>
+        <span className='font-light'>Subtotal</span>
+        <span>{pesos(cart.subtotal, cart.currency)}</span>
+      </li>
+      <li>
+        <span className='font-light'>IVA</span>
+        <span>{pesos(cart.tax, cart.currency)}</span>
+      </li>
+      <li className='cart-summary-total'>
+        <span>Total</span>
+        <strong>{pesos(cart.total, cart.currency)}</strong>
+      </li>
+    </ul>
+  );
+
   if (cart.itemCount === 0) {
     return (
       <div className='cart-empty'>
@@ -242,6 +266,8 @@ export const CartScreen = ({ extra }: CartScreenProps = {}) => {
               </p>
             )}
 
+            {GroupShipping && <GroupShipping label={group.label} />}
+
             <footer className='cart-group-foot'>
               <span className='font-light'>Subtotal {group.label}</span>
               <strong>{pesos(group.subtotal, cart.currency)}</strong>
@@ -252,23 +278,14 @@ export const CartScreen = ({ extra }: CartScreenProps = {}) => {
 
       <aside className='cart-summary'>
         <div className='box-head'>
-          <h3>Resumen</h3>
+          <h3>Resumen del pedido</h3>
         </div>
 
-        <ul className='cart-summary-lines'>
-          <li>
-            <span className='font-light'>Subtotal</span>
-            <span>{pesos(cart.subtotal, cart.currency)}</span>
-          </li>
-          <li>
-            <span className='font-light'>IVA</span>
-            <span>{pesos(cart.tax, cart.currency)}</span>
-          </li>
-          <li className='cart-summary-total'>
-            <span>Total</span>
-            <strong>{pesos(cart.total, cart.currency)}</strong>
-          </li>
-        </ul>
+        {Summary ? (
+          <Summary fallback={totales} withProgress={!GroupShipping} />
+        ) : (
+          totales
+        )}
 
         {cart.groups.some((group) => !group.meetsMinimum) && (
           <p className='cart-summary-warn'>

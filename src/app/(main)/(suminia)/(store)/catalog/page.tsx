@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { QuickAddToCart } from '@/modules/cart';
+import { ShipmentHint } from '@/modules/orders';
 import { PublicCatalogScreen } from '@/modules/products';
 
 export const metadata: Metadata = {
-  title: 'Productos',
+  title: 'Catálogo de productos',
   description:
     'Medicamentos e insumos médicos de proveedores verificados en Colombia. Consulta composición, registro INVIMA y presentaciones.',
 };
@@ -15,7 +16,10 @@ export const metadata: Metadata = {
 export default function PublicCatalogPage() {
   return (
     <Suspense fallback={null}>
-      <PublicCatalogScreen CardAction={QuickAddToCart} />
+      <PublicCatalogScreen
+        CardAction={QuickAddToCart}
+        CardNote={ShipmentHint}
+      />
     </Suspense>
   );
 }

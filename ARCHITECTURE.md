@@ -43,7 +43,8 @@ src/modules/
 ├── organizations/    ← proveedores y compradores                    (planificado)
 ├── products/         ← producto: catálogo, filtros, detalle         (planificado)
 ├── orders/           ← pedidos, su pago por transferencia y las cotizaciones
-└── finance/          ← lo de finanzas: configuración, liquidaciones, crédito y tablero
+├── finance/          ← lo de finanzas: configuración, liquidaciones, crédito y tablero
+└── blog/             ← editor del blog (admin) y blog público
 ```
 
 ### `organizations` consume dos módulos del backend
@@ -115,9 +116,13 @@ app/(main)/
 │                   que se navegan (cabecera ancha + pie)
 ├── supplier/        layout + guarda, con panel lateral agrupado
 ├── buyer/           layout + guarda — catalogo a ancho completo
-├── admin/           layout + guarda — personal interno de Suminia
+├── admin/           layout + guarda — personal interno de Suminia y el editor
+│                   del blog (rol blog_editor, que solo ve el blog)
 ├── (suminia)/       publico: registro, verificacion, recuperar contrasena
 └── (template)/      demos de Voxo, con su chatarra de tienda aparte
+
+app/(site)/blog/     el blog publico, fuera de (main): ver "Paginas que se
+                     leen desde el servidor"
 ```
 
 Las URLs van en inglés como el resto del código —los módulos y los endpoints del backend
@@ -250,15 +255,22 @@ app/
 ├── favicon.ico          Next genera solo el <link rel="icon">
 ├── providers.tsx        límite server/client: Redux + inicialización de sesión
 ├── page.js              /
+├── sitemap.ts robots.ts  mapa del sitio y reglas para buscadores
 ├── api/                 ⚠ backend FALSO de la plantilla (se borra)
-└── (main)/              grupo de rutas: envoltorio común (layout.js)
+├── @modal/              ranura del layout raíz: rutas que se abren como modal
+│   ├── (.)register/     intercepta /register desde la app y lo abre encima
+│   ├── (.)forgot-password/  igual, para recuperar la contraseña
+│   ├── [...catchAll]/   vacía la ranura al navegar a otra ruta
+│   └── default.tsx      la ranura vacía
+├── (site)/blog/         el blog público, pintado en el servidor, sin loading
+└── (main)/              grupo de rutas: envoltorio común (layout.js) y loading.tsx
     ├── (suminia)/       rutas reales del producto
     │   ├── register/            → /register
     │   ├── forgot-password/     → /forgot-password
     │   ├── reset-password/      → /reset-password
     │   └── verify-email/        → /verify-email
     └── (template)/      demos de Voxo, se borran por partes
-        ├── shop/ blog/ product/ voxo_plus/   → /shop/…, /blog/…
+        ├── shop/ product/ voxo_plus/         → /shop/…
         └── page/                             → /page/cart, /page/checkout…
 ```
 
@@ -268,6 +280,10 @@ app/
   para compartir layout y agrupar visualmente.
 - **Rutas nuevas van siempre en `(suminia)/`**, con URL en kebab-case y sin el prefijo
   `/page/` que arrastra la plantilla.
+- **Una ruta que se abre como modal** conserva su página completa y suma una ruta
+  interceptada en `app/@modal/(.)<ruta>/`. Navegando dentro de la app se abre encima de
+  la página en la que se estaba y se cierra con `router.back()`; la URL directa —la de
+  un correo o un buscador— sirve la página. Hoy, el registro y la recuperación de contraseña, con `AuthRouteModal`.
 
 ### Anatomía de una página
 
@@ -318,6 +334,19 @@ Pantalla (modules/*/ui)
 - **`localStorage` solo se toca en `shared/lib/tokenStorage.ts`.** Ningún otro archivo.
 - `shared/lib/apiError.ts` normaliza los errores: el backend responde con `errors` cuando
   falla el pipe de validación y con `error` cuando falla una regla de negocio.
+
+### Páginas que se leen desde el servidor
+
+La única excepción al camino único. RTK Query vive en el navegador, y hay páginas que
+tienen que llegar pintadas desde el servidor porque las lee sobre todo un buscador: hoy,
+el blog público. Para ellas existe `shared/api/publicFetch.ts`: solo endpoints públicos,
+solo GET, sin token, con la caché de Next (`revalidate`). Nunca lanza; sin respuesta,
+la página pinta su estado vacío.
+
+Esas páginas viven en `app/(site)/`, **fuera de `(main)`**, porque `(main)` tiene un
+`loading.tsx`. Un `loading` envuelve la página en un Suspense y Next envía el esqueleto
+con estado 200 antes de que la página decida: un artículo inexistente respondía 200 en
+lugar de 404, y una URL anterior no salía como 301. En `(site)/` no se pone `loading`.
 
 ### Rehidratación de la sesión
 

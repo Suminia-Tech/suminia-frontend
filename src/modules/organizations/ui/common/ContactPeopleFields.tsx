@@ -107,9 +107,10 @@ interface ContactPeopleFieldsProps {
   description: string;
   addLabel?: string;
   warning?: string;
+  pending?: boolean;
   contacts: ContactValues[];
   /* Por indice; el formulario los calcula al guardar. */
-  errors: Record<number, string>;
+  errors: Record<number, ContactError>;
   onChange: (contacts: ContactValues[]) => void;
 }
 
@@ -119,10 +120,18 @@ interface ContactPeopleFieldsProps {
    de entrada asustaba antes de empezar, y en las empresas pequeñas la misma
    persona responde por varias.
 
-   Las areas propias se nombran una sola vez, en el bloque de arriba, y
+   Las areas propias se nombran una sola vez, en el bloque del final, y
    aparecen como casilla en todas las tarjetas. Antes el campo para crearlas
    iba dentro de cada tarjeta: se repetia por persona, y daba a entender que
    el area era de quien la escribia. */
+/* El error de una tarjeta, con el campo al que se refiere: se muestra debajo
+   de ese campo, donde se corrige, y no al pie de la tarjeta. Sin campo es de
+   la tarjeta entera, como un contacto a medias. */
+export interface ContactError {
+  message: string;
+  field?: 'email' | 'phone';
+}
+
 const ContactPeopleFields = ({
   areaOptions,
   multiAreas = [],
@@ -132,6 +141,7 @@ const ContactPeopleFields = ({
   description,
   addLabel = 'Añadir contacto',
   warning,
+  pending,
   contacts,
   errors,
   onChange,
@@ -197,67 +207,11 @@ const ContactPeopleFields = ({
     <Panel
       id={SECTION.contacts}
       warning={warning}
+      pending={pending}
       title='Datos de contacto'
       description={description}
     >
       <div className='form-grid'>
-        {/* Las areas propias, una vez para todo el panel. */}
-        <div className='form-grid-full contact-custom-areas'>
-          <label className='form-label' htmlFor='contactos-area-nueva'>
-            Otras áreas de tu empresa
-          </label>
-          <small className='font-light d-block'>
-            Si tu empresa tiene áreas que no están en la lista, añádelas aquí. Después marca en
-            cada persona las que le corresponden.
-          </small>
-          {customAreas.length > 0 && (
-            <div className='contact-custom-areas-list'>
-              {customAreas.map((name) => (
-                <button
-                  type='button'
-                  key={name}
-                  className='filter-chip'
-                  aria-label={`Quitar el área ${name}`}
-                  title='Quitar área'
-                  onClick={() => removeCustomArea(name)}
-                >
-                  <span>{name}</span>
-                  <X size={13} />
-                </button>
-              ))}
-            </div>
-          )}
-          <div className='contact-new-area'>
-            <input
-              id='contactos-area-nueva'
-              type='text'
-              maxLength={80}
-              className='form-control'
-              placeholder='Por ejemplo: Farmacia'
-              value={newArea}
-              onChange={(event) => setNewArea(event.target.value)}
-              onKeyDown={(event) => {
-                /* Enter añade el area; sin esto enviaria el formulario. */
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  addCustomArea();
-                }
-              }}
-            />
-            <button
-              type='button'
-              className='btn btn-outline-secondary btn-sm btn-with-icon'
-              disabled={!nombreNuevo || yaExiste}
-              onClick={addCustomArea}
-            >
-              <Plus size={15} /> Añadir área
-            </button>
-          </div>
-          {nombreNuevo && yaExiste && (
-            <small className='font-light d-block'>Esa área ya está en la lista.</small>
-          )}
-        </div>
-
         {contacts.map((contact, index) => {
           const id = (field: string) => `contacto-${index}-${field}`;
           /* Un contacto por area: cada persona ofrece las suyas y las que
@@ -360,6 +314,9 @@ const ContactPeopleFields = ({
                     value={contact.email}
                     onChange={(event) => setContact(index, { email: event.target.value })}
                   />
+                  {errors[index]?.field === 'email' && (
+                    <small className='text-danger'>{errors[index].message}</small>
+                  )}
                 </div>
                 <div>
                   <label className='form-label' htmlFor={id('celular')}>
@@ -374,9 +331,14 @@ const ContactPeopleFields = ({
                     value={contact.phone}
                     onChange={(event) => setContact(index, { phone: event.target.value })}
                   />
+                  {errors[index]?.field === 'phone' && (
+                    <small className='text-danger'>{errors[index].message}</small>
+                  )}
                 </div>
               </div>
-              {errors[index] && <small className='text-danger'>{errors[index]}</small>}
+              {errors[index] && !errors[index].field && (
+                <small className='text-danger'>{errors[index].message}</small>
+              )}
             </fieldset>
           );
         })}
@@ -392,6 +354,65 @@ const ContactPeopleFields = ({
             </button>
           </div>
         )}
+
+        {/* Las areas propias, una vez para todo el panel. Al final y no
+            arriba: primero se llenan las personas con las areas de la lista,
+            y solo despues se ve si falta alguna propia. */}
+        <div className='form-grid-full contact-custom-areas'>
+          <label className='form-label' htmlFor='contactos-area-nueva'>
+            Otras áreas de tu empresa
+          </label>
+          <small className='font-light d-block'>
+            Si tu empresa tiene áreas que no están en la lista, añádelas aquí y márcalas en la
+            persona que corresponda.
+          </small>
+          {customAreas.length > 0 && (
+            <div className='contact-custom-areas-list'>
+              {customAreas.map((name) => (
+                <button
+                  type='button'
+                  key={name}
+                  className='filter-chip'
+                  aria-label={`Quitar el área ${name}`}
+                  title='Quitar área'
+                  onClick={() => removeCustomArea(name)}
+                >
+                  <span>{name}</span>
+                  <X size={13} />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className='contact-new-area'>
+            <input
+              id='contactos-area-nueva'
+              type='text'
+              maxLength={80}
+              className='form-control'
+              placeholder='Por ejemplo: Farmacia'
+              value={newArea}
+              onChange={(event) => setNewArea(event.target.value)}
+              onKeyDown={(event) => {
+                /* Enter añade el area; sin esto enviaria el formulario. */
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  addCustomArea();
+                }
+              }}
+            />
+            <button
+              type='button'
+              className='btn btn-outline-secondary btn-sm btn-with-icon'
+              disabled={!nombreNuevo || yaExiste}
+              onClick={addCustomArea}
+            >
+              <Plus size={15} /> Añadir área
+            </button>
+          </div>
+          {nombreNuevo && yaExiste && (
+            <small className='font-light d-block'>Esa área ya está en la lista.</small>
+          )}
+        </div>
       </div>
     </Panel>
   );

@@ -11,7 +11,7 @@ import { LoadingOverlay } from '@/shared/ui';
 import { usePlaceOrdersMutation } from '../api/ordersApi';
 import type { PaymentMethod } from '../model/order.types';
 import PaymentMethodPicker from './common/PaymentMethodPicker';
-import ShippingPreview from './common/ShippingPreview';
+import OrderSummary from './common/OrderSummary';
 
 /* Confirmar el pedido.
 
@@ -24,7 +24,7 @@ import ShippingPreview from './common/ShippingPreview';
    seria dejarle al navegador decir que precio pago. */
 
 interface CheckoutScreenProps {
-  Summary: ComponentType<{ totalLabel?: string }>;
+  Summary: ComponentType<{ withTotals?: boolean }>;
   LocationPicker: ComponentType<{
     value: string;
     onChange: (locationId: string) => void;
@@ -39,6 +39,7 @@ export const CheckoutScreen = ({
   const [placeOrders, { isLoading }] = usePlaceOrdersMutation();
   const [locationId, setLocationId] = useState('');
   const [notes, setNotes] = useState('');
+  const [buyerReference, setBuyerReference] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('TRANSFER');
   const [error, setError] = useState<string | null>(null);
 
@@ -49,6 +50,7 @@ export const CheckoutScreen = ({
       const respuesta = await placeOrders({
         ...(locationId ? { deliveryLocationId: locationId } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(buyerReference.trim() ? { buyerReference: buyerReference.trim() } : {}),
         paymentMethod,
       }).unwrap();
 
@@ -56,7 +58,9 @@ export const CheckoutScreen = ({
       toast.success(
         pedidos.length === 1
           ? `Pedido ${pedidos[0].code} confirmado`
-          : `${pedidos.length} pedidos confirmados, uno por cada envío`,
+          : pedidos[0].group
+            ? `Compra ${pedidos[0].group.code} confirmada con ${pedidos.length} envíos`
+            : `${pedidos.length} pedidos confirmados, uno por cada envío`,
       );
 
       /* A la ficha si es uno solo, y al listado si son varios: con uno hay algo
@@ -93,9 +97,24 @@ export const CheckoutScreen = ({
             className='form-control'
             rows={2}
             maxLength={1000}
-            placeholder='Piso, consultorio o área que recibe, horario, número de orden de compra...'
+            placeholder='Piso, consultorio o área que recibe, horario de recepción...'
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
+          />
+
+          {/* El numero con que la clinica registra la compra en su sistema:
+              queda en la compra y se puede buscar en Mis pedidos. */}
+          <label className='form-label mt-3' htmlFor='orden-compra-interna'>
+            Orden de compra interna <span className='font-light'>(opcional)</span>
+          </label>
+          <input
+            id='orden-compra-interna'
+            type='text'
+            className='form-control'
+            maxLength={60}
+            placeholder='Número de la orden de compra en tu sistema'
+            value={buyerReference}
+            onChange={(event) => setBuyerReference(event.target.value)}
           />
 
           <div className='box-head mt-4'>
@@ -112,9 +131,17 @@ export const CheckoutScreen = ({
             <h3>Tu pedido</h3>
           </div>
 
-          <Summary totalLabel='Total productos' />
-          {/* El envio depende de la sede: se calcula con la elegida. */}
-          <ShippingPreview locationId={locationId} />
+          {/* Las lineas, sin totales: los da el resumen de abajo, con el
+              envio, que depende de la sede y se calcula con la elegida. */}
+          <Summary withTotals={false} />
+          {locationId && (
+            <>
+              <div className='box-head mt-3'>
+                <h3>Resumen del pedido</h3>
+              </div>
+              <OrderSummary locationId={locationId} />
+            </>
+          )}
 
           {error && <div className='alert alert-danger mt-3'>{error}</div>}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, Download, ExternalLink } from "react-feather";
+import { ChevronLeft, Download, Eye } from "react-feather";
 
 import { extractErrorMessage } from "@/shared/lib/apiError";
 import { formatDate, formatDay } from "@/shared/lib/dates";
@@ -87,7 +87,7 @@ export const PayoutDetailScreen = ({
               disabled={files.opening === file.storageKey}
               onClick={() => files.open(file.storageKey)}
             >
-              <ExternalLink size={14} /> Ver
+              <Eye size={14} /> Ver
             </button>
             <button
               type="button"

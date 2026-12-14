@@ -115,8 +115,66 @@ export const unitPriceText = (
   return `${formatPrice(price / contentQuantity, currency)} por ${unidad}`;
 };
 
-/* "Venta por caja": a que corresponde el precio principal. */
-export const saleUnitText = (presentation: ProductPresentation): string | null => {
-  const empaque = presentation.packaging.trim().toLocaleLowerCase('es');
-  return empaque ? `Venta por ${empaque}` : null;
+/* El envio y la entrega para la tarjeta del catalogo, con las condiciones de
+   todo el pais: la tarjeta no sabe a que sede se entrega, y la ficha y el
+   carrito dan el detalle por ciudad. Sin zona nacional —un proveedor que solo
+   despacha a algunos departamentos— no se dice nada, para no prometer lo que
+   depende del destino. Los montos ya vienen en precio de venta. */
+export const cardShipping = (
+  product: Product,
+): { envio: string | null; gratis: boolean; entrega: string | null } => {
+  const pesos = (valor: number) => formatPrice(valor);
+  const plazo = (min: number, max: number) =>
+    max === 0
+      ? 'Entrega el mismo día'
+      : min === max
+        ? `Entrega en ${min} ${min === 1 ? 'día hábil' : 'días hábiles'}`
+        : `Entrega en ${min} a ${max} días hábiles`;
+
+  /* Con una sede elegida, lo que aplica a esa ciudad. */
+  const destino = product.destinationShipping;
+  if (destino) {
+    const entrega =
+      destino.daysMin !== null && destino.daysMax !== null
+        ? `${plazo(destino.daysMin, destino.daysMax)} en ${destino.city}`
+        : `Consultar entrega en ${destino.city}`;
+    if (destino.shipping === 'FREE') return { envio: 'Envío gratis', gratis: true, entrega };
+    if (destino.shipping === 'FREE_FROM_AMOUNT' && destino.freeShippingFrom !== null) {
+      return {
+        envio: `Envío gratis desde ${pesos(destino.freeShippingFrom)}`,
+        gratis: false,
+        entrega,
+      };
+    }
+    return { envio: `Envío ${pesos(destino.shippingCost ?? 0)}`, gratis: false, entrega };
+  }
+
+  const politica = product.supplierPolicy;
+  if (!politica) return { envio: null, gratis: false, entrega: null };
+
+  const zonas = politica.zones ?? [];
+  if (zonas.length > 0) {
+    const nacional = zonas.find((zona) => zona.department === null);
+    if (!nacional) return { envio: null, gratis: false, entrega: null };
+    const entrega = plazo(nacional.daysMin, nacional.daysMax);
+    if (nacional.shipping === 'FREE') return { envio: 'Envío gratis', gratis: true, entrega };
+    if (nacional.shipping === 'FREE_FROM_AMOUNT' && nacional.freeShippingFrom !== null) {
+      return {
+        envio: `Envío gratis desde ${pesos(nacional.freeShippingFrom)}`,
+        gratis: false,
+        entrega,
+      };
+    }
+    return { envio: `Envío ${pesos(nacional.shippingCost ?? 0)}`, gratis: false, entrega };
+  }
+
+  const entrega =
+    politica.deliveryDaysMin !== null && politica.deliveryDaysMax !== null
+      ? plazo(politica.deliveryDaysMin, politica.deliveryDaysMax)
+      : null;
+  const desde = politica.freeShippingFrom ?? null;
+  const costo = politica.shippingCost ?? null;
+  if (desde === 0 || (desde === null && !costo)) return { envio: 'Envío gratis', gratis: true, entrega };
+  if (desde !== null) return { envio: `Envío gratis desde ${pesos(desde)}`, gratis: false, entrega };
+  return { envio: `Envío ${pesos(costo ?? 0)}`, gratis: false, entrega };
 };

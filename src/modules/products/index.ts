@@ -14,6 +14,8 @@ export { ProductReviewScreen } from './ui/admin/ProductReviewScreen';
 export { PublicCatalogScreen } from './ui/public/PublicCatalogScreen';
 export { PublicProductScreen } from './ui/public/PublicProductScreen';
 export { FavoritesScreen } from './ui/buyer/FavoritesScreen';
+/* Lo que suma al mismo envio que un producto del carrito. */
+export { EligibleProductsList } from './ui/buyer/EligibleProductsList';
 export { FeaturedProducts } from './ui/public/FeaturedProducts';
 export { CategoryGrid } from './ui/public/CategoryGrid';
 export { CategoryShowcase } from './ui/public/CategoryShowcase';

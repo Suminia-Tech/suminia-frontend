@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Check, CheckCircle, ExternalLink, Upload } from 'react-feather';
+import { Check, CheckCircle, Eye, Upload } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
@@ -101,7 +101,7 @@ const DeliveryProofSummary = ({ order }: { order: Order }) => {
             disabled={files.opening === prueba.storageKey}
             onClick={() => files.open(prueba.storageKey)}
           >
-            <ExternalLink size={14} /> Ver
+            <Eye size={14} /> Ver
           </button>
         </div>
       </div>

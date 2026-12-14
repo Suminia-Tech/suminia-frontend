@@ -20,6 +20,9 @@ interface PanelProps {
   id?: string;
   title?: string;
   description?: string;
+  /** Antes del titulo, en una pastilla con el color del tema: identifica el
+      bloque cuando la pantalla avanza por pasos. */
+  icon?: ReactNode;
   /** A la derecha del titulo del panel: una accion secundaria o un estado. */
   aside?: ReactNode;
   footer?: ReactNode;
@@ -27,27 +30,34 @@ interface PanelProps {
   narrow?: boolean;
   /** Aviso de lo que falta llenar en este panel, arriba de su contenido. */
   warning?: ReactNode;
+  /** Marca el panel como pendiente sin texto: la seccion que aun no se empieza
+      se señala con el borde, y el aviso se reserva para lo que quedo a medias. */
+  pending?: boolean;
   className?: string;
-  children: ReactNode;
+  /* Sin contenido, el panel es solo su cabecera: un aviso con su accion. */
+  children?: ReactNode;
 }
 
 export const Panel = ({
   id,
   title,
   description,
+  icon,
   aside,
   footer,
   narrow = false,
   warning,
+  pending,
   className,
   children,
 }: PanelProps) => (
   <section
     id={id}
-    className={`panel${narrow ? ' is-narrow' : ''}${warning ? ' has-warning' : ''}${className ? ` ${className}` : ''}`}
+    className={`panel${narrow ? ' is-narrow' : ''}${warning || pending ? ' has-warning' : ''}${className ? ` ${className}` : ''}`}
   >
     {(title || aside) && (
-      <header className='panel-head'>
+      <header className={`panel-head${icon ? ' has-icon' : ''}`}>
+        {icon && <span className='panel-head-icon'>{icon}</span>}
         <div>
           {title && <h2>{title}</h2>}
           {description && <p className='font-light'>{description}</p>}
@@ -56,14 +66,16 @@ export const Panel = ({
       </header>
     )}
 
-    <div className='panel-body'>
-      {warning && (
-        <p className='panel-warning' role='status'>
-          {warning}
-        </p>
-      )}
-      {children}
-    </div>
+    {(warning || children) && (
+      <div className='panel-body'>
+        {warning && (
+          <p className='panel-warning' role='status'>
+            {warning}
+          </p>
+        )}
+        {children}
+      </div>
+    )}
 
     {footer && <footer className='panel-foot'>{footer}</footer>}
   </section>

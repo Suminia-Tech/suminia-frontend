@@ -11,11 +11,18 @@ import { formatMegabytes, uploadToStorage } from '@/shared/lib/storageUpload';
 export const DOCUMENT_ACCEPT = 'application/pdf,image/jpeg,image/png';
 const ALLOWED_TYPES = DOCUMENT_ACCEPT.split(',');
 
+/* Un documento que se entrega en otros formatos —el soporte de beneficiarios
+   finales admite Excel— dice cuales y como nombrarlos en el error. */
+export interface DocumentFormats {
+  accept: string;
+  label: string;
+}
+
 /* Lo que cambia de un documento a otro: contra que ruta se pide el permiso,
    se confirma y se abre. Lo demas es igual para la empresa del proveedor, la
    del comprador y cada sede. */
 export interface DocumentEndpoints<T extends string> {
-  requestUpload: (contentType: string) => Promise<UploadTicket>;
+  requestUpload: (contentType: string, type: T) => Promise<UploadTicket>;
   confirm: (type: T, storageKey: string, filename: string) => Promise<unknown>;
   getUrl: (documentId: string) => Promise<string>;
 }
@@ -32,17 +39,18 @@ export const useDocumentFlow = <T extends string>(endpoints: DocumentEndpoints<T
   const { requestUpload, confirm, getUrl } = endpoints;
 
   const upload = useCallback(
-    async (type: T, file: File): Promise<boolean> => {
+    async (type: T, file: File, formats?: DocumentFormats): Promise<boolean> => {
       setError(null);
 
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        setError('Sube el documento en PDF, JPG o PNG.');
+      const permitidos = formats ? formats.accept.split(',') : ALLOWED_TYPES;
+      if (!permitidos.includes(file.type)) {
+        setError(`Sube el documento en ${formats?.label ?? 'PDF, JPG o PNG'}.`);
         return false;
       }
 
       setUploading(type);
       try {
-        const ticket = await requestUpload(file.type);
+        const ticket = await requestUpload(file.type, type);
 
         if (file.size > ticket.maxBytes) {
           setError(`El documento supera ${formatMegabytes(ticket.maxBytes)}.`);
