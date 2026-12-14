@@ -92,9 +92,22 @@ export const productsApi = baseApi.injectEndpoints({
           : [{ type: 'Product' as const, id: 'LIST' }],
     }),
 
-    getProduct: builder.query<ApiResponse<Product>, string>({
-      query: (id) => `/products/${id}`,
-      providesTags: (_result, _error, id) => [{ type: 'Product', id }],
+    /* Con la sede de "Entregar en", el comprador recibe ademas el envio y la
+       entrega a ese destino. */
+    getProduct: builder.query<
+      ApiResponse<Product>,
+      string | { id: string; deliveryLocationId?: string }
+    >({
+      query: (arg) =>
+        typeof arg === 'string'
+          ? `/products/${arg}`
+          : {
+              url: `/products/${arg.id}`,
+              params: arg.deliveryLocationId ? { deliveryLocationId: arg.deliveryLocationId } : {},
+            },
+      providesTags: (_result, _error, arg) => [
+        { type: 'Product', id: typeof arg === 'string' ? arg : arg.id },
+      ],
     }),
 
     /* Las categorias son el vocabulario del marketplace y no cambian mientras

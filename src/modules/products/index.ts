@@ -14,6 +14,8 @@ export { ProductReviewScreen } from './ui/admin/ProductReviewScreen';
 export { PublicCatalogScreen } from './ui/public/PublicCatalogScreen';
 export { PublicProductScreen } from './ui/public/PublicProductScreen';
 export { FavoritesScreen } from './ui/buyer/FavoritesScreen';
+/* El corazon de las lineas del carrito: lo pone la pagina del carrito. */
+export { FavoriteToggle } from './ui/buyer/FavoriteToggle';
 /* Lo que suma al mismo envio que un producto del carrito. */
 export { EligibleProductsList } from './ui/buyer/EligibleProductsList';
 export { FeaturedProducts } from './ui/public/FeaturedProducts';

@@ -82,3 +82,30 @@ export const normalizeUnit = (unit: string): string => {
   const lower = trimmed.toLowerCase();
   return ALIASES[lower] ?? BY_LOWERCASE.get(lower) ?? trimmed;
 };
+
+/* Como se escribe el contenido: "Caja x 50 unidades", "Caja x 50 pares",
+   "Frasco x 500 mL". Las palabras van en plural cuando son varias, y los
+   simbolos del SI no cambian. "Caja x 50" a secas dejaba al comprador
+   adivinando cincuenta de que. */
+export const PLURALES: Record<string, string> = {
+  unidad: 'unidades',
+  par: 'pares',
+  prueba: 'pruebas',
+  kit: 'kits',
+  juego: 'juegos',
+};
+
+
+/* La cantidad con su unidad, para leerla suelta: "100 unidades", "1 par",
+   "500 mL". A diferencia del nombre, aqui "unidad" si se escribe. */
+export const cantidadConUnidad = (cantidad: string, unidad: string): string => {
+  const numero = cantidad.trim();
+  const medida = normalizeUnit(unidad);
+  if (!numero) return '';
+  if (!medida) return numero;
+  const varias = Number(numero) !== 1;
+  const palabra =
+    medida === 'unidad' ? (varias ? 'unidades' : 'unidad') : varias ? (PLURALES[medida] ?? medida) : medida;
+  return `${numero} ${palabra}`;
+};
+

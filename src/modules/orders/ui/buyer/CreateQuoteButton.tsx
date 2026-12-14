@@ -28,25 +28,19 @@ export const CreateQuoteButton = () => {
     }
   };
 
+  /* Solo el boton, debajo de "Continuar compra": no toda institucion
+     descarga la cotizacion para pedir una aprobacion, y el texto que lo
+     explicaba ocupaba mas que el resumen. Lo que hace queda en el title. */
   return (
-    <div className='quote-from-cart'>
-      <div>
-        <strong>¿Necesitas aprobar la compra antes de pedir?</strong>
-        <small className='font-light'>
-          Descarga una cotización formal con estos precios. Los productos pasan del carrito
-          a la cotización, y la conviertes en pedido cuando la aprueben, mientras esté
-          vigente.
-        </small>
-      </div>
-      <button
-        type='button'
-        className='btn btn-outline-secondary btn-sm btn-with-icon'
-        disabled={isLoading || downloading !== null}
-        onClick={cotizar}
-      >
-        <FileText size={14} /> {isLoading || downloading ? 'Preparando...' : 'Descargar cotización'}
-      </button>
-    </div>
+    <button
+      type='button'
+      className='btn btn-outline-secondary btn-full btn-with-icon quote-from-cart'
+      title='Genera y descarga una cotización formal con los productos de tu carrito.'
+      disabled={isLoading || downloading !== null}
+      onClick={cotizar}
+    >
+      <FileText size={15} /> {isLoading || downloading ? 'Preparando...' : 'Generar cotización'}
+    </button>
   );
 };
 

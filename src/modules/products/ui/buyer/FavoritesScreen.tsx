@@ -5,11 +5,12 @@ import { Heart } from 'react-feather';
 import { Col, Row } from 'reactstrap';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { PageHeader, PageSkeleton } from '@/shared/ui';
+import { PageHeader } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
 import { useGetFavoritesQuery } from '../../api/productsApi';
 import { ProductCard } from '../common/ProductCard';
+import { ProductCardSkeleton } from '../common/ProductCardSkeleton';
 
 /* Lo que el comprador guardo con el corazon para volver a ello. Las tarjetas
    son las del catalogo, para que un producto se reconozca igual en los dos
@@ -32,7 +33,7 @@ export const FavoritesScreen = () => {
     return (
       <>
         {header}
-        <PageSkeleton variant='list' header={false} />
+        <ProductCardSkeleton xl='3' xxl='3' />
       </>
     );
   }

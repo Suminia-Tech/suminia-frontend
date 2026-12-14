@@ -1,4 +1,6 @@
-import { normalizeUnit } from './units';
+import { cantidadConUnidad, normalizeUnit, PLURALES } from '@/shared/lib/units';
+
+export { cantidadConUnidad };
 
 /* Compone el nombre de un formato a partir de lo que ya se declara.
 
@@ -17,17 +19,6 @@ interface NameParts {
   variant?: string;
 }
 
-/* Como se escribe el contenido: "Caja x 50 unidades", "Caja x 50 pares",
-   "Frasco x 500 mL". Las palabras van en plural cuando son varias, y los
-   simbolos del SI no cambian. "Caja x 50" a secas dejaba al comprador
-   adivinando cincuenta de que. */
-const PLURALES: Record<string, string> = {
-  unidad: 'unidades',
-  par: 'pares',
-  prueba: 'pruebas',
-  kit: 'kits',
-  juego: 'juegos',
-};
 
 const unidadDelContenido = (unidad: string, cantidad: number): string => {
   return ` ${cantidad === 1 ? unidad : (PLURALES[unidad] ?? unidad)}`;
@@ -71,18 +62,6 @@ export const composeDisplayName = (productName: string, presentation: string): s
   return `${producto}, ${formato.charAt(0).toLocaleLowerCase('es')}${formato.slice(1)}`;
 };
 
-/* La cantidad con su unidad, para leerla suelta: "100 unidades", "1 par",
-   "500 mL". A diferencia del nombre, aqui "unidad" si se escribe. */
-export const cantidadConUnidad = (cantidad: string, unidad: string): string => {
-  const numero = cantidad.trim();
-  const medida = normalizeUnit(unidad);
-  if (!numero) return '';
-  if (!medida) return numero;
-  const varias = Number(numero) !== 1;
-  const palabra =
-    medida === 'unidad' ? (varias ? 'unidades' : 'unidad') : varias ? (PLURALES[medida] ?? medida) : medida;
-  return `${numero} ${palabra}`;
-};
 
 /* A que corresponde el precio: "por caja", "por kit". Sin unidad de venta
    elegida, la expresion generica. */

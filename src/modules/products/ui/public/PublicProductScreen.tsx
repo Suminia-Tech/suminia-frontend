@@ -3,19 +3,23 @@
 import Link from 'next/link';
 import { useState, type ComponentType } from 'react';
 import {
-  FileText,
   Image as ImageIcon,
   Lock,
+  MapPin,
   Maximize2,
   Package,
   Percent,
+  Send,
   ShieldOff,
   ShoppingBag,
-  Truck, Send } from 'react-feather';
+  Tag,
+  Truck,
+} from 'react-feather';
 import { Col, Row, Table } from 'reactstrap';
 
 import { useMounted } from '@/shared/hooks/useMounted';
 import { extractErrorMessage } from '@/shared/lib/apiError';
+import { deliveryPicker } from '@/shared/lib/deliveryPicker';
 import {
   describeDeliveryDays,
   describeExclusions,
@@ -24,21 +28,21 @@ import {
   describeZoneShipping,
   formatPesos,
 } from '@/shared/lib/shippingTerms';
-import { Breadcrumbs } from '@/shared/ui';
+import { Breadcrumbs, PageTabs, Panel } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
 import { useGetMedicineOffersQuery } from '../../api/productsApi';
 import { useCatalogProduct } from '../../hooks/useCatalogProducts';
 import { humanizeAttributeKey, toDisplayPairs } from '../../lib/attributes';
 import { formatPrice, unitPriceText } from '../../lib/productLabels';
-import { normalizeUnit } from '../../lib/units';
+import { normalizeUnit } from '@/shared/lib/units';
 import type { Product } from '../../model/product.types';
 import { cantidadConUnidad } from '../../lib/presentationName';
 import { priceWithTax, taxConditionLabel, taxLabel, taxRate } from '../../lib/tax';
 import { Price } from '../common/Price';
 import { ImageLightbox } from '../common/ImageLightbox';
 import { ProductActions } from './ProductActions';
-import { ProductDocumentsSection } from './ProductDocumentsSection';
+import { ProductDocumentSlots } from './ProductDocumentSlots';
 import { RelatedProducts } from './RelatedProducts';
 
 /* La ficha que se ve sin haber entrado.
@@ -91,12 +95,99 @@ const plazoDeEntrega = (min: number | null, max: number | null): string | null =
   return max === 0 ? 'Entrega el mismo día' : `Entrega en ${tiempo(min, max)}`;
 };
 
+/* El envio y la entrega a la sede elegida en la cabecera. "Cambiar destino"
+   abre ese mismo selector: la sede es una sola para toda la tienda. */
+const DestinationShipping = ({
+  destino,
+  moneda,
+}: {
+  destino: NonNullable<Product['destinationShipping']>;
+  moneda: string;
+}) => {
+  const igual = (a: string, b: string) =>
+    a.replace(/\.$/, '').toLocaleLowerCase('es') === b.replace(/\.$/, '').toLocaleLowerCase('es');
+  const lugar =
+    destino.department && !igual(destino.city, destino.department)
+      ? `${destino.city}, ${destino.department}`
+      : destino.city;
+
+  const cambiar = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    deliveryPicker.open();
+  };
+
+  const entrega =
+    destino.daysMin === null || destino.daysMax === null
+      ? 'por confirmar'
+      : destino.daysMax === 0
+        ? 'el mismo día'
+        : tiempo(destino.daysMin, destino.daysMax);
+
+  const costo =
+    destino.shipping === 'FREE'
+      ? 'Gratis'
+      : destino.shippingCost !== null
+        ? formatPesos(destino.shippingCost, moneda)
+        : 'por confirmar';
+
+  return (
+    <div className='product-destination'>
+      <div className='product-destination-head'>
+        <MapPin size={17} />
+        <span>
+          <small className='font-light'>Destino de entrega</small>
+          <strong>{lugar}</strong>
+        </span>
+        <button type='button' className='product-destination-change' onClick={cambiar}>
+          Cambiar destino
+        </button>
+      </div>
+      {destino.available === false ? (
+        <p className='product-destination-none'>
+          El proveedor de este producto no entrega en {lugar}.
+        </p>
+      ) : (
+        <ul className='product-destination-list'>
+          <li>
+            <Truck size={16} />
+            <span>
+              <strong>Entrega estimada: {entrega}</strong>
+              <small className='font-light'>Una vez confirmado el pedido.</small>
+            </span>
+          </li>
+          <li>
+            <Tag size={16} />
+            <span>
+              <strong>Costo de envío: {costo}</strong>
+              {destino.shipping === 'FREE_FROM_AMOUNT' && destino.freeShippingFrom !== null && (
+                <small className='product-destination-free'>
+                  Envío gratis en compras desde {formatPesos(destino.freeShippingFrom, moneda)} antes
+                  de IVA.
+                </small>
+              )}
+            </span>
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+};
+
+type InfoTab = 'description' | 'specs' | 'documents';
+
+const INFO_TABS: { key: InfoTab; label: string }[] = [
+  { key: 'description', label: 'Descripción' },
+  { key: 'specs', label: 'Especificaciones' },
+  { key: 'documents', label: 'Documentación' },
+];
+
 export const PublicProductScreen = ({
   productId,
   BuyBox,
 }: PublicProductScreenProps) => {
   const [activeImage, setActiveImage] = useState(0);
   const [ampliada, setAmpliada] = useState(false);
+  const [pestana, setPestana] = useState<InfoTab>('description');
   const mounted = useMounted();
   const hydrated = useAppSelector((state) => state.auth.hydrated);
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
@@ -189,6 +280,9 @@ export const PublicProductScreen = ({
   };
   const plazo = plazoDeEntrega(politica.deliveryDaysMin, politica.deliveryDaysMax);
   const zonas = politica.zones ?? [];
+  /* Con una sede elegida en "Entregar en", solo las condiciones de ese
+     destino: las de todo el pais no le sirven a quien ya sabe a donde compra. */
+  const destino = product.destinationShipping ?? null;
   const zonaPais = zonas.find((zone) => zone.department === null);
   const otrasZonas = zonas.filter((zone) => zone.department !== null);
 
@@ -215,7 +309,7 @@ export const PublicProductScreen = ({
         />
 
         <Row className='g-4 g-lg-5'>
-          <Col lg='6'>
+          <Col lg='5'>
             <div className='product-gallery'>
               <div className='product-gallery-main'>
                 {cover ? (
@@ -267,9 +361,20 @@ export const PublicProductScreen = ({
                 </div>
               )}
             </div>
+
+            {/* Debajo de la imagen y no entre el titulo y el precio: son
+                acciones secundarias, y la columna de la derecha queda para lo
+                que decide la compra. */}
+            <ProductActions
+              productId={product.id}
+              productName={product.name}
+              technicalSheetId={
+                product.publicDocuments?.find((item) => item.type === 'TECHNICAL_SHEET')?.id ?? null
+              }
+            />
           </Col>
 
-          <Col lg='6'>
+          <Col lg='7'>
             <div className='product-detail'>
               <div className='product-detail-tags'>
                 {product.categoryName && (
@@ -315,8 +420,6 @@ export const PublicProductScreen = ({
                 )}
               </p>
 
-              <ProductActions productId={product.id} productName={product.name} />
-
               {/* El precio arriba, pegado al titulo, como en cualquier ficha de
                   producto. Quien no puede verlo encuentra en su lugar la cifra
                   difuminada de `Price`, que dice que existe sin decir cual. */}
@@ -344,12 +447,6 @@ export const PublicProductScreen = ({
                   <Price value={null} currency={moneda} />
                 )}
               </div>
-
-              {product.description && (
-                <p className='product-detail-description font-light'>
-                  {product.description}
-                </p>
-              )}
 
               {/* La llamada va aqui, junto a lo que falta, y no al final de la
                   pagina: es donde el visitante se topa con que no ve el precio.
@@ -398,6 +495,8 @@ export const PublicProductScreen = ({
                 </div>
               )}
 
+              {destino && <DestinationShipping destino={destino} moneda={moneda} />}
+
               {/* Lo que en B2B se pregunta siempre antes de pedir. El minimo es
                   el del proveedor, sumado el pedido: el de cada presentacion
                   no se dice aqui sino en la caja de compra, donde rige. */}
@@ -416,7 +515,7 @@ export const PublicProductScreen = ({
                 {/* Con zonas, el tiempo y el envio van juntos por destino: la
                     zona del pais como condicion general y, debajo, donde
                     cambian. Sin zonas, como se configuraban antes. */}
-                {zonas.length > 0 ? (
+                {destino ? null : zonas.length > 0 ? (
                   <li>
                     <Truck size={16} />
                     <span>
@@ -483,7 +582,7 @@ export const PublicProductScreen = ({
                   <ShoppingBag size={16} />
                   <span>
                     {politica.minOrderValue !== null && politica.minOrderValue > 0
-                      ? `Monto mínimo ${formatPesos(politica.minOrderValue, moneda)} + IVA`
+                      ? `Monto mínimo ${formatPesos(politica.minOrderValue, moneda)}`
                       : 'Sin monto mínimo'}
                   </span>
                 </li>
@@ -496,82 +595,113 @@ export const PublicProductScreen = ({
             que hace falta para decidir la compra; aqui, lo que hace falta para
             comprobar que es el producto correcto. */}
         <div className='product-detail-sheet'>
-          {(attributes.length > 0 || product.brand) && (
-            <section className='product-detail-block'>
-              <div className='box-head'>
-                <h3>Especificaciones</h3>
-              </div>
-              <ul className='data-list'>
-                {product.brand && (
-                  <li>
-                    <span className='font-light'>Marca</span>
-                    <span>{product.brand}</span>
-                  </li>
-                )}
-                {product.manufacturer && (
-                  <li>
-                    <span className='font-light'>Fabricante</span>
-                    <span>{product.manufacturer}</span>
-                  </li>
-                )}
-                {attributes.map((pair) => (
-                  <li key={pair.key}>
-                    <span className='font-light'>
-                      {humanizeAttributeKey(pair.key)}
-                    </span>
-                    <span>{pair.value}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/* Lo que describe al producto, en pestañas justo debajo de la
+              informacion comercial. Antes eran bloques apilados despues de las
+              presentaciones, y los documentos —lo primero que revisa un
+              comprador del sector— quedaban al final de la pagina, donde no
+              se veian. */}
+          <Panel title='Información del producto' className='product-info'>
+            <PageTabs
+              label='Información del producto'
+              tabs={INFO_TABS}
+              active={pestana}
+              onSelect={(key) => setPestana(key as InfoTab)}
+            />
 
-          {invima && (
-            <section className='product-detail-block'>
-              <div className='box-head'>
-                <h3>
-                  <FileText size={18} className='me-2' />
-                  Información del INVIMA
-                </h3>
-              </div>
-              <ul className='data-list'>
-                <li>
-                  <span className='font-light'>Composición</span>
-                  <span>
-                    {invima.principiosActivos
-                      .map((principio) =>
-                        [principio.nombre, principio.cantidad, principio.unidad]
-                          .filter(Boolean)
-                          .join(' '),
-                      )
-                      .join(' + ')}
-                  </span>
-                </li>
-                <li>
-                  <span className='font-light'>Registro sanitario</span>
-                  <span>{invima.registroSanitario}</span>
-                </li>
-                {invima.formaFarmaceutica && (
-                  <li>
-                    <span className='font-light'>Forma farmacéutica</span>
-                    <span>{invima.formaFarmaceutica}</span>
-                  </li>
+            {pestana === 'description' &&
+              (product.description ? (
+                <div className='product-info-description'>
+                  <h4>{product.name}</h4>
+                  <p>{product.description}</p>
+                </div>
+              ) : (
+                <p className='font-light'>
+                  El proveedor no registró una descripción para este producto.
+                </p>
+              ))}
+
+            {pestana === 'specs' && (
+              <>
+                {product.brand || product.manufacturer || attributes.length > 0 ? (
+                  <ul className='data-list'>
+                    {product.brand && (
+                      <li>
+                        <span className='font-light'>Marca</span>
+                        <span>{product.brand}</span>
+                      </li>
+                    )}
+                    {product.manufacturer && (
+                      <li>
+                        <span className='font-light'>Fabricante</span>
+                        <span>{product.manufacturer}</span>
+                      </li>
+                    )}
+                    {attributes.map((pair) => (
+                      <li key={pair.key}>
+                        <span className='font-light'>{humanizeAttributeKey(pair.key)}</span>
+                        <span>{pair.value}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  !invima && (
+                    <p className='font-light'>
+                      El proveedor no registró especificaciones para este producto.
+                    </p>
+                  )
                 )}
-                {invima.viasAdministracion.length > 0 && (
-                  <li>
-                    <span className='font-light'>Vía de administración</span>
-                    <span>{invima.viasAdministracion.join(', ')}</span>
-                  </li>
+
+                {invima && (
+                  <>
+                    <h4 className='product-info-subtitle'>Información del INVIMA</h4>
+                    <ul className='data-list'>
+                      <li>
+                        <span className='font-light'>Composición</span>
+                        <span>
+                          {invima.principiosActivos
+                            .map((principio) =>
+                              [principio.nombre, principio.cantidad, principio.unidad]
+                                .filter(Boolean)
+                                .join(' '),
+                            )
+                            .join(' + ')}
+                        </span>
+                      </li>
+                      <li>
+                        <span className='font-light'>Registro sanitario</span>
+                        <span>{invima.registroSanitario}</span>
+                      </li>
+                      {invima.formaFarmaceutica && (
+                        <li>
+                          <span className='font-light'>Forma farmacéutica</span>
+                          <span>{invima.formaFarmaceutica}</span>
+                        </li>
+                      )}
+                      {invima.viasAdministracion.length > 0 && (
+                        <li>
+                          <span className='font-light'>Vía de administración</span>
+                          <span>{invima.viasAdministracion.join(', ')}</span>
+                        </li>
+                      )}
+                      {invima.titular && (
+                        <li>
+                          <span className='font-light'>Titular del registro</span>
+                          <span>{invima.titular}</span>
+                        </li>
+                      )}
+                    </ul>
+                  </>
                 )}
-                {invima.titular && (
-                  <li>
-                    <span className='font-light'>Titular del registro</span>
-                    <span>{invima.titular}</span>
-                  </li>
-                )}
-              </ul>
-            </section>
-          )}
+              </>
+            )}
+
+            {pestana === 'documents' && (
+              <ProductDocumentSlots
+                productId={product.id}
+                documents={product.publicDocuments ?? []}
+              />
+            )}
+          </Panel>
 
           <section className='product-detail-block'>
             <div className='box-head'>
@@ -637,11 +767,6 @@ export const PublicProductScreen = ({
               </tbody>
             </Table>
           </section>
-
-          <ProductDocumentsSection
-            productId={product.id}
-            documents={product.publicDocuments ?? []}
-          />
 
           {/* La razon de ser del maestro: el mismo medicamento, varios
               proveedores, un solo sitio para compararlos. */}

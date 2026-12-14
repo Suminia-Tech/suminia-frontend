@@ -28,7 +28,7 @@ import {
 } from '../../lib/priceTiers';
 import { formatPrice } from '../../lib/productLabels';
 import { Price } from '../common/Price';
-import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from '../../lib/units';
+import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from '@/shared/lib/units';
 import type { Product, ProductPresentation } from '../../model/product.types';
 
 /* Un escalon a medio escribir: las dos cifras son texto hasta que se guarda,

@@ -10,13 +10,14 @@ import { useMounted } from '@/shared/hooks/useMounted';
 import { useDeliveryLocationId, usePricesWithTax } from '@/shared/hooks/useStorePreferences';
 import { extractErrorMessage } from '@/shared/lib/apiError';
 import { uiPreferences } from '@/shared/lib/uiPreferences';
-import { PageHeader, Pagination, SkeletonRows } from '@/shared/ui';
+import { PageHeader, Pagination } from '@/shared/ui';
 import { useAppSelector } from '@/store/hooks';
 
 import { useGetPublicCategoriesQuery } from '../../api/productsApi';
 import { useCatalogProducts } from '../../hooks/useCatalogProducts';
 import { PRODUCT_TYPE_OPTIONS } from '../../lib/productTypes';
 import { ProductCard, type ShipmentNoteProps } from '../common/ProductCard';
+import { ProductCardSkeleton } from '../common/ProductCardSkeleton';
 import {
   CatalogFilters,
   DELIVERY_TIME_OPTIONS,
@@ -362,7 +363,7 @@ export const PublicCatalogScreen = ({
             )}
 
             {isLoading ? (
-              <SkeletonRows rows={6} thumb />
+              <ProductCardSkeleton />
             ) : isError ? (
               <div className='alert alert-danger'>
                 {extractErrorMessage(error, 'No se pudieron cargar los productos.')}

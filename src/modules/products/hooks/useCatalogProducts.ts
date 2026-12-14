@@ -1,6 +1,7 @@
 'use client';
 
 import type { DatatableParams } from '@/shared/api/types';
+import { useDeliveryLocationId } from '@/shared/hooks/useStorePreferences';
 import { useAppSelector } from '@/store/hooks';
 
 import {
@@ -58,7 +59,11 @@ export const useCatalogProduct = (id: string) => {
   const { hydrated, conSesion } = useSession();
 
   const publico = useGetPublicProductQuery(id, { skip: !hydrated || conSesion });
-  const privado = useGetProductQuery(id, { skip: !conSesion });
+  const destino = useDeliveryLocationId();
+  const privado = useGetProductQuery(
+    { id, ...(destino ? { deliveryLocationId: destino } : {}) },
+    { skip: !conSesion },
+  );
 
   const query = conSesion ? privado : publico;
 

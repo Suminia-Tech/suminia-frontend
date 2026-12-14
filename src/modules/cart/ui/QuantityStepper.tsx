@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { Minus, Plus } from 'react-feather';
 
 import {
+  fitQuantity,
   initialQuantity,
   stepDown,
   stepUp,
@@ -14,8 +16,13 @@ import {
    Los botones se mueven de multiplo en multiplo y no de uno en uno: si el
    proveedor despacha de 5 en 5, las cantidades intermedias no existen y
    ofrecerlas solo lleva a un error. El campo se deja escribir a mano —pedir 240
-   a base de pulsaciones seria absurdo— y ahi si puede quedar un numero
-   invalido, que es lo que avisa `quantityError`. */
+   a base de pulsaciones seria absurdo—.
+
+   Lo escrito se queda en borrador hasta salir del campo o pulsar Enter. Si cada
+   tecla se enviara, borrar la cantidad para escribir otra mandaba un 0 al
+   servidor y salia un error en rojo por algo que el comprador ni habia
+   terminado de hacer. Al confirmar, un campo vacio vuelve a la cantidad que
+   habia y un numero imposible se lleva al pedido valido mas cercano. */
 
 interface QuantityStepperProps {
   value: number;
@@ -34,6 +41,16 @@ export const QuantityStepper = ({
   label,
 }: QuantityStepperProps) => {
   const minimo = initialQuantity(rules);
+  // null mientras no se esta escribiendo: entonces se muestra `value` tal cual.
+  const [borrador, setBorrador] = useState<string | null>(null);
+
+  const confirma = () => {
+    if (borrador === null) return;
+    setBorrador(null);
+    if (borrador.trim() === '') return;
+    const cantidad = fitQuantity(Number(borrador), rules);
+    if (cantidad !== value) onChange(cantidad);
+  };
 
   return (
     <div className='cart-stepper'>
@@ -49,11 +66,16 @@ export const QuantityStepper = ({
         type='number'
         className='form-control'
         aria-label={`Cantidad de ${label}`}
-        value={value}
+        value={borrador ?? value}
         min={minimo}
         step={rules.orderMultiple}
         disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onChange={(event) => setBorrador(event.target.value)}
+        onBlur={confirma}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+          if (event.key === 'Escape') setBorrador(null);
+        }}
       />
       <button
         type='button'

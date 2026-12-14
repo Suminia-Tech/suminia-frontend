@@ -63,7 +63,7 @@ export const CompleteShipmentModal = ({
           {falta !== null && meta !== null ? (
             <>
               <p>
-                Te faltan <strong>{pesos(falta)}</strong> para obtener envío gratuito.
+                Agrega desde <strong>{pesos(falta)}</strong> para obtener envío gratuito.
               </p>
               <ShipmentProgressBar label={label} reached={Math.max(0, meta - falta)} goal={meta} />
             </>

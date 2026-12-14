@@ -8,7 +8,7 @@ import {
 } from './productImport';
 import { PRODUCT_TYPE_OPTIONS } from './productTypes';
 import { TAX_OPTIONS } from './tax';
-import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from './units';
+import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from '@/shared/lib/units';
 
 /* La plantilla de importacion, generada en el navegador.
 

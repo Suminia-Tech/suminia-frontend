@@ -1,5 +1,5 @@
 import type { Product, ProductPresentation, ProductStatus } from '../model/product.types';
-import { normalizeUnit } from './units';
+import { normalizeUnit } from '@/shared/lib/units';
 
 export const PRODUCT_STATUS_LABEL: Record<ProductStatus, string> = {
   DRAFT: 'Borrador',

@@ -181,6 +181,9 @@ export interface Product {
   /** Con una sede elegida en el catalogo: el envio y la entrega a esa sede. */
   destinationShipping?: {
     city: string;
+    department?: string | null;
+    /** Si el proveedor entrega en esa sede. */
+    available?: boolean;
     shipping: 'FREE' | 'FREE_FROM_AMOUNT' | 'PAID';
     freeShippingFrom: number | null;
     shippingCost: number | null;

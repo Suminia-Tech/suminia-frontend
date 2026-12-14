@@ -35,10 +35,6 @@ export const ShipmentProgressBar = ({
       >
         <span style={{ width: `${porcentaje}%` }} />
       </div>
-      <div className='shipment-progress-scale font-light'>
-        <span>{pesos(reached)}</span>
-        <span>Meta: {pesos(goal)}</span>
-      </div>
     </>
   );
 };

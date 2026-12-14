@@ -7,7 +7,7 @@ import type {
 } from '../model/product.types';
 import { PRODUCT_TYPE_OPTIONS } from './productTypes';
 import { TAX_OPTIONS, defaultTaxCategory } from './tax';
-import { CONTENT_UNITS, normalizeUnit } from './units';
+import { CONTENT_UNITS, normalizeUnit } from '@/shared/lib/units';
 
 /* Importacion de productos desde Excel: las columnas de la plantilla y la
    lectura de lo que el proveedor devuelve.

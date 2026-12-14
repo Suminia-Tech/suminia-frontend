@@ -3,7 +3,7 @@
 
 export { CheckoutScreen } from './ui/CheckoutScreen';
 /* El resumen por envio, con el envio gratuito de cada uno: lo usa el carrito. */
-export { OrderSummary, ShipmentFreeShipping } from './ui/common/OrderSummary';
+export { OrderSummary, ShipmentFreeShipping, ShipmentTotals } from './ui/common/OrderSummary';
 /* Los productos que completan un envio, que la pagina toma de products y
    cart; y el aviso del catalogo de que un producto suma a un envio. */
 export { EligibleProductsProvider } from './ui/common/shipmentShared';

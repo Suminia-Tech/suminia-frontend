@@ -183,14 +183,21 @@ export const BuyBox = ({
       </div>
 
       <div className='buy-box-total'>
-        <span className='font-light'>
-          {pesos(unitario, formato.currency)} c/u
-          {conDescuento && (
-            <s className='buy-box-base'>
-              {pesos(formato.price as number, formato.currency)}
-            </s>
-          )}
-        </span>
+        {/* El precio unitario ya está en la cabecera de la ficha: aquí solo
+            se repite cuando aporta algo, es decir, cuando el total ya no es
+            igual al unitario o cuando aplica un precio por volumen. */}
+        {cantidad > 1 || conDescuento ? (
+          <span className='font-light'>
+            {pesos(unitario, formato.currency)} c/u
+            {conDescuento && (
+              <s className='buy-box-base'>
+                {pesos(formato.price as number, formato.currency)}
+              </s>
+            )}
+          </span>
+        ) : (
+          <span className='font-light'>Total</span>
+        )}
         <strong>{pesos(unitario * cantidad, formato.currency)}</strong>
       </div>
 

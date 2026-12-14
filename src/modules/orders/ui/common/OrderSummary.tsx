@@ -3,7 +3,10 @@
 import { useContext, useState, type ReactNode } from 'react';
 
 import Link from 'next/link';
-import { ArrowRight, CheckCircle, Package } from 'react-feather';
+import { ArrowRight, CheckCircle, MapPin, Package } from 'react-feather';
+
+import { useDeliveryLocationId } from '@/shared/hooks/useStorePreferences';
+import { deliveryPicker } from '@/shared/lib/deliveryPicker';
 
 import { SkeletonRows } from '@/shared/ui';
 
@@ -18,9 +21,12 @@ import { EligibleContext, pesos, ShipmentProgressBar } from './shipmentShared';
    envio y no sobre el total del carrito. El comprador no sabe quien despacha:
    el envio se describe por las categorias de lo que lleva.
 
-   Donde falta poco para el envio gratis se enseña cuanto, con una barra y un
-   enlace a los productos que suman a ese mismo envio: es lo que hace que
-   alguien agregue una caja mas en vez de pagar el envio.
+   Donde falta para el envio gratis se enseña con una barra y un enlace a los
+   productos que suman a ese mismo envio: es lo que hace que alguien agregue
+   una caja mas en vez de pagar el envio. La meta no se da como cifra exacta:
+   el proveedor la fija sobre sus precios y cada categoria lleva su propio
+   incremento, de modo que lo que falta en precio de venta depende de que se
+   agregue. Se dice "desde", con la estimacion del backend.
 
    Lo calcula el backend para la sede indicada o, sin ella, para la
    predeterminada. Si no se puede calcular —un envio que no llega a esa
@@ -55,11 +61,12 @@ const FreeShippingProgress = ({ shipment }: { shipment: Shipment }) => {
 
   return (
     <div className='shipment-progress'>
-      <p>
-        Agrega <strong>{pesos(falta)}</strong> en productos elegibles y obtén
-        envío gratuito.
-      </p>
+      <p className='shipment-progress-title'>Estás cerca de obtener envío gratis</p>
       <ShipmentProgressBar label={shipment.label} reached={Math.max(0, meta - falta)} goal={meta} />
+      <p>
+        Agrega desde {pesos(falta)} en productos seleccionados de este grupo de envío para
+        obtener envío gratuito.
+      </p>
       {/* Con la lista a mano —en el carrito— se abre el panel; si no, el
           catalogo filtrado. */}
       {slots ? (
@@ -68,11 +75,11 @@ const FreeShippingProgress = ({ shipment }: { shipment: Shipment }) => {
           className='shipment-progress-link'
           onClick={() => setAbierto(true)}
         >
-          Ver productos elegibles <ArrowRight size={14} />
+          Ver productos que aplican al envío gratuito <ArrowRight size={14} />
         </button>
       ) : (
         <Link href={catalogo} className='shipment-progress-link'>
-          Ver productos elegibles <ArrowRight size={14} />
+          Ver productos que aplican al envío gratuito <ArrowRight size={14} />
         </Link>
       )}
       {abierto && (
@@ -109,12 +116,74 @@ const FreeShippingStatus = ({ shipment }: { shipment: Shipment }) => {
    carrito y la vista previa numeran en el mismo orden. Comparte la consulta
    con el resumen, de modo que no hace otra peticion. */
 export const ShipmentFreeShipping = ({ label }: { label: string }) => {
-  const { data } = useGetOrderPreviewQuery('');
+  const { data } = useGetOrderPreviewQuery(useDeliveryLocationId());
   const shipment = data?.data.suppliers.find((s) => s.label === label);
-  if (!shipment || shipment.freeShippingFrom === null) return null;
+  if (!shipment) return null;
+
+  /* Cumplido, se dice con la misma pieza que lo que falta —titulo, barra y
+     texto— y no con una linea suelta: es la noticia que el comprador estaba
+     buscando, y una frase pequeña bajo los productos pasaba desapercibida. */
+  if (shipment.shippingCost === 0) {
+    return (
+      <div className='cart-group-shipping'>
+        <div className='shipment-progress is-done'>
+          <p className='shipment-progress-title'>
+            <CheckCircle size={15} />
+            Este envío cuenta con envío gratuito
+          </p>
+          {shipment.freeShippingFrom !== null && (
+            <>
+              <ShipmentProgressBar label={shipment.label} reached={1} goal={1} />
+              <p>
+                Se cumplió el monto mínimo de {pesos(shipment.freeShippingFrom)} antes de IVA
+                para el envío gratuito.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (shipment.freeShippingFrom === null) return null;
   return (
     <div className='cart-group-shipping'>
       <FreeShippingStatus shipment={shipment} />
+    </div>
+  );
+};
+
+/* El resumen economico de un envio, al pie de su grupo del carrito: cada
+   envio es un pedido aparte, con su propio IVA y su propio costo de envio, y
+   el comprador tiene que poder leer cuanto cuesta cada uno sin sumar. */
+export const ShipmentTotals = ({ label }: { label: string }) => {
+  const { data } = useGetOrderPreviewQuery(useDeliveryLocationId());
+  const shipment = data?.data.suppliers.find((s) => s.label === label);
+  if (!shipment) return null;
+
+  return (
+    <div className='shipment-totals'>
+      <p className='shipment-totals-title'>Resumen del {label.toLocaleLowerCase('es')}</p>
+      <ul className='cart-summary-lines'>
+        <li>
+          <span className='font-light'>Subtotal de productos</span>
+          <span>{pesos(shipment.subtotal)}</span>
+        </li>
+        <li>
+          <span className='font-light'>IVA</span>
+          <span>{pesos(shipment.tax)}</span>
+        </li>
+        <li>
+          <span className='font-light'>Costo de envío</span>
+          <span className={shipment.shippingCost === 0 ? 'shipment-cost is-free' : undefined}>
+            {shipment.shippingCost === 0 ? 'Gratis' : pesos(shipment.shippingCost)}
+          </span>
+        </li>
+        <li className='cart-summary-total'>
+          <span>Total del envío</span>
+          <strong>{pesos(shipment.total)}</strong>
+        </li>
+      </ul>
     </div>
   );
 };
@@ -124,20 +193,85 @@ interface OrderSummaryProps {
   locationId?: string;
   /** Lo que se pinta si el envio no se puede calcular. */
   fallback?: ReactNode;
-  /* En el carrito la barra va en cada grupo, y aqui no se repite. */
-  withProgress?: boolean;
+  /* En el carrito cada envio ya lleva su barra y su resumen en su grupo: aqui
+     van solo el destino, los conteos y los totales de la compra. */
+  compact?: boolean;
+  /** Las lineas del carrito: lo sabe el carrito, no la vista previa. */
+  productCount?: number;
 }
 
 export const OrderSummary = ({
-  locationId = '',
+  locationId,
   fallback = null,
-  withProgress = true,
+  compact = false,
+  productCount,
 }: OrderSummaryProps) => {
-  const { data, isLoading, isFetching, isError } = useGetOrderPreviewQuery(locationId);
+  /* Sin sede explicita —el carrito—, la elegida en "Entregar en". */
+  const elegida = useDeliveryLocationId();
+  const { data, isLoading, isFetching, isError } = useGetOrderPreviewQuery(
+    locationId ?? elegida,
+  );
   const preview = data?.data;
 
   if (isLoading) return <SkeletonRows rows={4} />;
   if (isError || !preview) return <>{fallback}</>;
+
+  if (compact) {
+    return (
+      <div className={`order-summary${isFetching ? ' is-loading' : ''}`}>
+        {preview.city && (
+          <div className='order-summary-destination'>
+            <MapPin size={16} />
+            <span>
+              <strong>Destino de entrega</strong>
+              <small className='font-light'>{preview.city}</small>
+            </span>
+            <button
+              type='button'
+              className='order-summary-change'
+              onClick={() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                deliveryPicker.open();
+              }}
+            >
+              Cambiar
+            </button>
+          </div>
+        )}
+
+        <ul className='cart-summary-lines'>
+          {productCount !== undefined && (
+            <li>
+              <span className='font-light'>Productos diferentes</span>
+              <span>{productCount}</span>
+            </li>
+          )}
+          <li>
+            <span className='font-light'>Envíos</span>
+            <span>{preview.suppliers.length}</span>
+          </li>
+          <li>
+            <span className='font-light'>Subtotal de productos</span>
+            <span>{pesos(preview.subtotal)}</span>
+          </li>
+          <li>
+            <span className='font-light'>IVA</span>
+            <span>{pesos(preview.tax)}</span>
+          </li>
+          <li>
+            <span className='font-light'>Costos de envío</span>
+            <span className={preview.shipping === 0 ? 'shipment-cost is-free' : undefined}>
+              {preview.shipping > 0 ? pesos(preview.shipping) : 'Gratis'}
+            </span>
+          </li>
+          <li className='cart-summary-total'>
+            <span>Total a pagar</span>
+            <strong>{pesos(preview.total)}</strong>
+          </li>
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <div className={`order-summary${isFetching ? ' is-loading' : ''}`}>
@@ -171,7 +305,7 @@ export const OrderSummary = ({
                 </p>
               )}
 
-              {withProgress && <FreeShippingStatus shipment={shipment} />}
+              <FreeShippingStatus shipment={shipment} />
             </li>
           );
         })}

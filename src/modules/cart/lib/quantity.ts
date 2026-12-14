@@ -34,6 +34,16 @@ export const stepDown = (quantity: number, rules: PurchaseRules): number => {
   return anterior < initialQuantity(rules) ? quantity : anterior;
 };
 
+/* Una cantidad escrita a mano, llevada al pedido valido mas cercano: subida al
+   multiplo, nunca por debajo del minimo ni por encima de las existencias. */
+export const fitQuantity = (quantity: number, rules: PurchaseRules): number => {
+  const minimo = initialQuantity(rules);
+  const tope = Math.floor(rules.stock / rules.orderMultiple) * rules.orderMultiple;
+  if (!Number.isFinite(quantity) || quantity <= minimo) return minimo;
+  const ajustada = alMultiplo(Math.round(quantity), rules.orderMultiple);
+  return tope >= minimo ? Math.min(ajustada, tope) : minimo;
+};
+
 /** Lo que hay que decirle a quien escribio una cantidad a mano, o null. */
 export const quantityError = (
   quantity: number,

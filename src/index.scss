@@ -2098,12 +2098,6 @@ $estado-error: #dc3545;
     }
   }
 
-  .product-detail-description {
-    margin-bottom: 0;
-    font-size: 14.5px;
-    line-height: 1.7;
-  }
-
   /* Lo que en B2B se pregunta siempre antes de pedir. Va debajo de la compra y
      no encima: son datos de apoyo, no la decision. */
   /* El registro sanitario, debajo del proveedor: dato de consulta, no de
@@ -2116,84 +2110,6 @@ $estado-error: #dc3545;
     strong {
       font-weight: 600;
       color: $theme-font-color;
-    }
-  }
-
-  /* El corazon y compartir: una fila discreta bajo los datos del producto,
-     antes del precio. */
-  .product-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 20px;
-    margin-bottom: 16px;
-  }
-
-  .product-favorite {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    @include pastilla(34px);
-    height: 34px;
-    border: 1px solid $border-color;
-    border-radius: var(--suminia-radio-control);
-    background-color: $white;
-    font-size: 13px;
-    color: $theme-font-color;
-    transition: all 0.2s;
-
-    &:hover:not(:disabled) {
-      border-color: #d6336c;
-      color: #d6336c;
-    }
-
-    /* Puesto, el corazon se rellena: el borde solo no se distingue de
-       "sin poner" de un vistazo. */
-    &.is-active {
-      border-color: #d6336c;
-      color: #d6336c;
-
-      svg {
-        fill: currentColor;
-      }
-    }
-  }
-
-  .product-share {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-
-    ul {
-      display: flex;
-      gap: 6px;
-      margin: 0;
-      padding: 0;
-    }
-
-    li {
-      display: block;
-    }
-
-    a,
-    button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      border: 1px solid $border-color;
-      border-radius: 50%;
-      background-color: $white;
-      color: $theme-font-color;
-      transition: all 0.2s;
-
-      &:hover,
-      &.is-done {
-        border-color: var(--theme-color);
-        color: var(--theme-color);
-      }
     }
   }
 
@@ -2235,9 +2151,208 @@ $estado-error: #dc3545;
   }
 }
 
+/* El envio a la sede elegida en "Entregar en", en la ficha del producto. Una
+   caja aparte porque es lo unico de la ficha que depende del comprador. */
+.product-destination {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: rgba(var(--theme-color-rgb), 0.025);
+
+  .product-destination-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid $border-color;
+
+    > svg {
+      flex-shrink: 0;
+      color: var(--theme-color);
+    }
+
+    > span {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+
+      small {
+        font-size: 12.5px;
+      }
+
+      strong {
+        font-size: 14.5px;
+        font-weight: 600;
+        color: $theme-font-color;
+      }
+    }
+  }
+
+  .product-destination-change {
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--theme-color);
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  ul.product-destination-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+
+      > svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: var(--theme-color);
+      }
+
+      > span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      strong {
+        font-size: 14px;
+        font-weight: 600;
+        color: $theme-font-color;
+      }
+
+      small {
+        font-size: 12.5px;
+      }
+    }
+  }
+
+  .product-destination-free {
+    font-weight: 500;
+    color: var(--bs-success);
+  }
+
+  .product-destination-none {
+    margin: 12px 0 0;
+    font-size: 13.5px;
+    color: var(--bs-danger);
+  }
+}
+
 /* La hoja de datos: todo lo que describe al producto, debajo y a lo ancho.
    Arriba va lo que hace falta para decidir la compra; aqui, lo que hace falta
    para comprobar que es el producto correcto. */
+/* Favoritos, compartir y la ficha tecnica: una barra debajo de la imagen
+   del producto, con las tres acciones repartidas a lo ancho. */
+.product-actions {
+  /* Las tres del mismo ancho y siempre en una fila: los textos son cortos
+     para que quepan tambien en la columna estrecha de la imagen. */
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.product-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  @include pastilla(38px);
+  height: 38px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-control);
+  background-color: $white;
+  font-size: 13px;
+  color: $theme-font-color;
+  white-space: nowrap;
+  transition: all 0.2s;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover:not(:disabled),
+  &[aria-expanded='true'] {
+    border-color: var(--theme-color);
+    color: var(--theme-color);
+  }
+}
+
+.product-favorite {
+  &:hover:not(:disabled) {
+    border-color: #d6336c;
+    color: #d6336c;
+  }
+
+  /* Puesto, el corazon se rellena: el contorno solo no se distingue de
+     "sin poner" de un vistazo. */
+  &.is-active {
+    border-color: #d6336c;
+    color: #d6336c;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+}
+
+.product-share-menu {
+  min-width: 220px;
+  padding: 8px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+
+  /* El tema pone `li { display: inline-block }` en todo el documento. */
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: block;
+  }
+
+  a,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 10px;
+    background-color: transparent;
+    font-size: 13.5px;
+    color: $theme-font-color;
+    text-align: left;
+
+    &:hover {
+      background-color: $light-blue;
+      color: var(--theme-color);
+    }
+  }
+}
+
 .product-detail-sheet {
   margin-top: 50px;
 
@@ -2250,6 +2365,38 @@ $estado-error: #dc3545;
 
   .product-detail-block + .product-detail-block {
     margin-top: 40px;
+  }
+
+  /* Descripción, especificaciones y documentos, en pestañas. */
+  .product-info {
+    margin-bottom: 40px;
+
+    .page-tabs {
+      margin-bottom: 18px;
+    }
+  }
+
+  .product-info-description {
+    max-width: 90ch;
+
+    h4 {
+      margin-bottom: 8px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    p {
+      margin-bottom: 0;
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: rgba($theme-font-color, 0.8);
+    }
+  }
+
+  .product-info-subtitle {
+    margin: 24px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
   }
 
   .box-head h3 {
@@ -2341,7 +2488,7 @@ $estado-error: #dc3545;
   }
 
   .product-detail-skeleton-media {
-    flex: 0 0 45%;
+    flex: 0 0 calc(41.666% - 20px);
     aspect-ratio: 4 / 3;
     border-radius: var(--suminia-radio-caja);
   }
@@ -3256,6 +3403,59 @@ $estado-error: #dc3545;
 
 .page-skeleton .catalog-skeleton {
   padding: 0;
+}
+
+/* La tarjeta del catalogo mientras carga: la caja es la real (.catalog-card) y
+   por dentro, barras con el alto de cada linea de texto. */
+.catalog-card-skeleton {
+  animation: skeleton-appear 0.2s ease-out 0.25s both;
+
+  .catalog-card {
+    pointer-events: none;
+
+    &:hover {
+      box-shadow: none;
+    }
+  }
+
+  .sk-media {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .sk-category {
+    width: 40%;
+    height: 10px;
+    margin-bottom: 8px;
+  }
+
+  .sk-name {
+    width: 90%;
+    height: 14px;
+    margin-bottom: 6px;
+
+    &.is-short {
+      width: 60%;
+    }
+  }
+
+  .sk-meta {
+    width: 55%;
+    height: 10px;
+    margin-top: 4px;
+  }
+
+  .sk-presentation {
+    width: 35%;
+    height: 11px;
+  }
+
+  .sk-price {
+    width: 50%;
+    height: 18px;
+    margin: 4px 0 2px;
+  }
 }
 
 @keyframes catalog-skeleton {
@@ -6219,9 +6419,9 @@ select.form-control.is-invalid,
    lista vertical propia tiene que decir que lo es. */
 .cart-line {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 120px auto 110px 32px;
+  grid-template-columns: 64px minmax(0, 1fr) 150px auto 120px;
   gap: 12px;
-  align-items: center;
+  align-items: start;
   padding: 14px 16px;
   border-bottom: 1px solid $border-color;
 
@@ -6285,20 +6485,55 @@ select.form-control.is-invalid,
 .cart-line-total {
   font-weight: 600;
   text-align: right;
+
+  small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+  }
 }
 
-.cart-line-remove {
+.cart-line-tax {
+  color: var(--theme-color);
+}
+
+/* Favoritos y eliminar, en una fila bajo los datos del producto. */
+.cart-line-actions {
+  display: flex;
+  justify-content: space-between;
+  grid-column: 2 / -1;
+  padding-top: 8px;
+  border-top: 1px dashed $border-color;
+}
+
+.line-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: none;
-  color: $font-dark;
+  font-size: 12.5px;
+  color: rgba($theme-font-color, 0.7);
 
   &:hover:not(:disabled) {
-    color: #d32f2f;
+    color: var(--theme-color);
   }
 
   &:disabled {
     opacity: 0.4;
+  }
+
+  &.line-remove:hover:not(:disabled) {
+    color: #d32f2f;
+  }
+
+  &.line-favorite.is-active {
+    color: #d6336c;
+
+    svg {
+      fill: currentColor;
+    }
   }
 }
 
@@ -6347,9 +6582,105 @@ select.form-control.is-invalid,
   }
 }
 
-.cart-summary-note {
-  margin-bottom: 12px;
-  font-size: 12.5px;
+/* "Gratis" en verde, en el resumen de compra y en el de cada envio. */
+.cart-summary-lines .is-free {
+  font-weight: 600;
+  color: var(--chart-tone-3);
+}
+
+/* El resumen economico de un envio, al pie de su grupo. */
+.shipment-totals {
+  padding: 14px 16px 8px;
+  border-top: 1px solid $border-color;
+
+  .cart-summary-lines {
+    margin-bottom: 0;
+  }
+}
+
+.shipment-totals-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: $theme-font-color;
+}
+
+/* "Vaciar carrito", encima de los envios y a la derecha: es una accion sobre
+   todo el carrito, no sobre el resumen de la compra. */
+.cart-aside-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+/* El destino de entrega, arriba del resumen de compra, con el acceso a
+   cambiarlo en la cabecera. */
+.order-summary-destination {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid $border-color;
+
+  > svg {
+    flex: 0 0 auto;
+    margin-top: 2px;
+    color: var(--theme-color);
+  }
+
+  > span {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    font-size: 13.5px;
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+}
+
+.order-summary-change {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--theme-color);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.cart-shipments-notice {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $light-blue;
+
+  svg {
+    flex: 0 0 auto;
+    margin-top: 2px;
+    color: var(--theme-color);
+  }
+
+  p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: $font-light;
+  }
+
+  .cart-shipments-notice-title {
+    margin-bottom: 2px;
+    font-weight: 600;
+    color: $theme-font-color;
+  }
 }
 
 /* --- Sedes de entrega --- */
@@ -6459,24 +6790,6 @@ select.form-control.is-invalid,
 .location-form {
   .form-label {
     font-size: 13px;
-  }
-}
-
-/* El aviso de pedido minimo, en el grupo del proveedor al que le falta. */
-.cart-group-min {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  margin: 0;
-  border-top: 1px solid $border-color;
-  background-color: #fdf4e3;
-  font-size: 13.5px;
-  color: #6b4e0d;
-
-  svg {
-    flex: 0 0 auto;
-    color: #a97a17;
   }
 }
 
@@ -8632,29 +8945,9 @@ ul.order-report-options {
   }
 }
 
-/* La cotizacion formal en el carrito, debajo de los botones. */
+/* "Generar cotizacion", debajo de "Continuar compra". */
 .quote-from-cart {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid $border-color;
-
-  > div {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  strong {
-    font-size: 14px;
-  }
-
-  small {
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
+  margin-top: 10px;
 }
 
 /* Cada proveedor de una cotizacion, con su nombre encima de sus lineas. El
@@ -8924,12 +9217,6 @@ ul.order-report-options {
   }
 }
 
-.shipment-progress-scale {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-  font-size: 11.5px;
-}
 
 /* En el grupo del carrito, entre las lineas y el subtotal. */
 .cart-group-shipping {
@@ -8940,27 +9227,67 @@ ul.order-report-options {
   .shipment-progress {
     margin: 0;
   }
+}
 
-  .shipment-progress-bar {
-    max-width: 420px;
+/* "Estas cerca de obtener envio gratis": el titulo en verde, la barra y, debajo,
+   cuanto falta como minimo y el boton a lo que suma a ese envio. */
+.shipment-progress {
+  .shipment-progress-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--chart-tone-3);
   }
 
-  .shipment-progress-scale {
-    max-width: 420px;
+  /* Lo que impide comprar —el pedido minimo— en ambar, como los avisos del
+     tema; lo que solo ahorra —el envio gratis— en verde. */
+  &.is-warning {
+    .shipment-progress-title {
+      color: #a97a17;
+    }
+
+    .shipment-progress-bar span {
+      background-color: #e0a526;
+    }
+  }
+
+  /* Cumplido, sin enlace debajo: el texto queda pegado a la barra. */
+  &.is-done p:last-child {
+    margin-bottom: 0;
+  }
+
+  .shipment-progress-bar + p {
+    margin-top: 8px;
   }
 }
 
 .shipment-progress-link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 12.5px;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 16px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  font-size: 13px;
   font-weight: 600;
   color: var(--theme-color);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--theme-color);
+    background-color: rgba(var(--theme-color-rgb), 0.04);
+    color: var(--theme-color);
+  }
 }
 
 /* "Completa tu pedido": el panel con los productos que salen en el mismo

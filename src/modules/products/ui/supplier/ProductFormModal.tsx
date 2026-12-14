@@ -44,7 +44,7 @@ import {
 import { PRODUCT_TYPE_HELP, PRODUCT_TYPE_OPTIONS } from '../../lib/productTypes';
 import { TAX_OPTIONS, defaultTaxCategory, taxLabel } from '../../lib/tax';
 import { formatPrice } from '../../lib/productLabels';
-import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from '../../lib/units';
+import { CONTENT_UNITS, PACKAGING_SUGGESTIONS } from '@/shared/lib/units';
 import type {
   CatalogMedicine,
   CatalogMedicineSearchResult,

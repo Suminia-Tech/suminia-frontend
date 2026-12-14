@@ -17,6 +17,12 @@ export interface CartItem {
   imageUrl: string | null;
   /** El codigo de Suminia del producto, CRS-20417. */
   referenceCode: string;
+  brand: string | null;
+  /** Referencia o modelo del fabricante, cuando aplica. */
+  reference: string | null;
+  /** Lo que trae cada unidad de venta: 50 unidades, 500 mL. */
+  contentQuantity: number | null;
+  contentUnit: string | null;
 
   quantity: number;
   /** El de esta cantidad: si alcanza un escalon, ya viene rebajado. */

@@ -7,6 +7,7 @@ import { Check, ChevronDown, MapPin } from 'react-feather';
 import { Dropdown, DropdownMenu, DropdownToggle } from 'reactstrap';
 
 import { useDeliveryLocationId } from '@/shared/hooks/useStorePreferences';
+import { deliveryPicker } from '@/shared/lib/deliveryPicker';
 import { uiPreferences } from '@/shared/lib/uiPreferences';
 
 import { useGetDeliveryLocationsQuery } from '../../api/deliveryLocationsApi';
@@ -33,6 +34,9 @@ export const DeliveryCityPicker = () => {
   useEffect(() => {
     if (!actual && predeterminada) uiPreferences.setDeliveryLocationId(predeterminada.id);
   }, [actual, predeterminada]);
+
+  /* "Cambiar destino" desde la ficha del producto abre este mismo menu. */
+  useEffect(() => deliveryPicker.onOpen(() => setAbierto(true)), []);
 
   if (isError || !actual) return null;
 

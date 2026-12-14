@@ -6,8 +6,9 @@ import {
   EligibleProductsProvider,
   OrderSummary,
   ShipmentFreeShipping,
+  ShipmentTotals,
 } from '@/modules/orders';
-import { EligibleProductsList } from '@/modules/products';
+import { EligibleProductsList, FavoriteToggle } from '@/modules/products';
 import { Breadcrumbs } from '@/shared/ui';
 
 export const metadata: Metadata = {
@@ -38,6 +39,8 @@ export default function CarritoPage() {
             extra={<CreateQuoteButton />}
             Summary={OrderSummary}
             GroupShipping={ShipmentFreeShipping}
+            GroupTotals={ShipmentTotals}
+            Favorite={FavoriteToggle}
           />
         </EligibleProductsProvider>
       </div>
