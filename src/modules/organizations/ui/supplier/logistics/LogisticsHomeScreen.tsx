@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { AlertCircle, CheckCircle, ChevronRight } from 'react-feather';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { PageHeader, PageSkeleton, Panel } from '@/shared/ui';
+import { PageSkeleton, Panel } from '@/shared/ui';
 
 import { useSupplierLogistics } from '../../../hooks/useLogisticsForm';
 import { LOGISTICS_BLOCKS, blockPath } from '../../../lib/logistics';
@@ -23,11 +23,6 @@ export const LogisticsHomeScreen = () => {
 
   return (
     <>
-      <PageHeader
-        title='Condiciones logísticas'
-        description='Configura la cobertura, las tarifas y los tiempos de entrega de tu empresa.'
-      />
-
       {isError ? (
         <div className='alert alert-danger'>
           {extractErrorMessage(error, 'No fue posible cargar las condiciones logísticas.')}
@@ -35,8 +30,8 @@ export const LogisticsHomeScreen = () => {
       ) : (
         <>
           <Panel
-            title='Configuración logística'
-            description='Cada bloque se configura y se guarda por separado.'
+            title='Condiciones logísticas'
+            description='Configura la cobertura, las tarifas y los tiempos de entrega de tu empresa.'
             warning={
               logistics?.configured
                 ? undefined

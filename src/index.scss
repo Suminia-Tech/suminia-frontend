@@ -13351,20 +13351,32 @@ legend.form-label {
 /* Las cuatro filas de la pantalla principal: las de los pasos del registro,
    con el icono en la misma pastilla teñida que la cabecera de un panel. */
 ul.registration-steps.logistics-blocks {
-  /* Dentro de su panel: una lista con separadores, no tarjetas sueltas. El
-     fondo al pasar el cursor sobresale un poco para no pegarse al texto. */
+  /* Dentro de su panel: una lista de borde a borde, con separadores de lado
+     a lado y el mismo relleno en todas las filas. Sin el margen negativo, la
+     primera y la ultima sumaban el relleno del panel al suyo y quedaban con
+     el doble de aire que las de en medio. */
   gap: 0;
-  margin: 0;
+  margin: -24px;
 
   li + li {
     border-top: 1px solid $border-color;
   }
 
+  li:last-child a {
+    border-radius: 0 0 var(--suminia-radio-caja) var(--suminia-radio-caja);
+  }
+
+  /* Con el aviso de bloques pendientes encima, la lista empieza debajo de
+     el y no sobre el. */
+  .panel-warning + & {
+    margin-top: 8px;
+  }
+
   a {
     gap: 16px;
-    margin: 0 -12px;
-    padding: 16px 12px;
+    padding: 18px 24px;
     border: 0;
+    border-radius: 0;
 
     &:hover {
       background-color: rgba(var(--theme-color-rgb), 0.04);
