@@ -149,6 +149,9 @@ verificacion de correo— va en `(suminia)/`.
   `li { display: inline-block }` para todo el documento, de modo que cualquier lista
   vertical propia tiene que decir explícitamente que lo es. Se descubrió con el panel
   lateral contraído, donde los iconos se colocaban de dos en dos.
+  Lo mismo con `section`: `base/_reset.scss` le da `padding-top: 80px` a todo
+  `<section>`. Una subdivisión dentro de un panel va en `<div>`; con `<section>` deja un
+  hueco en blanco encima, como pasó en Condiciones logísticas.
 
   **Comprobar el alcance antes de copiar una clase.** Muchas del tema solo están
   definidas anidadas dentro de un contenedor y fuera de él no hacen nada:

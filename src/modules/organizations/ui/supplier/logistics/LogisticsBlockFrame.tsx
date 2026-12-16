@@ -36,7 +36,9 @@ export const LogisticsSection = ({
   action?: ReactNode;
   children?: ReactNode;
 }) => (
-  <section className='logistics-section'>
+  /* div y no section: el tema le pone 80px de padding superior a todo
+     <section> (base/_reset.scss). */
+  <div className='logistics-section'>
     {(title || action) && (
       <div className='logistics-section-head'>
         <div>
@@ -47,7 +49,7 @@ export const LogisticsSection = ({
       </div>
     )}
     {children}
-  </section>
+  </div>
 );
 
 interface LogisticsBlockFrameProps {
