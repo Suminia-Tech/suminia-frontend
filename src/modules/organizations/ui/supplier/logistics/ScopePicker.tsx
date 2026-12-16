@@ -152,6 +152,8 @@ export const ScopeListPicker = ({
   const [nuevo, setNuevo] = useState<Scope>(GENERAL_SCOPE);
   /* Cambiar la key reinicia el selector despues de añadir. */
   const [vuelta, setVuelta] = useState(0);
+  /* La fila para elegir un destino queda oculta hasta pulsar "Nuevo grupo". */
+  const [agregando, setAgregando] = useState(false);
   const completo = Boolean(nuevo.groupId || nuevo.department);
   const repetido = values.some((v) => sameScope(v, nuevo));
   const gruposLibres = groups.filter((g) => !values.some((v) => v.groupId === g.id));
@@ -187,61 +189,71 @@ export const ScopeListPicker = ({
         </div>
       )}
 
-      {(gruposLibres.length > 0 || onViewGroups || viewGroupsHref) && (
-        <div className='scope-quick-groups'>
-          {/* Titulo arriba y botones debajo, como los destinos elegidos. */}
-          <span className='form-label d-block'>Tus grupos</span>
-          <div className='place-picker-list'>
-            {gruposLibres.map((g) => (
-              <button
-                type='button'
-                key={g.id}
-                className='btn btn-outline-secondary btn-sm btn-with-icon'
-                onClick={() => anadir({ department: null, city: null, groupId: g.id })}
-              >
-                <Plus size={14} /> {g.name}
-              </button>
-            ))}
-            {onViewGroups && (
-              <button
-                type='button'
-                className='btn btn-link btn-sm btn-with-icon logistics-view-groups'
-                onClick={onViewGroups}
-              >
-                Ver grupos <ArrowDown size={14} />
-              </button>
-            )}
-            {!onViewGroups && viewGroupsHref && (
-              <Link href={viewGroupsHref} className='btn btn-link btn-sm btn-with-icon logistics-view-groups'>
-                Ver grupos <ArrowRight size={14} />
-              </Link>
-            )}
-          </div>
+      <div className='scope-quick-groups'>
+        {/* Titulo arriba y botones debajo, como los destinos elegidos. */}
+        <span className='form-label d-block'>Tus grupos</span>
+        <div className='place-picker-list'>
+          {!agregando && (
+            <button
+              type='button'
+              className='btn btn-outline-secondary btn-sm btn-with-icon'
+              onClick={() => setAgregando(true)}
+            >
+              <Plus size={14} /> Nuevo grupo
+            </button>
+          )}
+          {gruposLibres.map((g) => (
+            <button
+              type='button'
+              key={g.id}
+              className='btn btn-outline-secondary btn-sm btn-with-icon'
+              onClick={() => anadir({ department: null, city: null, groupId: g.id })}
+            >
+              <Plus size={14} /> {g.name}
+            </button>
+          ))}
+          {onViewGroups && (
+            <button
+              type='button'
+              className='btn btn-link btn-sm btn-with-icon logistics-view-groups'
+              onClick={onViewGroups}
+            >
+              Ver grupos <ArrowDown size={14} />
+            </button>
+          )}
+          {!onViewGroups && viewGroupsHref && (
+            <Link href={viewGroupsHref} className='btn btn-link btn-sm btn-with-icon logistics-view-groups'>
+              Ver grupos <ArrowRight size={14} />
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {agregando && (
+        <div className='place-picker-add'>
+          <ScopePicker
+            key={vuelta}
+            id={id}
+            value={nuevo}
+            groups={groups}
+            onChange={setNuevo}
+          />
+          <button
+            type='button'
+            className='btn btn-outline-secondary btn-sm btn-with-icon'
+            disabled={!completo || repetido}
+            onClick={() => {
+              anadir(nuevo);
+              setNuevo(GENERAL_SCOPE);
+              setVuelta((n) => n + 1);
+              setAgregando(false);
+            }}
+          >
+            <Plus size={15} /> Agregar
+          </button>
         </div>
       )}
-
-      <div className='place-picker-add'>
-        <ScopePicker
-          key={vuelta}
-          id={id}
-          value={nuevo}
-          groups={groups}
-          onChange={setNuevo}
-        />
-        <button
-          type='button'
-          className='btn btn-outline-secondary btn-sm btn-with-icon'
-          disabled={!completo || repetido}
-          onClick={() => {
-            anadir(nuevo);
-            setNuevo(GENERAL_SCOPE);
-            setVuelta((n) => n + 1);
-          }}
-        >
-          <Plus size={15} /> Agregar
-        </button>
-      </div>
-      {repetido && <small className='font-light'>Ese destino ya está en la lista.</small>}
+      {agregando && repetido && <small className='font-light'>Ese destino ya está en la lista.</small>}
       {error && <small className='text-danger d-block'>{error}</small>}
     </div>
   );

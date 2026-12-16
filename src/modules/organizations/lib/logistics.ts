@@ -122,7 +122,13 @@ export interface CoverageForm {
 export const toCoverageForm = (l: Logistics | null | undefined): CoverageForm => ({
   originWarehouseId: l?.originWarehouseId ?? '',
   coverageKind: l?.coverageKind ?? '',
-  areas: l?.coverageAreas ?? [],
+  /* Sin destinos guardados, la cobertura arranca con los tres grupos de
+     Suminia. */
+  areas: l?.coverageAreas.length
+    ? l.coverageAreas
+    : (l?.groups ?? [])
+        .filter((g) => g.isDefault)
+        .map((g) => ({ department: null, city: null, groupId: g.id })),
   exclusions: l?.exclusions ?? [],
   groups: l?.groups ?? [],
 });
