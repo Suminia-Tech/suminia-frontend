@@ -3,10 +3,15 @@
 import { useState } from 'react';
 import { ChevronDown, Eye, Upload } from 'react-feather';
 
-import { formatDate, formatDay, todayInColombia } from '@/shared/lib/dates';
+import {
+  formatDate,
+  formatDay,
+  oneYearAfterInColombia,
+  todayInColombia,
+} from '@/shared/lib/dates';
 import { FileDropZone } from '@/shared/ui';
 
-import type { LegalDocumentOption } from '../../lib/commercialProfile';
+import type { DocumentVigencia, LegalDocumentOption } from '../../lib/commercialProfile';
 import {
   DOCUMENT_STATE_META,
   versionStatusLabel,
@@ -54,6 +59,14 @@ const describeSlot = (slot: DocumentSlot, option: LegalDocumentOption, editable:
   }
 };
 
+/* Lo que se dice bajo la fecha al aprobar, segun como vence el documento. */
+const VIGENCIA_HELP: Record<DocumentVigencia, string> = {
+  anual:
+    'Este documento se renueva cada año: se propone un año después de su carga. Ajusta la fecha si el documento indica otra.',
+  certificado: 'Registra la fecha de vigencia que figura en el certificado.',
+  permanente: 'Este documento no vence. Registra una fecha solo si el documento la indica.',
+};
+
 interface LegalDocumentSlotProps {
   option: LegalDocumentOption;
   slot: DocumentSlot;
@@ -95,6 +108,7 @@ const LegalDocumentSlot = ({
   const [expiresAt, setExpiresAt] = useState('');
 
   const { state, latest } = slot;
+  const vigencia = option.vigencia ?? 'anual';
   /* Uno que se sube solo a pedido no esta "pendiente" mientras nadie lo pida. */
   const aPedido = option.onRequest && state === 'MISSING';
   const meta = aPedido
@@ -182,7 +196,16 @@ const LegalDocumentSlot = ({
                   <button
                     type='button'
                     className='btn btn-primary btn-sm'
-                    onClick={() => setMode('approve')}
+                    onClick={() => {
+                      /* Se abre con la fecha propuesta, no vacia: un documento
+                         anual aprobado sin fecha no avisaria nunca que hay que
+                         renovarlo. */
+                      const propuesta =
+                        vigencia === 'anual' ? oneYearAfterInColombia(latest.uploadedAt) : '';
+                      const hoy = todayInColombia();
+                      setExpiresAt(propuesta && propuesta < hoy ? hoy : propuesta);
+                      setMode('approve');
+                    }}
                   >
                     Aprobar
                   </button>
@@ -199,7 +222,7 @@ const LegalDocumentSlot = ({
               {mode === 'approve' && (
                 <>
                   <label className='form-label' htmlFor={`vence-${latest.id}`}>
-                    Vence el (opcional)
+                    {vigencia === 'permanente' ? 'Vence el (opcional)' : 'Vence el'}
                   </label>
                   <input
                     id={`vence-${latest.id}`}
@@ -210,7 +233,7 @@ const LegalDocumentSlot = ({
                     onChange={(event) => setExpiresAt(event.target.value)}
                   />
                   <small className='font-light'>
-                    Déjalo vacío si el documento no vence. Pasada la fecha se mostrará como vencido.
+                    {VIGENCIA_HELP[vigencia]} Pasada la fecha se mostrará como vencido.
                   </small>
                   <div className='document-review-actions'>
                     <button

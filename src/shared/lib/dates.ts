@@ -43,6 +43,16 @@ export const formatDay = (iso: string | null | undefined): string | null => {
 export const todayInColombia = (): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
 
+/** El mismo dia un año despues, en Colombia, como YYYY-MM-DD. Un 29 de
+    febrero pasa al 28: el año siguiente no lo tiene. */
+export const oneYearAfterInColombia = (iso: string): string => {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' })
+    .format(new Date(iso))
+    .split('-');
+  const dia = month === '02' && day === '29' ? '28' : day;
+  return `${Number(year) + 1}-${month}-${dia}`;
+};
+
 /* Con hora, en Colombia: para los plazos que se cuentan en horas y para el
    historial de un pedido, donde el orden de lo que paso el mismo dia importa.
 

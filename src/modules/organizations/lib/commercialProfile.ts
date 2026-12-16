@@ -127,7 +127,14 @@ export interface LegalDocumentOption {
   optionalLabel?: string;
   /* Sin etiqueta mientras no se ha subido: ni "Opcional" ni "Si aplica". */
   quiet?: boolean;
+  /* Como vence, para la fecha que se propone al aprobarlo. Casi todos se
+     renuevan cada año, y ese es el valor por defecto: se propone un año
+     despues de la carga. Las certificaciones del INVIMA traen su propia
+     vigencia, que se toma del documento. La cedula no vence. */
+  vigencia?: DocumentVigencia;
 }
+
+export type DocumentVigencia = 'anual' | 'certificado' | 'permanente';
 
 /* El documento con los beneficiarios finales. Se guarda con el tipo que
    antes era el certificado de composicion accionaria: esa certificacion es
@@ -173,6 +180,7 @@ export const legalDocumentOptions = (
       label: natural ? 'Cédula' : 'Cédula del representante legal',
       help: 'Por ambas caras, en un solo archivo.',
       required: esComprador,
+      vigencia: 'permanente',
     },
     {
       value: 'CHAMBER_OF_COMMERCE',
@@ -218,6 +226,7 @@ export const WAREHOUSE_CCAA_OPTION: LegalDocumentOption = {
   label: 'CCAA',
   help: 'Certificado de Capacidad de Almacenamiento y Acondicionamiento de esta bodega, expedido por el INVIMA.',
   required: false,
+  vigencia: 'certificado',
   onRequest: true,
   quiet: true,
 };
@@ -231,6 +240,7 @@ export const SANITARY_CERTIFICATION_OPTIONS: LegalDocumentOption[] = [
     label: 'Certificado de Buenas Prácticas de Manufactura (BPM)',
     help: 'Expedido por el INVIMA. Aplica si fabricas.',
     required: false,
+    vigencia: 'certificado',
     onRequest: true,
     optionalLabel: 'Si aplica',
   },
@@ -239,6 +249,7 @@ export const SANITARY_CERTIFICATION_OPTIONS: LegalDocumentOption[] = [
     label: 'Certificado de Buenas Prácticas de Almacenamiento (BPA)',
     help: 'Aplica si almacenas medicamentos o dispositivos médicos.',
     required: false,
+    vigencia: 'certificado',
     onRequest: true,
     optionalLabel: 'Si aplica',
   },
