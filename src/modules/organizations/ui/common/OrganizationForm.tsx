@@ -4,8 +4,7 @@ import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'reac
 import { Plus, X } from 'react-feather';
 import { toast } from 'react-toastify';
 
-import { citiesOf, resolvePlace } from '@/shared/lib/colombia';
-import { describeExclusions, describeZone } from '@/shared/lib/shippingTerms';
+import { resolvePlace } from '@/shared/lib/colombia';
 import { isColombianMobile, isEmail } from '@/shared/lib/validators';
 import { CitySelect, DepartmentSelect, MoneyInput, Panel } from '@/shared/ui';
 
@@ -28,28 +27,16 @@ const TAB_TITLE: Record<CompanyTab, string> = {
   perfil: 'Perfil y medio de pago',
 };
 import { avisoDe, SECTION, type Pending } from '../../lib/pendings';
-import {
-  emptyZone,
-  exclusionDepartments,
-  toCoverageValues,
-  toZoneTerms,
-  zoneErrors,
-  type CoverageKind,
-  type ZoneValues,
-} from '../../lib/zones';
 import { paymentTermsLocked } from '../../lib/paymentTerms';
 import { formatTaxId } from '../../lib/taxId';
 import type {
   ActivityLines,
   Organization,
-  Place,
   SupplierActivity,
   SupplierProductLine,
 } from '../../model/organization.types';
 import CreditLetterSlot from './CreditLetterSlot';
 import PaymentTermsSummary from './PaymentTermsSummary';
-import { CityPicker } from './PlacePicker';
-import ZonesFields from './ZonesFields';
 import BuyerProfileFields, {
   type BuyerProfileErrors,
   type BuyerProfileValues,
@@ -66,19 +53,6 @@ import SupplierContactsFields, {
   toContactsValues,
   type ContactValues,
 } from './SupplierContactsFields';
-
-const COVERAGE_OPTIONS: { value: Exclude<CoverageKind, ''>; label: string; help: string }[] = [
-  {
-    value: 'national',
-    label: 'Todo el país',
-    help: 'Defines unas condiciones generales y, si lo necesitas, condiciones distintas para departamentos o municipios.',
-  },
-  {
-    value: 'zones',
-    label: 'Zonas específicas',
-    help: 'Atiendes solo los departamentos o municipios que agregues, cada uno con sus condiciones.',
-  },
-];
 
 /* A donde se escribe para cambiar lo que no se edita desde el panel. */
 const SUPPORT_EMAIL = 'soporte@suminia.io';
@@ -124,11 +98,6 @@ export interface OrganizationFormValues {
      monto" se ven igual en el campo vacio. */
   minOrder: 'yes' | 'no';
   minOrderValue: string;
-  /* La cobertura: todo el pais o unas zonas, cada zona con su tiempo de
-     entrega y su envio, y los municipios excluidos. */
-  coverage: CoverageKind;
-  zones: ZoneValues[];
-  coverageExclusions: Place[];
   /* Los descuentos por pronto pago: si los ofrece y, para cada uno, cuanto
      y en cuantos dias. Vacio es "no lo ha dicho". */
   earlyPayment: '' | 'yes' | 'no';
@@ -184,8 +153,6 @@ type TextField = Exclude<
   | 'contacts'
   | 'customAreas'
   | 'warehouses'
-  | 'coverage'
-  | 'zones'
   | 'orderEmails'
   | 'legalNature'
   | 'buyerActivity'
@@ -193,7 +160,6 @@ type TextField = Exclude<
   | 'earlyPayment'
   | 'earlyPaymentDiscounts'
   | 'minOrder'
-  | 'coverageExclusions'
   | 'electronicInvoicing'
 >;
 
@@ -262,7 +228,6 @@ const toValues = (organization: Organization): OrganizationFormValues => ({
   ...resolvePlace(organization.city, organization.department),
   minOrder: (organization.minOrderValue ?? 0) > 0 ? 'yes' : 'no',
   minOrderValue: organization.minOrderValue === null ? '' : String(organization.minOrderValue),
-  ...toCoverageValues(organization),
   earlyPayment:
     organization.offersEarlyPaymentDiscount == null
       ? ''
@@ -377,28 +342,6 @@ const OrganizationForm = ({
   const [warehouseErrors, setWarehouseErrors] = useState<Record<number, string>>({});
   const [earlyPaymentError, setEarlyPaymentError] = useState<string | null>(null);
   const [minOrderError, setMinOrderError] = useState<string | null>(null);
-  const [zoneErrorsState, setZoneErrors] = useState<Record<number, string>>({});
-  const [coverageError, setCoverageError] = useState<string | null>(null);
-
-  const nacional = values.coverage === 'national';
-  /* Los departamentos donde se pueden excluir municipios: con cobertura
-     nacional todos; por zonas, los que se cubren enteros. */
-  const departamentosExcluibles = exclusionDepartments(values.coverage, values.zones);
-  const zonasPrevia = toZoneTerms(values.zones);
-
-  /* Cambiar de nacional a zonas quita la zona del pais; al reves, la pone
-     primera. Las demas zonas se conservan: lo escrito no se pierde. */
-  const elegirCobertura = (coverage: CoverageKind) =>
-    setValues((current) => {
-      if (coverage === current.coverage) return current;
-      const sinPais =
-        current.coverage === 'national' ? current.zones.slice(1) : current.zones;
-      return {
-        ...current,
-        coverage,
-        zones: coverage === 'national' ? [emptyZone(), ...sinPais] : sinPais.length ? sinPais : [emptyZone()],
-      };
-    });
 
   const [paymentTermError, setPaymentTermError] = useState<string | null>(null);
   const [creditLimitError, setCreditLimitError] = useState<string | null>(null);
@@ -503,14 +446,6 @@ const OrganizationForm = ({
       }
     });
 
-    /* Cada zona completa y una sola vez: con dos condiciones para el mismo
-       lugar, el comprador no sabria cual vale. */
-    const nextZoneErrors = zoneErrors(values.coverage, values.zones);
-    const nextCoverageError =
-      values.coverage === 'zones' && values.zones.length === 0
-        ? 'Añade al menos una zona.'
-        : null;
-
     const plazo = values.paymentCondition === 'credit' ? values.paymentTermDays.trim() : '';
     let nextPaymentTermError: string | null = null;
     let nextCreditLimitError: string | null = null;
@@ -571,10 +506,8 @@ const OrganizationForm = ({
     setContactErrors(nextContactErrors);
     setOrderEmailErrors(nextOrderEmailErrors);
     setWarehouseErrors(nextWarehouseErrors);
-    setZoneErrors(nextZoneErrors);
     setEarlyPaymentError(nextEarlyPaymentError);
     setMinOrderError(nextMinOrderError);
-    setCoverageError(nextCoverageError);
     setPaymentTermError(nextPaymentTermError);
     setCreditLimitError(nextCreditLimitError);
     setActivityLinesError(nextActivityLinesError);
@@ -594,9 +527,6 @@ const OrganizationForm = ({
       nextMinOrderError !== null
     ) {
       return 'condiciones';
-    }
-    if (Object.keys(nextZoneErrors).length > 0 || nextCoverageError !== null) {
-      return 'logistica';
     }
     return null;
   };
@@ -1481,99 +1411,6 @@ const OrganizationForm = ({
           </>
           )}
 
-          {show('logistica') && (
-          <>
-          {/* La cobertura primero, y dentro de ella las condiciones: cada zona
-              que se atiende lleva su tiempo de entrega y su costo de envio. El
-              tiempo y el envio no se configuran sueltos, porque no existen sin
-              un destino al que aplicar. */}
-          <Panel
-            id={SECTION.coverage}
-            warning={avisoDe(pendientes, 'coverage')}
-            title='Cobertura de distribución'
-            description='Define los destinos que atiendes y, para cada uno, el tiempo de entrega y el costo de envío.'
-          >
-            <div className='form-grid'>
-              <fieldset className='form-grid-full'>
-                <legend className='visually-hidden'>Cobertura de distribución</legend>
-                <div className='option-list'>
-                  {COVERAGE_OPTIONS.map((option) => (
-                    <div className='form-check' key={option.value}>
-                      <input
-                        id={`cobertura-${option.value}`}
-                        type='radio'
-                        name='cobertura'
-                        className='form-check-input'
-                        checked={values.coverage === option.value}
-                        onChange={() => elegirCobertura(option.value)}
-                      />
-                      <label className='form-check-label' htmlFor={`cobertura-${option.value}`}>
-                        {option.label}
-                        <small className='font-light d-block'>{option.help}</small>
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </fieldset>
-
-              {values.coverage !== '' && (
-                <>
-                  <ZonesFields
-                    zones={values.zones}
-                    errors={zoneErrorsState}
-                    national={nacional}
-                    onChange={(zones) => setValues((current) => ({ ...current, zones }))}
-                  />
-                  {coverageError && (
-                    <small className='text-danger form-grid-full'>{coverageError}</small>
-                  )}
-
-                  {(departamentosExcluibles === null || departamentosExcluibles.length > 0) && (
-                    <div className='form-grid-full'>
-                      <CityPicker
-                        id='cobertura-excluido'
-                        label='Municipios excluidos (opcional)'
-                        help={
-                          nacional
-                            ? 'Municipios en los que no realizas entregas. No recibirás órdenes de compra con destino a ellos.'
-                            : 'Municipios de los departamentos que atiendes en los que no realizas entregas.'
-                        }
-                        options={
-                          departamentosExcluibles === null
-                            ? undefined
-                            : { departments: departamentosExcluibles, cities: citiesOf }
-                        }
-                        values={values.coverageExclusions}
-                        onChange={(coverageExclusions) =>
-                          setValues((current) => ({ ...current, coverageExclusions }))
-                        }
-                      />
-                    </div>
-                  )}
-
-                  {/* El proveedor ve lo que leera el comprador, con las mismas
-                      palabras de la ficha del producto. */}
-                  {zonasPrevia.length > 0 && (
-                    <div className='buyer-preview form-grid-full'>
-                      <span className='buyer-preview-label'>Así lo verá el comprador</span>
-                      {zonasPrevia.map((zone, index) => (
-                        <p key={index}>{describeZone(zone)}</p>
-                      ))}
-                      {describeExclusions(values.coverageExclusions) && (
-                        <p className='font-light'>{describeExclusions(values.coverageExclusions)}</p>
-                      )}
-                      {!nacional && (
-                        <p className='font-light'>Sin entrega en los demás destinos.</p>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </Panel>
-
-          </>
-          )}
         </>
       )}
 

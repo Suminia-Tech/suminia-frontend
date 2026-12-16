@@ -1,0 +1,545 @@
+import type {
+  CoverageKind,
+  DaysBody,
+  DestinationGroup,
+  GroupMember,
+  Logistics,
+  LogisticsBlock,
+  Place,
+  RateBody,
+  SaveCoverageRequest,
+  SaveDeliveryTimesRequest,
+  SaveRatesRequest,
+  SaveScheduleRequest,
+  Scope,
+  ZoneShipping,
+} from '../model/logistics.types';
+
+/* Las condiciones logisticas mientras se editan, y su paso al contrato.
+
+   Los montos y los dias viajan como texto en el formulario —lo que se
+   escribe— y como numero al backend. El backend valida lo mismo; aqui se
+   valida antes para decir el error junto al campo y no despues de enviar. */
+
+/* ===== Los cuatro bloques ===== */
+
+export const LOGISTICS_BLOCKS: {
+  id: LogisticsBlock;
+  segment: string;
+  title: string;
+  description: string;
+}[] = [
+  {
+    id: 'coverage',
+    segment: 'coverage',
+    title: 'Cobertura de distribución',
+    description: 'Define los destinos en los que realizas entregas.',
+  },
+  {
+    id: 'rates',
+    segment: 'rates',
+    title: 'Tarifas de envío',
+    description: 'Establece los costos de envío y las condiciones de gratuidad.',
+  },
+  {
+    id: 'deliveryTimes',
+    segment: 'delivery-times',
+    title: 'Tiempos de entrega',
+    description: 'Configura los tiempos estimados de entrega por zonas.',
+  },
+  {
+    id: 'schedule',
+    segment: 'schedule',
+    title: 'Horarios y días de distribución',
+    description: 'Define los días de operación y los horarios límite para entregas.',
+  },
+];
+
+export const LOGISTICS_PATH = '/supplier/account/company/logistics';
+
+export const blockPath = (block: LogisticsBlock) =>
+  `${LOGISTICS_PATH}/${LOGISTICS_BLOCKS.find((b) => b.id === block)!.segment}`;
+
+export const blockMeta = (block: LogisticsBlock) =>
+  LOGISTICS_BLOCKS.find((b) => b.id === block)!;
+
+/* ===== Ambitos ===== */
+
+export const GENERAL_SCOPE: Scope = { department: null, city: null, groupId: null };
+
+export type ScopeKind = 'group' | 'department' | 'city';
+
+export const scopeKind = (scope: Scope): ScopeKind | null =>
+  scope.groupId ? 'group' : scope.city ? 'city' : scope.department ? 'department' : null;
+
+export const scopeKey = (scope: Scope) =>
+  scope.groupId ? `g:${scope.groupId}` : `p:${scope.department ?? ''}|${scope.city ?? ''}`;
+
+export const sameScope = (a: Scope, b: Scope) => scopeKey(a) === scopeKey(b);
+
+/* "Ciudades principales", "Antioquia (todo el departamento)" o "Medellín,
+   Antioquia". */
+export const scopeLabel = (scope: Scope, groups: DestinationGroup[]): string => {
+  if (scope.groupId) return groups.find((g) => g.id === scope.groupId)?.name ?? 'Grupo eliminado';
+  if (!scope.department) return 'Todos los demás destinos';
+  if (!scope.city) return `${scope.department} (todo el departamento)`;
+  return scope.city === scope.department ? scope.city : `${scope.city}, ${scope.department}`;
+};
+
+/* Cuantos municipios abarca un grupo: un departamento cuenta los suyos. */
+export const groupSize = (
+  group: DestinationGroup,
+  citiesOf: (department: string) => readonly string[],
+) =>
+  group.members.reduce(
+    (total, m) => total + (m.city ? 1 : citiesOf(m.department).length),
+    0,
+  );
+
+export const memberLabel = (member: { department: string; city: string | null }) =>
+  member.city
+    ? member.city === member.department
+      ? member.city
+      : `${member.city} (${member.department})`
+    : `${member.department} (todo el departamento)`;
+
+/* ===== Grupos predefinidos =====
+
+   Plantillas que el proveedor copia a sus grupos y despues ajusta: son
+   logisticos y suyos, no una clasificacion oficial. "Capitales de
+   departamento" son las demas capitales; lo que no esta en ningun grupo
+   lo cubre la regla general. */
+
+const CAPITALES: [string, string][] = [
+  ['Amazonas', 'Leticia'],
+  ['Arauca', 'Arauca'],
+  ['Bolívar', 'Cartagena'],
+  ['Boyacá', 'Tunja'],
+  ['Caldas', 'Manizales'],
+  ['Caquetá', 'Florencia'],
+  ['Casanare', 'Yopal'],
+  ['Cauca', 'Popayán'],
+  ['Cesar', 'Valledupar'],
+  ['Chocó', 'Quibdó'],
+  ['Córdoba', 'Montería'],
+  ['Guainía', 'Inírida'],
+  ['Guaviare', 'San José del Guaviare'],
+  ['Huila', 'Neiva'],
+  ['La Guajira', 'Riohacha'],
+  ['Magdalena', 'Santa Marta'],
+  ['Meta', 'Villavicencio'],
+  ['Nariño', 'Pasto'],
+  ['Norte de Santander', 'Cúcuta'],
+  ['Putumayo', 'Mocoa'],
+  ['Quindío', 'Armenia'],
+  ['Risaralda', 'Pereira'],
+  ['San Andrés y Providencia', 'San Andrés'],
+  ['Sucre', 'Sincelejo'],
+  ['Tolima', 'Ibagué'],
+  ['Vaupés', 'Mitú'],
+  ['Vichada', 'Puerto Carreño'],
+];
+
+export const GROUP_TEMPLATES: { name: string; description: string; members: GroupMember[] }[] = [
+  {
+    name: 'Ciudades principales',
+    description: 'Bogotá, Medellín, Cali, Barranquilla y Bucaramanga.',
+    members: [
+      { department: 'Bogotá, D.C.', city: 'Bogotá, D.C.' },
+      { department: 'Antioquia', city: 'Medellín' },
+      { department: 'Valle del Cauca', city: 'Cali' },
+      { department: 'Atlántico', city: 'Barranquilla' },
+      { department: 'Santander', city: 'Bucaramanga' },
+    ],
+  },
+  {
+    name: 'Capitales de departamento',
+    description: 'Las demás capitales de departamento.',
+    members: CAPITALES.map(([department, city]) => ({ department, city })),
+  },
+  {
+    name: 'Eje Cafetero',
+    description: 'Pereira, Manizales y Armenia.',
+    members: [
+      { department: 'Risaralda', city: 'Pereira' },
+      { department: 'Caldas', city: 'Manizales' },
+      { department: 'Quindío', city: 'Armenia' },
+    ],
+  },
+  {
+    name: 'Costa Caribe',
+    description: 'Atlántico, Bolívar, Magdalena, Cesar, Córdoba, Sucre y La Guajira.',
+    members: ['Atlántico', 'Bolívar', 'Magdalena', 'Cesar', 'Córdoba', 'Sucre', 'La Guajira'].map(
+      (department) => ({ department, city: null }),
+    ),
+  },
+];
+
+export const newGroupId = () => crypto.randomUUID();
+
+/* ===== Cobertura ===== */
+
+export interface CoverageForm {
+  coverageKind: CoverageKind | '';
+  areas: Scope[];
+  exclusions: Place[];
+  groups: DestinationGroup[];
+}
+
+export const toCoverageForm = (l: Logistics | null | undefined): CoverageForm => ({
+  coverageKind: l?.coverageKind ?? '',
+  areas: l?.coverageAreas ?? [],
+  exclusions: l?.exclusions ?? [],
+  groups: l?.groups ?? [],
+});
+
+export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
+  coverageKind: f.coverageKind as CoverageKind,
+  areas: f.coverageKind === 'SPECIFIC' ? f.areas : [],
+  exclusions: f.exclusions,
+  groups: f.groups.map((g) => ({ ...g, name: g.name.trim() })),
+});
+
+export interface CoverageErrors {
+  form: string | null;
+  groups: Record<string, string>;
+}
+
+export const coverageErrors = (f: CoverageForm): CoverageErrors => {
+  const groups: Record<string, string> = {};
+  const nombres = new Set<string>();
+  for (const g of f.groups) {
+    const nombre = g.name.trim().toLowerCase();
+    if (!nombre) groups[g.id] = 'Indica el nombre del grupo.';
+    else if (nombres.has(nombre)) groups[g.id] = 'Ya existe un grupo con este nombre.';
+    else if (g.members.length === 0) groups[g.id] = 'Agrega por lo menos un destino al grupo.';
+    nombres.add(nombre);
+  }
+  const form =
+    f.coverageKind === ''
+      ? 'Indica dónde realizas entregas.'
+      : f.coverageKind === 'SPECIFIC' && f.areas.length === 0
+        ? 'Selecciona por lo menos un destino de entrega.'
+        : null;
+  return { form, groups };
+};
+
+/* Donde se usa un grupo, con lo guardado y lo que se esta editando. Un grupo
+   en uso no se elimina hasta cambiar esas reglas. */
+export const groupUsage = (
+  groupId: string,
+  uses: { coverage: Scope[]; rates: Scope[]; deliveryTimes: Scope[]; sameDay: Scope[] },
+): string[] =>
+  [
+    uses.coverage.some((s) => s.groupId === groupId) && 'la cobertura',
+    uses.rates.some((s) => s.groupId === groupId) && 'las tarifas de envío',
+    uses.deliveryTimes.some((s) => s.groupId === groupId) && 'los tiempos de entrega',
+    uses.sameDay.some((s) => s.groupId === groupId) && 'la entrega el mismo día',
+  ].filter((u): u is string => Boolean(u));
+
+/* ===== Tarifas ===== */
+
+export interface RateValues {
+  shipping: ZoneShipping | '';
+  freeShippingFrom: string;
+  shippingCost: string;
+}
+
+export interface RateRuleValues extends RateValues {
+  /* Para la key de React: una regla nueva aun no tiene ambito. */
+  key: string;
+  scope: Scope;
+}
+
+export interface RatesForm {
+  general: RateValues;
+  rules: RateRuleValues[];
+}
+
+export const RATE_OPTIONS: { value: ZoneShipping; label: string }[] = [
+  { value: 'FREE', label: 'Siempre gratuito' },
+  { value: 'PAID', label: 'Siempre con costo' },
+  { value: 'FREE_FROM_AMOUNT', label: 'Gratuito a partir de un monto mínimo' },
+];
+
+const texto = (n: number | null | undefined) => (n == null ? '' : String(Math.round(n)));
+const numero = (s: string) => (s.trim() === '' ? null : Number(s));
+
+const toRateValues = (r: RateBody | undefined): RateValues => ({
+  shipping: r?.shipping ?? '',
+  freeShippingFrom: texto(r?.freeShippingFrom),
+  shippingCost: texto(r?.shippingCost),
+});
+
+let contador = 0;
+export const newKey = () => `n${(contador += 1)}`;
+
+export const emptyRateRule = (): RateRuleValues => ({
+  key: newKey(),
+  scope: GENERAL_SCOPE,
+  shipping: '',
+  freeShippingFrom: '',
+  shippingCost: '',
+});
+
+const esGeneral = (s: Scope) => !s.department && !s.city && !s.groupId;
+
+export const toRatesForm = (l: Logistics | null | undefined): RatesForm => ({
+  general: toRateValues(l?.rates.find(esGeneral)),
+  rules: (l?.rates ?? [])
+    .filter((r) => !esGeneral(r))
+    .map((r) => ({
+      ...toRateValues(r),
+      key: newKey(),
+      scope: { department: r.department, city: r.city, groupId: r.groupId },
+    })),
+});
+
+const toRateBody = (r: RateValues): RateBody => ({
+  shipping: r.shipping as ZoneShipping,
+  freeShippingFrom: r.shipping === 'FREE_FROM_AMOUNT' ? numero(r.freeShippingFrom) : null,
+  shippingCost: r.shipping === 'FREE' ? null : numero(r.shippingCost),
+});
+
+export const toRatesRequest = (f: RatesForm): SaveRatesRequest => ({
+  general: toRateBody(f.general),
+  rules: f.rules.map((r) => ({ scope: r.scope, ...toRateBody(r) })),
+});
+
+const positivo = (s: string) => s.trim() !== '' && Number(s) > 0;
+
+export const rateError = (r: RateValues): string | null => {
+  if (r.shipping === '') return 'Elige la modalidad de envío.';
+  if (r.shipping === 'FREE_FROM_AMOUNT' && !positivo(r.freeShippingFrom)) {
+    return 'Indica el monto desde el que el envío es gratuito, mayor que cero.';
+  }
+  if (r.shipping !== 'FREE' && !positivo(r.shippingCost)) {
+    return 'Indica la tarifa de envío, mayor que cero.';
+  }
+  return null;
+};
+
+/* Lo que falta o sobra en cada regla, por key; y en la general. */
+export const ruleScopeErrors = <T extends { key: string; scope: Scope }>(
+  rules: T[],
+  groups: DestinationGroup[],
+): Record<string, string> => {
+  const errores: Record<string, string> = {};
+  const vistos = new Set<string>();
+  for (const rule of rules) {
+    if (esGeneral(rule.scope)) {
+      errores[rule.key] = 'Elige el destino o grupo de la regla.';
+      continue;
+    }
+    if (rule.scope.groupId && !groups.some((g) => g.id === rule.scope.groupId)) {
+      errores[rule.key] = 'El grupo de esta regla ya no existe. Elige otro destino.';
+      continue;
+    }
+    const key = scopeKey(rule.scope);
+    if (vistos.has(key)) errores[rule.key] = 'Este destino ya tiene una regla.';
+    vistos.add(key);
+  }
+  return errores;
+};
+
+export const ratesErrors = (f: RatesForm, groups: DestinationGroup[]) => {
+  const reglas = ruleScopeErrors(f.rules, groups);
+  for (const r of f.rules) {
+    const error = rateError(r);
+    if (error && !reglas[r.key]) reglas[r.key] = error;
+  }
+  return { general: rateError(f.general), rules: reglas };
+};
+
+/* ===== Plazos ===== */
+
+export type DaysKind = 'NEXT_DAY' | 'RANGE';
+
+export interface DaysValues {
+  kind: DaysKind | '';
+  daysMin: string;
+  daysMax: string;
+}
+
+export interface DaysRuleValues extends DaysValues {
+  key: string;
+  scope: Scope;
+}
+
+export interface DeliveryTimesForm {
+  general: DaysValues;
+  rules: DaysRuleValues[];
+}
+
+export const DAYS_OPTIONS: { value: DaysKind; label: string }[] = [
+  { value: 'NEXT_DAY', label: 'Día hábil siguiente' },
+  { value: 'RANGE', label: 'Intervalo de días hábiles' },
+];
+
+const toDaysValues = (d: DaysBody | undefined): DaysValues =>
+  !d
+    ? { kind: '', daysMin: '', daysMax: '' }
+    : d.daysMin === 1 && d.daysMax === 1
+      ? { kind: 'NEXT_DAY', daysMin: '1', daysMax: '1' }
+      : { kind: 'RANGE', daysMin: String(d.daysMin), daysMax: String(d.daysMax) };
+
+export const emptyDaysRule = (): DaysRuleValues => ({
+  key: newKey(),
+  scope: GENERAL_SCOPE,
+  kind: '',
+  daysMin: '',
+  daysMax: '',
+});
+
+export const toDeliveryTimesForm = (l: Logistics | null | undefined): DeliveryTimesForm => ({
+  general: toDaysValues(l?.deliveryRules.find(esGeneral)),
+  rules: (l?.deliveryRules ?? [])
+    .filter((r) => !esGeneral(r))
+    .map((r) => ({
+      ...toDaysValues(r),
+      key: newKey(),
+      scope: { department: r.department, city: r.city, groupId: r.groupId },
+    })),
+});
+
+const toDaysBody = (d: DaysValues): DaysBody =>
+  d.kind === 'NEXT_DAY'
+    ? { daysMin: 1, daysMax: 1 }
+    : { daysMin: Number(d.daysMin), daysMax: Number(d.daysMax) };
+
+export const toDeliveryTimesRequest = (f: DeliveryTimesForm): SaveDeliveryTimesRequest => ({
+  general: toDaysBody(f.general),
+  rules: f.rules.map((r) => ({ scope: r.scope, ...toDaysBody(r) })),
+});
+
+const entero = (s: string) => /^\d+$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= 90;
+
+export const daysError = (d: DaysValues): string | null => {
+  if (d.kind === '') return 'Elige el tiempo de entrega.';
+  if (d.kind === 'NEXT_DAY') return null;
+  if (!entero(d.daysMin) || !entero(d.daysMax)) {
+    return 'Indica los días hábiles como números enteros entre 1 y 90.';
+  }
+  if (Number(d.daysMin) > Number(d.daysMax)) {
+    return 'El número de días inicial no puede superar el final.';
+  }
+  return null;
+};
+
+export const deliveryTimesErrors = (f: DeliveryTimesForm, groups: DestinationGroup[]) => {
+  const reglas = ruleScopeErrors(f.rules, groups);
+  for (const r of f.rules) {
+    const error = daysError(r);
+    if (error && !reglas[r.key]) reglas[r.key] = error;
+  }
+  return { general: daysError(f.general), rules: reglas };
+};
+
+/* "1 a 2 días hábiles", "Día hábil siguiente". */
+export const describeDays = (min: number, max: number) =>
+  min === 1 && max === 1
+    ? 'Día hábil siguiente'
+    : min === max
+      ? `${min} ${min === 1 ? 'día hábil' : 'días hábiles'}`
+      : `${min} a ${max} días hábiles`;
+
+/* ===== Horario ===== */
+
+export const WEEKDAYS: { value: number; short: string; long: string }[] = [
+  { value: 1, short: 'Lun', long: 'lunes' },
+  { value: 2, short: 'Mar', long: 'martes' },
+  { value: 3, short: 'Mié', long: 'miércoles' },
+  { value: 4, short: 'Jue', long: 'jueves' },
+  { value: 5, short: 'Vie', long: 'viernes' },
+  { value: 6, short: 'Sáb', long: 'sábado' },
+  { value: 0, short: 'Dom', long: 'domingo' },
+];
+
+export interface ScheduleForm {
+  operatingDays: number[];
+  openingTime: string;
+  closingTime: string;
+  cutoffTime: string;
+  /* null: aun no responde la pregunta. */
+  dispatchOnHolidays: boolean | null;
+  sameDayDelivery: boolean | null;
+  sameDayCutoff: string;
+  sameDayAreas: Scope[];
+}
+
+export const toScheduleForm = (l: Logistics | null | undefined): ScheduleForm => {
+  const s = l?.schedule;
+  return {
+    operatingDays: s?.operatingDays ?? [],
+    openingTime: s?.openingTime ?? '',
+    closingTime: s?.closingTime ?? '',
+    cutoffTime: s?.cutoffTime ?? '',
+    dispatchOnHolidays: s ? s.dispatchOnHolidays : null,
+    sameDayDelivery: s ? s.sameDayDelivery : null,
+    sameDayCutoff: s?.sameDayCutoff ?? '',
+    sameDayAreas: s?.sameDayAreas ?? [],
+  };
+};
+
+export const toScheduleRequest = (f: ScheduleForm): SaveScheduleRequest => ({
+  operatingDays: [...f.operatingDays].sort((a, b) => a - b),
+  openingTime: f.openingTime,
+  closingTime: f.closingTime,
+  cutoffTime: f.cutoffTime,
+  dispatchOnHolidays: Boolean(f.dispatchOnHolidays),
+  sameDayDelivery: Boolean(f.sameDayDelivery),
+  sameDayCutoff: f.sameDayDelivery ? f.sameDayCutoff || null : null,
+  sameDayAreas: f.sameDayDelivery ? f.sameDayAreas : [],
+});
+
+export type ScheduleField =
+  | 'operatingDays'
+  | 'openingTime'
+  | 'closingTime'
+  | 'cutoffTime'
+  | 'dispatchOnHolidays'
+  | 'sameDayDelivery'
+  | 'sameDayAreas'
+  | 'sameDayCutoff';
+
+export const scheduleErrors = (f: ScheduleForm): Partial<Record<ScheduleField, string>> => {
+  const e: Partial<Record<ScheduleField, string>> = {};
+  if (f.operatingDays.length === 0) e.operatingDays = 'Selecciona por lo menos un día de operación.';
+  if (!f.openingTime) e.openingTime = 'Indica la hora de inicio.';
+  if (!f.closingTime) e.closingTime = 'Indica la hora de cierre.';
+  else if (f.openingTime && f.closingTime <= f.openingTime) {
+    e.closingTime = 'La hora de cierre debe ser posterior a la de inicio.';
+  }
+  if (!f.cutoffTime) e.cutoffTime = 'Indica la hora límite para procesar pedidos.';
+  else if (
+    f.openingTime &&
+    f.closingTime &&
+    (f.cutoffTime < f.openingTime || f.cutoffTime > f.closingTime)
+  ) {
+    e.cutoffTime = 'La hora límite debe estar dentro del horario de operación.';
+  }
+  if (f.dispatchOnHolidays === null) e.dispatchOnHolidays = 'Indica si despachas en días festivos.';
+  if (f.sameDayDelivery === null) e.sameDayDelivery = 'Indica si ofreces entregas el mismo día.';
+  if (f.sameDayDelivery) {
+    if (f.sameDayAreas.length === 0) {
+      e.sameDayAreas = 'Selecciona las ciudades o grupos con entrega el mismo día.';
+    }
+    if (!f.sameDayCutoff) {
+      e.sameDayCutoff = 'Indica hasta qué hora recibes pedidos para entrega el mismo día.';
+    } else if (
+      (f.openingTime && f.sameDayCutoff < f.openingTime) ||
+      (f.cutoffTime && f.sameDayCutoff > f.cutoffTime)
+    ) {
+      e.sameDayCutoff =
+        'Debe estar entre la hora de inicio y la hora límite para procesar pedidos.';
+    }
+  }
+  return e;
+};
+
+/* ===== Comparar para saber si hay cambios sin guardar ===== */
+
+/* Sin las keys de React, que cambian en cada conversion. */
+export const sameValues = (a: unknown, b: unknown) =>
+  JSON.stringify(a, (k, v) => (k === 'key' ? undefined : v)) ===
+  JSON.stringify(b, (k, v) => (k === 'key' ? undefined : v));

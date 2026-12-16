@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle, MapPin, Package } from 'react-feather';
 
 import { useDeliveryLocationId } from '@/shared/hooks/useStorePreferences';
+import { formatDay } from '@/shared/lib/dates';
 import { deliveryPicker } from '@/shared/lib/deliveryPicker';
 
 import { SkeletonRows } from '@/shared/ui';
@@ -50,6 +51,15 @@ const plazo = ({ min, max }: { min: number; max: number }) => {
   if (max === 0) return 'mismo día';
   const dias = (n: number) => (n === 1 ? 'día hábil' : 'días hábiles');
   return min === max ? `${max} ${dias(max)}` : `${min} a ${max} ${dias(max)}`;
+};
+
+/* Si se confirma ahora: "Entrega el mismo día, 16 de diciembre de 2026" o
+   "Entrega estimada entre el 18 y el 22 de diciembre de 2026". */
+const entregaEstimada = ({ sameDay, from, to }: { sameDay: boolean; from: string; to: string }) => {
+  if (sameDay) return `Entrega el mismo día, ${formatDay(from)}`;
+  return from === to
+    ? `Entrega estimada el ${formatDay(from)}`
+    : `Entrega estimada entre el ${formatDay(from)} y el ${formatDay(to)}`;
 };
 
 const FreeShippingProgress = ({ shipment }: { shipment: Shipment }) => {
@@ -299,10 +309,19 @@ export const OrderSummary = ({
 
               {descripcion && <p className='shipment-meta font-light'>{descripcion}</p>}
               <p className='shipment-meta'>Productos: {pesos(shipment.subtotal)}</p>
-              {shipment.deliveryDays && (
+              {shipment.deliveryWindow ? (
                 <p className='shipment-meta font-light'>
-                  Entrega: {plazo(shipment.deliveryDays)}
+                  {entregaEstimada(shipment.deliveryWindow)}
+                  {shipment.deliveryDays && !shipment.deliveryWindow.sameDay
+                    ? ` (${plazo(shipment.deliveryDays)})`
+                    : ''}
                 </p>
+              ) : (
+                shipment.deliveryDays && (
+                  <p className='shipment-meta font-light'>
+                    Entrega: {plazo(shipment.deliveryDays)}
+                  </p>
+                )
               )}
 
               <FreeShippingStatus shipment={shipment} />

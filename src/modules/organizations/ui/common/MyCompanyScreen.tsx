@@ -33,8 +33,6 @@ import type { OrganizationStatus } from '../../model/organization.types';
 import LegalDocumentsPanel from './LegalDocumentsPanel';
 import OrganizationForm, { type OrganizationFormValues } from './OrganizationForm';
 import { paymentTermsLocked } from '../../lib/paymentTerms';
-import { toZoneRows } from '../../lib/zones';
-import CoverageSummary from './CoverageSummary';
 import PaymentTermsSummary from './PaymentTermsSummary';
 import RegistrationComplete from './RegistrationComplete';
 import { toContactRows } from './SupplierContactsFields';
@@ -159,12 +157,6 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
                   values.minOrder === 'no' || values.minOrderValue.trim() === ''
                     ? null
                     : Number(values.minOrderValue),
-                /* La cobertura con sus zonas. Sin elegir aun, no se manda,
-                   para no borrar lo que hubiera configurado antes. */
-                ...(values.coverage && {
-                  zones: toZoneRows(values.zones),
-                  coverageExclusions: values.coverageExclusions,
-                }),
                 bankName: values.bankName.trim() || null,
                 bankAccountType:
                   (values.bankAccountType.trim() as
@@ -472,17 +464,6 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
             >
               <ul className='data-list'>
                 <PaymentTermsSummary organization={organization} />
-              </ul>
-            </Panel>
-          )}
-
-          {kind === 'supplier' && section === 'logistica' && (
-            <Panel
-              title='Cobertura de distribución'
-              description='Los destinos que atiende tu empresa, con el tiempo de entrega y el costo de envío de cada uno.'
-            >
-              <ul className='data-list'>
-                <CoverageSummary organization={organization} />
               </ul>
             </Panel>
           )}

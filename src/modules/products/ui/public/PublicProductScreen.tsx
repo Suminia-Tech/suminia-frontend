@@ -23,8 +23,6 @@ import { deliveryPicker } from '@/shared/lib/deliveryPicker';
 import {
   describeDeliveryDays,
   describeExclusions,
-  describeLegacyShipping,
-  describeZone,
   describeZoneShipping,
   formatPesos,
 } from '@/shared/lib/shippingTerms';
@@ -88,12 +86,6 @@ const tiempo = (min: number, max: number): string =>
     : min === max
       ? `${min} ${min === 1 ? 'día hábil' : 'días hábiles'}`
       : `${min} a ${max} días hábiles`;
-
-/* "Entrega en 2 a 5 días hábiles", o null si el proveedor no lo ha dicho. */
-const plazoDeEntrega = (min: number | null, max: number | null): string | null => {
-  if (min === null || max === null) return null;
-  return max === 0 ? 'Entrega el mismo día' : `Entrega en ${tiempo(min, max)}`;
-};
 
 /* El envio y la entrega a la sede elegida en la cabecera. "Cambiar destino"
    abre ese mismo selector: la sede es una sola para toda la tienda. */
@@ -275,16 +267,15 @@ export const PublicProductScreen = ({
   const registro = product.sanitaryRegistration ?? invima?.registroSanitario ?? null;
   const politica = product.supplierPolicy ?? {
     minOrderValue: null,
-    deliveryDaysMin: null,
-    deliveryDaysMax: null,
+    general: null,
+    coverageKind: null,
+    variesByDestination: false,
+    coverageExclusions: [],
   };
-  const plazo = plazoDeEntrega(politica.deliveryDaysMin, politica.deliveryDaysMax);
-  const zonas = politica.zones ?? [];
+  const general = politica.general;
   /* Con una sede elegida en "Entregar en", solo las condiciones de ese
      destino: las de todo el pais no le sirven a quien ya sabe a donde compra. */
   const destino = product.destinationShipping ?? null;
-  const zonaPais = zonas.find((zone) => zone.department === null);
-  const otrasZonas = zonas.filter((zone) => zone.department !== null);
 
   return (
     <section className='section-b-space'>
@@ -512,71 +503,34 @@ export const PublicProductScreen = ({
                     {presentations.length === 1 ? 'presentación' : 'presentaciones'}
                   </span>
                 </li>
-                {/* Con zonas, el tiempo y el envio van juntos por destino: la
-                    zona del pais como condicion general y, debajo, donde
-                    cambian. Sin zonas, como se configuraban antes. */}
-                {destino ? null : zonas.length > 0 ? (
+                {/* Sin sede elegida, la tarifa y el tiempo generales. Si
+                    algun destino tiene otros, se dice sin listarlos: los
+                    calcula la sede que se elija en "Entregar en". */}
+                {destino ? null : (
                   <li>
                     <Truck size={16} />
                     <span>
-                      {zonaPais
-                        ? `${describeDeliveryDays(zonaPais.daysMin, zonaPais.daysMax)}, ${describeZoneShipping(zonaPais, moneda)}.`
-                        : 'Entrega solo en zonas específicas.'}
-                      {otrasZonas.map((zone) => (
-                        <small
-                          key={`${zone.department}|${zone.city ?? ''}`}
-                          className='product-delivery-cities font-light'
-                        >
-                          {describeZone(zone, moneda)}
-                        </small>
-                      ))}
-                      {describeExclusions(politica.coverageExclusions ?? []) && (
+                      {general
+                        ? `${describeDeliveryDays(general.daysMin, general.daysMax)}, ${describeZoneShipping(general, moneda)}.`
+                        : 'Condiciones de entrega por confirmar.'}
+                      {general && politica.coverageKind === 'SPECIFIC' && (
                         <small className='product-delivery-cities font-light'>
-                          {describeExclusions(politica.coverageExclusions ?? [])}
+                          Entrega solo en destinos específicos.
                         </small>
                       )}
-                      {!zonaPais && (
+                      {general && politica.variesByDestination && (
                         <small className='product-delivery-cities font-light'>
-                          Sin entrega en los demás destinos.
+                          La tarifa o el tiempo de entrega varían según el destino. Elige el
+                          destino de entrega para consultarlos.
+                        </small>
+                      )}
+                      {describeExclusions(politica.coverageExclusions) && (
+                        <small className='product-delivery-cities font-light'>
+                          {describeExclusions(politica.coverageExclusions)}
                         </small>
                       )}
                     </span>
                   </li>
-                ) : (
-                  <>
-                <li>
-                  <Truck size={16} />
-                  <span>
-                    {plazo ?? 'Plazo de entrega por confirmar'}
-                    {/* Las ciudades donde el proveedor entrega distinto: el
-                        general vale para las demas. */}
-                    {politica.deliveryTimes?.length ? (
-                      <small className='product-delivery-cities font-light'>
-                        {politica.deliveryTimes
-                          .map((time) => `${time.city}: ${tiempo(time.daysMin, time.daysMax)}`)
-                          .join(' · ')}
-                        {plazo ? '. En las demás ciudades, el tiempo general.' : '.'}
-                      </small>
-                    ) : null}
-                  </span>
-                </li>
-                <li>
-                  <Send size={16} />
-                  <span>
-                    {describeLegacyShipping(politica, moneda)}
-                    {politica.shippingCosts?.length ? (
-                      <small className='product-delivery-cities font-light'>
-                        {politica.shippingCosts
-                          .map((row) => `${row.city}: ${formatPesos(row.cost, moneda)}`)
-                          .join(' · ')}
-                        . En las demás ciudades, el envío general.
-                      </small>
-                    ) : null}
-                    {/* A donde despacha, si no es todo el pais: el comprador
-                        tiene que saberlo antes de armar el pedido. */}
-                  </span>
-                </li>
-                  </>
                 )}
                 <li>
                   <ShoppingBag size={16} />

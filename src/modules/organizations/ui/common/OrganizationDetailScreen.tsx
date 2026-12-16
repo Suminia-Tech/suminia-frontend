@@ -416,11 +416,7 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
               vacios y un panel en blanco no dice nada. */}
           {esProveedor &&
             (organization.minOrderValue !== null ||
-              organization.deliveryDaysMin != null ||
-              Boolean(organization.deliveryTimes?.length) ||
-              organization.shippingCost != null ||
-              organization.freeShippingFrom != null ||
-              Boolean(organization.zones?.length) ||
+              organization.logistics?.updatedAt != null ||
               tieneCuenta ||
               organization.offersEarlyPaymentDiscount != null ||
               organization.paymentTermDays != null) && (

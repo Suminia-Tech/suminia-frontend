@@ -1,16 +1,12 @@
 import type { Metadata } from 'next';
 
-import { SupplierCompanyScreen } from '@/modules/organizations';
+import { LogisticsHomeScreen } from '@/modules/organizations';
 
 export const metadata: Metadata = {
   title: 'Condiciones logísticas',
-  description: 'Los destinos que atiendes, con el tiempo de entrega y el costo de envío de cada uno.',
+  description: 'Configura la cobertura, las tarifas y los tiempos de entrega de tu empresa.',
 };
 
-export default function LogisticaPage() {
-  return (
-    <div className='dashboard-profile'>
-      <SupplierCompanyScreen section='logistica' />
-    </div>
-  );
+export default function LogisticsPage() {
+  return <LogisticsHomeScreen />;
 }

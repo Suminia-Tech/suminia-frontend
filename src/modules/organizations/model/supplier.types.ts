@@ -8,11 +8,7 @@ import type {
   InternationalOperationType,
   OrganizationDocumentType,
   SupplierActivity,
-  SupplierDeliveryTime,
-  Place,
   SupplierProductLine,
-  SupplierShippingCost,
-  SupplierZone,
 } from './organization.types';
 
 /* Un proveedor es una Organization con type = SUPPLIER. El backend lo expone
@@ -34,13 +30,6 @@ export interface UpdateSupplierRequest {
   /* Solo del proveedor: es lo que exige para despachar. null lo quita, y por eso
      se acepta null y no basta con omitirlo. */
   minOrderValue?: number | null;
-  deliveryDaysMin?: number | null;
-  deliveryDaysMax?: number | null;
-  freeShippingFrom?: number | null;
-  shippingCost?: number | null;
-  /* La cobertura entera; reemplaza a la anterior. */
-  zones?: SupplierZone[];
-  coverageExclusions?: Place[];
   offersEarlyPaymentDiscount?: boolean | null;
   /* Entera; reemplaza a la anterior. */
   earlyPaymentDiscounts?: EarlyPaymentDiscount[];
@@ -75,10 +64,6 @@ export interface UpdateSupplierRequest {
     city: string;
     department: string;
   }[];
-  /* La lista entera de tiempos por ciudad; reemplaza a la anterior. */
-  deliveryTimes?: SupplierDeliveryTime[];
-  /* La lista entera de costos de envio por ciudad; reemplaza a la anterior. */
-  shippingCosts?: SupplierShippingCost[];
   /* La lista entera de areas propias; la que no viene se quita. */
   customContactAreas?: string[];
 }

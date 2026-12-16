@@ -599,6 +599,10 @@ export interface OrderPreview {
     categories: string[];
     /** En dias habiles; nulo si el proveedor no lo ha indicado. */
     deliveryDays: { min: number; max: number } | null;
+    /* Las fechas de entrega si se confirma ahora: con la hora limite, los
+       dias de operacion del proveedor y los festivos. Fechas AAAA-MM-DD;
+       nulo sin sede de entrega. */
+    deliveryWindow: { sameDay: boolean; from: string; to: string } | null;
     /** Un producto del envio: el catalogo enseña los que suman a este mismo envio. */
     anchorProductId: string;
     /** La misma clave que trae cada producto del catalogo, sin nombrar al proveedor. */

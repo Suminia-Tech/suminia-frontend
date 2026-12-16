@@ -2,6 +2,8 @@
    comparten la tabla Organization: lo que hay aqui vale para los dos, y lo
    propio de cada uno vive en supplier.types.ts / buyer.types.ts. */
 
+import type { Logistics } from './logistics.types';
+
 export type OrganizationType = 'SUPPLIER' | 'BUYER';
 
 export type OrganizationStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
@@ -70,52 +72,13 @@ export type ContactArea =
   /* Un area que la empresa nombra a su manera; el nombre va en customArea. */
   | 'OTHER';
 
-/* El tiempo de entrega en una ciudad, cuando no es el general. En dias
-   habiles: 0 y 0 es el mismo dia, iguales un numero fijo, distintos un rango. */
-export interface SupplierDeliveryTime {
-  city: string;
-  /* La ciudad va con su departamento: hay nombres repetidos. Null solo en
-     filas anteriores a la lista del DANE. */
-  department: string | null;
-  daysMin: number;
-  daysMax: number;
-}
-
-/* El costo de envio a una ciudad, cuando no es el general. Final, con IVA. */
-export interface SupplierShippingCost {
-  city: string;
-  department: string | null;
-  cost: number;
-}
-
-/* Como se cobra el envio en una zona: gratis, gratis desde un monto o con
-   costo. */
-export type ZoneShipping = 'FREE' | 'FREE_FROM_AMOUNT' | 'PAID';
-
-/* Una zona de la cobertura del proveedor con sus condiciones: todo el pais
-   (sin departamento), un departamento (sin municipio) o un municipio. Para
-   un destino vale la mas concreta. */
-export interface SupplierZone {
-  department: string | null;
-  city: string | null;
-  daysMin: number;
-  daysMax: number;
-  shipping: ZoneShipping;
-  freeShippingFrom: number | null;
-  shippingCost: number | null;
-}
+export type { Place, ZoneShipping } from './logistics.types';
 
 /* Un descuento por pronto pago: si paga dentro de `days` dias, `rate` por
    ciento menos. */
 export interface EarlyPaymentDiscount {
   rate: number;
   days: number;
-}
-
-/* Un municipio con su departamento. */
-export interface Place {
-  department: string;
-  city: string;
 }
 
 /* Una bodega o punto de inventario del proveedor: por donde sale la
@@ -268,22 +231,9 @@ export interface Organization {
   /* Lo menos que este proveedor despacha, sumado el pedido. Null en un
      comprador, y null en un proveedor que no exige minimo —que no es cero. */
   minOrderValue: number | null;
-  /* En cuantos dias habiles despacha, como rango. Opcionales: un backend
-     anterior no los manda. */
-  deliveryDaysMin?: number | null;
-  deliveryDaysMax?: number | null;
-  /* Por ciudad. Opcional: un backend anterior no la manda. */
-  deliveryTimes?: SupplierDeliveryTime[];
-  /* El envio: gratis desde un monto sin IVA (null: no ofrece) y su costo si
-     no se llega (null: no cobra). Y por ciudad, cuando cuesta distinto. */
-  freeShippingFrom?: number | null;
-  shippingCost?: number | null;
-  shippingCosts?: SupplierShippingCost[];
-  /* A donde despacha y en que condiciones, por zona, y los municipios
-     excluidos. Sin zonas rigen los campos de arriba. Opcionales: un backend
-     anterior no los manda. */
-  zones?: SupplierZone[];
-  coverageExclusions?: Place[];
+  /* Las condiciones logisticas: cobertura, tarifas, plazos y horario. Solo
+     del proveedor; null en un comprador. */
+  logistics?: Logistics | null;
   /* Las areas propias de la empresa, ademas de las sugeridas. */
   customContactAreas?: string[];
   /* Descuento financiero por pronto pago. Null: no lo ha dicho. */

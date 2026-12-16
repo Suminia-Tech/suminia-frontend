@@ -1,4 +1,4 @@
-import type { PlaceRef, ZoneTerms } from '@/shared/lib/shippingTerms';
+import type { PlaceRef, ZoneShippingCode } from '@/shared/lib/shippingTerms';
 
 /* Contrato con el backend de Suminia (/products). Es la frontera donde de
    verdad se rompen las cosas, asi que se tipa explicitamente en vez de dejar
@@ -224,25 +224,24 @@ export interface Product {
   /* Los que cualquiera puede abrir desde la ficha: registro sanitario y ficha
      tecnica de un producto publicado. */
   publicDocuments?: ProductDocument[];
-  /* Las condiciones del proveedor que se leen en la ficha: desde cuanto
-     despacha (sin IVA; null es sin minimo) y en cuantos dias habiles.
-     Opcionales los dos: un backend anterior no los manda, y una ficha no se
-     puede caer por un dato de apoyo. */
+  /* Las condiciones del proveedor que se leen en la ficha sin sede elegida:
+     el pedido minimo (sin IVA; null es sin minimo), la tarifa y el tiempo
+     generales, y si algun destino tiene otros. Opcional: una ficha no se cae
+     por un dato de apoyo. */
   supplierPolicy?: {
     minOrderValue: number | null;
-    deliveryDaysMin: number | null;
-    deliveryDaysMax: number | null;
-    /* Por ciudad, cuando no es el general. Opcional por lo mismo. */
-    deliveryTimes?: { city: string; daysMin: number; daysMax: number }[];
-    /* El envio lo pone el proveedor: desde cuanto es gratis (sin IVA) y
-       cuanto cuesta si no. Null: no ofrece gratis / no cobra envio. */
-    freeShippingFrom?: number | null;
-    shippingCost?: number | null;
-    shippingCosts?: { city: string; cost: number }[];
-    /* A donde despacha y en que condiciones, por zona. Sin zonas rigen los
-       campos de arriba. Opcionales por lo mismo. */
-    zones?: ZoneTerms[];
-    coverageExclusions?: PlaceRef[];
+    /* Null mientras el proveedor no complete sus condiciones logisticas. El
+       monto de envio gratuito ya viene en precio de venta. */
+    general: {
+      shipping: ZoneShippingCode;
+      freeShippingFrom: number | null;
+      shippingCost: number | null;
+      daysMin: number;
+      daysMax: number;
+    } | null;
+    coverageKind: 'NATIONAL' | 'SPECIFIC' | null;
+    variesByDestination: boolean;
+    coverageExclusions: PlaceRef[];
   };
   submittedAt: string | null;
   reviewedAt: string | null;

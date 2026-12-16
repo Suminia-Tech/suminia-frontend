@@ -88,9 +88,9 @@ export const COMPANY_SECTIONS: Record<OrganizationKind, CompanySectionMeta[]> = 
       id: 'logistica',
       segment: 'logistics',
       title: 'Condiciones logísticas',
-      description: 'Los destinos que atiendes, con el tiempo de entrega y el costo de envío de cada uno.',
+      description: 'Configura la cobertura, las tarifas y los tiempos de entrega de tu empresa.',
       progressText:
-        'Define tu cobertura de distribución, con el tiempo de entrega y el costo de envío de cada destino.',
+        'Configura la cobertura, las tarifas de envío, los tiempos de entrega y los horarios de distribución.',
     },
   ],
   buyer: [

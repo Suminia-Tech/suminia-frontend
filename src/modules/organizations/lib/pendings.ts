@@ -155,15 +155,15 @@ export const supplierPendings = (supplier: Organization): Pending[] => {
       href: companyPath('supplier', 'condiciones'),
       aviso: 'Falta indicar si vendes de contado o a crédito.',
     },
-    /* A donde despacha, con el tiempo y el envio de cada zona: sin ellos no
-       se puede calcular el envio de un pedido ni saber si llega a la ciudad
-       del comprador. */
-    !supplier.zones?.length && {
+    /* Cobertura, tarifas, tiempos y horario: sin los cuatro no se puede
+       calcular el envio de un pedido, su fecha de entrega ni saber si llega a
+       la ciudad del comprador. */
+    !supplier.logistics?.configured && {
       key: 'coverage',
-      texto: 'Falta definir la cobertura de distribución.',
-      enlace: 'Definir la cobertura',
-      href: sectionHref('supplier', SECTION.coverage),
-      aviso: 'Falta definir los destinos que atiendes, con su tiempo de entrega y su costo de envío.',
+      texto: 'Faltan las condiciones logísticas.',
+      enlace: 'Configurar las condiciones logísticas',
+      href: companyPath('supplier', 'logistica'),
+      aviso: 'Configura la cobertura, las tarifas, los tiempos de entrega y los horarios de distribución.',
     },
     !supplier.city && {
       key: 'city',

@@ -152,29 +152,12 @@ export const cardShipping = (
   const politica = product.supplierPolicy;
   if (!politica) return { envio: null, gratis: false, entrega: null };
 
-  const zonas = politica.zones ?? [];
-  if (zonas.length > 0) {
-    const nacional = zonas.find((zona) => zona.department === null);
-    if (!nacional) return { envio: null, gratis: false, entrega: null };
-    const entrega = plazo(nacional.daysMin, nacional.daysMax);
-    if (nacional.shipping === 'FREE') return { envio: 'Envío gratis', gratis: true, entrega };
-    if (nacional.shipping === 'FREE_FROM_AMOUNT' && nacional.freeShippingFrom !== null) {
-      return {
-        envio: `Envío gratis desde ${pesos(nacional.freeShippingFrom)}`,
-        gratis: false,
-        entrega,
-      };
-    }
-    return { envio: `Envío ${pesos(nacional.shippingCost ?? 0)}`, gratis: false, entrega };
+  const general = politica.general;
+  if (!general) return { envio: null, gratis: false, entrega: null };
+  const entrega = plazo(general.daysMin, general.daysMax);
+  if (general.shipping === 'FREE') return { envio: 'Envío gratis', gratis: true, entrega };
+  if (general.shipping === 'FREE_FROM_AMOUNT' && general.freeShippingFrom !== null) {
+    return { envio: `Envío gratis desde ${pesos(general.freeShippingFrom)}`, gratis: false, entrega };
   }
-
-  const entrega =
-    politica.deliveryDaysMin !== null && politica.deliveryDaysMax !== null
-      ? plazo(politica.deliveryDaysMin, politica.deliveryDaysMax)
-      : null;
-  const desde = politica.freeShippingFrom ?? null;
-  const costo = politica.shippingCost ?? null;
-  if (desde === 0 || (desde === null && !costo)) return { envio: 'Envío gratis', gratis: true, entrega };
-  if (desde !== null) return { envio: `Envío gratis desde ${pesos(desde)}`, gratis: false, entrega };
-  return { envio: `Envío ${pesos(costo ?? 0)}`, gratis: false, entrega };
+  return { envio: `Envío ${pesos(general.shippingCost ?? 0)}`, gratis: false, entrega };
 };

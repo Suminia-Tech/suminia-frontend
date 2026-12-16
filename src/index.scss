@@ -13343,3 +13343,91 @@ legend.form-label {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Condiciones logisticas del proveedor
+   ========================================================================== */
+
+/* Las cuatro filas de la pantalla principal: las de los pasos del registro,
+   con el icono en la misma pastilla teñida que la cabecera de un panel. */
+ul.registration-steps.logistics-blocks {
+  margin: 0 0 24px;
+
+  .logistics-block-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: var(--suminia-radio-control);
+    background-color: rgba(var(--theme-color-rgb), 0.1);
+    color: var(--theme-color);
+  }
+}
+
+/* El fieldset que deshabilita el formulario entero sin pintar su marco. */
+.logistics-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* "Cambios sin guardar", a la izquierda de los botones. */
+.form-actions .logistics-dirty {
+  margin-right: auto;
+}
+
+/* El destino de una regla: tipo, departamento y municipio en una fila, que
+   baja a columnas en el movil. */
+.scope-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .form-control {
+    flex: 1;
+    min-width: 180px;
+  }
+}
+
+.place-picker-add .scope-picker {
+  flex: 1;
+  min-width: 0;
+
+  .form-control {
+    max-width: none;
+  }
+}
+
+/* Los grupos del proveedor, para añadirlos de un clic. */
+.scope-quick-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* "Desde" y "Hasta", o fecha y hora: dos campos cortos en una celda. */
+.logistics-days-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Añadir un grupo o una regla, con su nota al lado. */
+.logistics-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 4px;
+
+  > .form-control {
+    flex: 1;
+    min-width: 220px;
+    max-width: 420px;
+  }
+}
