@@ -64,8 +64,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Las imagenes salen del espejo de Amazon ECR Public y no de Docker Hub:
+      # Docker Hub limita las descargas anonimas desde los runners de GitHub
+      # y el pipeline fallaba antes de empezar (429 Too Many Requests).
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=public.ecr.aws/vend/moby/buildkit:buildx-stable-1
 
       # github.repository conserva las mayusculas de la organizacion y un
       # registro Docker solo admite nombres en minusculas.

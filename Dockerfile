@@ -1,6 +1,6 @@
 # Imagen de produccion del frontend de Suminia (Next.js 16).
 
-FROM node:20-alpine AS base
+FROM public.ecr.aws/docker/library/node:20-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
 WORKDIR /app
 
@@ -32,7 +32,7 @@ RUN pnpm run build
 # La salida standalone incluye su propio node_modules minimo, pero Next no
 # copia public/ ni .next/static: hay que anadirlos a mano.
 # ---------------------------------------------------------------------------
-FROM node:20-alpine AS runtime
+FROM public.ecr.aws/docker/library/node:20-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
