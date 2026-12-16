@@ -1,31 +1,30 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Plus } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { Panel } from '@/shared/ui';
 
 import { useSaveDeliveryTimesMutation } from '../../../api/logisticsApi';
 import { useLogisticsForm, useSupplierLogistics } from '../../../hooks/useLogisticsForm';
 import {
   LOGISTICS_PATH,
-  blockPath,
   deliveryTimesErrors,
   emptyDaysRule,
   toDeliveryTimesForm,
   toDeliveryTimesRequest,
 } from '../../../lib/logistics';
-import LogisticsBlockFrame from './LogisticsBlockFrame';
+import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { DaysFields } from './RuleFields';
 import RuleList from './RuleList';
 
 export const DeliveryTimesScreen = () => {
   const router = useRouter();
-  const { organizationId, logistics, canEdit, isLoading, isError, error } = useSupplierLogistics();
+  const { organizationId, organization, logistics, canEdit, isLoading, isError, error } =
+    useSupplierLogistics();
   const { form, setForm, dirty, discardDraft } = useLogisticsForm(
     'deliveryTimes',
     logistics,
@@ -40,10 +39,24 @@ export const DeliveryTimesScreen = () => {
   const errores = deliveryTimesErrors(form, grupos);
   const hayErrores = Boolean(errores.general) || Object.keys(errores.rules).length > 0;
 
+  /* Una regla nueva arranca como en el prototipo: Ciudades principales, de
+     1 a 2 dias habiles. */
+  const nuevaRegla = () => {
+    const principales = grupos.find((g) => g.name === 'Ciudades principales');
+    const regla = emptyDaysRule();
+    return principales
+      ? { ...regla, scope: { department: null, city: null, groupId: principales.id } }
+      : regla;
+  };
+
   const guardar = async () => {
     setIntento(true);
     setSaveError(null);
-    if (hayErrores || !organizationId) return;
+    if (!organizationId) return;
+    if (hayErrores) {
+      setSaveError('Verifica que los intervalos sean válidos.');
+      return;
+    }
     try {
       await save({ id: organizationId, data: toDeliveryTimesRequest(form) }).unwrap();
       discardDraft();
@@ -57,6 +70,9 @@ export const DeliveryTimesScreen = () => {
   return (
     <LogisticsBlockFrame
       block='deliveryTimes'
+      organizationId={organizationId}
+      logistics={logistics}
+      hasWarehouses={Boolean(organization?.warehouses?.length)}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
@@ -67,49 +83,54 @@ export const DeliveryTimesScreen = () => {
       onSubmit={guardar}
     >
       <div className='alert alert-info'>
-        Los tiempos se cuentan en días hábiles a partir del día en que procesas el pedido, y son
-        independientes de las tarifas de envío. La entrega el mismo día se configura en{' '}
-        <Link href={blockPath('schedule')}>Horarios y días de distribución</Link>.
+        Los tiempos de entrega son independientes de las tarifas. Una tarifa general puede
+        aplicar a destinos con plazos diferentes.
       </div>
 
-      <Panel
-        title='Tiempo de entrega general'
-        description='Se aplica a todos los destinos cubiertos que no tengan un tiempo específico.'
+      <LogisticsSection
+        title='Tiempo general de entrega'
+        description='Aplica a los destinos cubiertos sin un plazo específico.'
       >
-        <div className='form-grid'>
-          <DaysFields
-            id='plazo-general'
-            value={form.general}
-            onChange={(general) => setForm({ ...form, general })}
-          />
+        <div className='logistics-rule'>
+          <div className='form-grid'>
+            <DaysFields
+              id='plazo-general'
+              value={form.general}
+              onChange={(general) => setForm({ ...form, general })}
+            />
+          </div>
           {intento && errores.general && (
-            <small className='text-danger form-grid-full'>{errores.general}</small>
+            <small className='text-danger d-block mt-2'>{errores.general}</small>
           )}
         </div>
-      </Panel>
+      </LogisticsSection>
 
-      <Panel
-        title='Excepciones por destino'
-        description='Tiempos distintos al general para un municipio, un departamento o un grupo de destinos.'
+      <LogisticsSection
+        title='Tiempos específicos por destino'
+        description='Utiliza ciudades principales, secundarias, terciarias o tus propios grupos.'
+        action={
+          <button
+            type='button'
+            className='btn btn-outline-secondary btn-sm btn-with-icon'
+            onClick={() => setForm({ ...form, rules: [...form.rules, nuevaRegla()] })}
+          >
+            <Plus size={15} /> Agregar tiempo
+          </button>
+        }
       >
         <RuleList
           idPrefix='plazo'
           rules={form.rules}
           groups={grupos}
           errors={intento ? errores.rules : {}}
-          addLabel='Agregar excepción'
-          emptyText='Sin excepciones: todos los destinos usan el tiempo general.'
+          removeLabel='Eliminar tiempo'
+          emptyText='No hay tiempos específicos.'
           onChange={(rules) => setForm({ ...form, rules })}
-          onAdd={() => setForm({ ...form, rules: [...form.rules, emptyDaysRule()] })}
           renderFields={(rule, update) => (
-            <DaysFields
-              id={`plazo-${rule.key}`}
-              value={rule}
-              onChange={(values) => update(values)}
-            />
+            <DaysFields id={`plazo-${rule.key}`} value={rule} onChange={(values) => update(values)} />
           )}
         />
-      </Panel>
+      </LogisticsSection>
     </LogisticsBlockFrame>
   );
 };

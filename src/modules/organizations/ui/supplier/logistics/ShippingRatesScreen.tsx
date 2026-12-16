@@ -2,10 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Plus } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { Panel } from '@/shared/ui';
 
 import { useSaveShippingRatesMutation } from '../../../api/logisticsApi';
 import { useLogisticsForm, useSupplierLogistics } from '../../../hooks/useLogisticsForm';
@@ -16,14 +16,15 @@ import {
   toRatesForm,
   toRatesRequest,
 } from '../../../lib/logistics';
-import LogisticsBlockFrame from './LogisticsBlockFrame';
+import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { RateFields } from './RuleFields';
 import RuleList from './RuleList';
 
 export const ShippingRatesScreen = () => {
   const router = useRouter();
-  const { organizationId, logistics, canEdit, isLoading, isError, error } = useSupplierLogistics();
+  const { organizationId, organization, logistics, canEdit, isLoading, isError, error } =
+    useSupplierLogistics();
   const { form, setForm, dirty, discardDraft } = useLogisticsForm('rates', logistics, toRatesForm);
   const { drafts } = useLogisticsDrafts();
   const [save, { isLoading: saving }] = useSaveShippingRatesMutation();
@@ -34,12 +35,15 @@ export const ShippingRatesScreen = () => {
   const grupos = drafts.coverage?.groups ?? logistics?.groups ?? [];
   const errores = ratesErrors(form, grupos);
   const hayErrores = Boolean(errores.general) || Object.keys(errores.rules).length > 0;
-  const gruposSinGuardar = Boolean(drafts.coverage);
 
   const guardar = async () => {
     setIntento(true);
     setSaveError(null);
-    if (hayErrores || !organizationId) return;
+    if (!organizationId) return;
+    if (hayErrores) {
+      setSaveError('Completa las tarifas y montos mínimos con valores positivos.');
+      return;
+    }
     try {
       await save({ id: organizationId, data: toRatesRequest(form) }).unwrap();
       discardDraft();
@@ -53,6 +57,9 @@ export const ShippingRatesScreen = () => {
   return (
     <LogisticsBlockFrame
       block='rates'
+      organizationId={organizationId}
+      logistics={logistics}
+      hasWarehouses={Boolean(organization?.warehouses?.length)}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
@@ -63,55 +70,55 @@ export const ShippingRatesScreen = () => {
       onSubmit={guardar}
     >
       <div className='alert alert-info'>
-        Define tarifas fijas por destino. Para envíos estándar, no calcularemos el costo según
-        peso o dimensiones. Establece valores representativos de los envíos que ofrecerás a
-        Suminia.
+        Define tarifas fijas por destino. Para los envíos estándar no se calculará el costo según
+        el peso o las dimensiones. El monto mínimo se calcula sobre los productos de la orden de
+        compra al proveedor, sin IVA.
       </div>
 
-      <Panel
+      <LogisticsSection
         title='Tarifa general'
-        description='Se aplica a todos los destinos cubiertos que no tengan una tarifa específica.'
+        description='Aplica a todos los destinos de tu cobertura que no tengan una tarifa específica.'
       >
-        <div className='form-grid'>
-          <RateFields
-            id='tarifa-general'
-            value={form.general}
-            onChange={(general) => setForm({ ...form, general })}
-          />
+        <div className='logistics-rule'>
+          <div className='form-grid'>
+            <RateFields
+              id='tarifa-general'
+              value={form.general}
+              onChange={(general) => setForm({ ...form, general })}
+            />
+          </div>
           {intento && errores.general && (
-            <small className='text-danger form-grid-full'>{errores.general}</small>
+            <small className='text-danger d-block mt-2'>{errores.general}</small>
           )}
         </div>
-      </Panel>
+      </LogisticsSection>
 
-      <Panel
-        title='Tarifas específicas'
-        description='Tarifas distintas a la general para un municipio, un departamento o un grupo de destinos.'
+      <LogisticsSection
+        title='Tarifas específicas por destino'
+        description='Agrega ciudades o grupos con una tarifa diferente.'
+        action={
+          <button
+            type='button'
+            className='btn btn-outline-secondary btn-sm btn-with-icon'
+            onClick={() => setForm({ ...form, rules: [...form.rules, emptyRateRule()] })}
+          >
+            <Plus size={15} /> Agregar tarifa
+          </button>
+        }
       >
-        {gruposSinGuardar && (
-          <div className='alert alert-secondary'>
-            Tienes cambios sin guardar en los grupos de Cobertura de distribución. Guárdalos
-            antes que estas tarifas si las reglas usan grupos nuevos.
-          </div>
-        )}
         <RuleList
           idPrefix='tarifa'
           rules={form.rules}
           groups={grupos}
           errors={intento ? errores.rules : {}}
-          addLabel='Agregar tarifa'
-          emptyText='Sin tarifas específicas: todos los destinos usan la tarifa general.'
+          removeLabel='Eliminar tarifa'
+          emptyText='No hay tarifas específicas.'
           onChange={(rules) => setForm({ ...form, rules })}
-          onAdd={() => setForm({ ...form, rules: [...form.rules, emptyRateRule()] })}
           renderFields={(rule, update) => (
-            <RateFields
-              id={`tarifa-${rule.key}`}
-              value={rule}
-              onChange={(values) => update(values)}
-            />
+            <RateFields id={`tarifa-${rule.key}`} value={rule} onChange={(values) => update(values)} />
           )}
         />
-      </Panel>
+      </LogisticsSection>
     </LogisticsBlockFrame>
   );
 };

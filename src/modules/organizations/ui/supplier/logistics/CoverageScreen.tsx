@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Plus } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { Panel } from '@/shared/ui';
 
 import { useSaveCoverageMutation } from '../../../api/logisticsApi';
 import { useLogisticsForm, useSupplierLogistics } from '../../../hooks/useLogisticsForm';
@@ -19,22 +19,14 @@ import {
 } from '../../../lib/logistics';
 import type { CoverageKind } from '../../../model/logistics.types';
 import { CityPicker } from '../../common/PlacePicker';
-import DestinationGroupsEditor from './DestinationGroupsEditor';
-import LogisticsBlockFrame from './LogisticsBlockFrame';
+import DestinationGroupsEditor, { newGroup } from './DestinationGroupsEditor';
+import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { ScopeListPicker } from './ScopePicker';
 
-const OPCIONES: { value: CoverageKind; label: string; help: string }[] = [
-  {
-    value: 'NATIONAL',
-    label: 'Cobertura nacional',
-    help: 'Todos los municipios del país, salvo los que excluyas.',
-  },
-  {
-    value: 'SPECIFIC',
-    label: 'Destinos específicos',
-    help: 'Solo los departamentos, municipios o grupos que selecciones.',
-  },
+const OPCIONES: { value: CoverageKind; label: string }[] = [
+  { value: 'NATIONAL', label: 'Cobertura nacional' },
+  { value: 'SPECIFIC', label: 'Destinos específicos' },
 ];
 
 export const CoverageScreen = () => {
@@ -51,17 +43,17 @@ export const CoverageScreen = () => {
   const [intento, setIntento] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const errores = coverageErrors(form);
-  const hayErrores = Boolean(errores.form) || Object.keys(errores.groups).length > 0;
+  const bodegas = organization?.warehouses ?? [];
+  const errores = coverageErrors(form, bodegas.length > 0);
+  const hayErrores =
+    Boolean(errores.origin) || Boolean(errores.form) || Object.keys(errores.groups).length > 0;
 
   /* Las reglas de las otras pantallas, con sus borradores si los hay: un
      grupo que usa una tarifa aun sin guardar tampoco se elimina. */
   const usos = (groupId: string) =>
     groupUsage(groupId, {
       coverage: form.coverageKind === 'SPECIFIC' ? form.areas : [],
-      rates: drafts.rates
-        ? drafts.rates.rules.map((r) => r.scope)
-        : (logistics?.rates ?? []),
+      rates: drafts.rates ? drafts.rates.rules.map((r) => r.scope) : (logistics?.rates ?? []),
       deliveryTimes: drafts.deliveryTimes
         ? drafts.deliveryTimes.rules.map((r) => r.scope)
         : (logistics?.deliveryRules ?? []),
@@ -73,7 +65,11 @@ export const CoverageScreen = () => {
   const guardar = async () => {
     setIntento(true);
     setSaveError(null);
-    if (hayErrores || !organizationId) return;
+    if (!organizationId) return;
+    if (hayErrores) {
+      setSaveError(errores.origin ?? errores.form ?? 'Completa el nombre y los destinos de cada grupo.');
+      return;
+    }
     try {
       await save({ id: organizationId, data: toCoverageRequest(form) }).unwrap();
       discardDraft();
@@ -84,113 +80,117 @@ export const CoverageScreen = () => {
     }
   };
 
-  const bodegas = organization?.warehouses ?? [];
-
   return (
     <LogisticsBlockFrame
       block='coverage'
+      organizationId={organizationId}
+      logistics={logistics}
+      hasWarehouses={bodegas.length > 0}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
-      dirty={dirty}
+      /* Los grupos predefinidos no existen hasta guardar la cobertura. */
+      dirty={dirty || !logistics?.groups.length}
       saving={saving}
       saveError={saveError}
       saveLabel='Guardar cobertura'
       onSubmit={guardar}
     >
-      <Panel
-        title='Origen de los despachos'
-        description='Las bodegas desde las que despachas. Estas condiciones aplican a todas ellas.'
-      >
-        {bodegas.length ? (
-          <ul className='data-list'>
-            {bodegas.map((bodega, indice) => (
-              <li key={bodega.id}>
-                <span className='font-light'>{bodega.name ?? `Bodega ${indice + 1}`}</span>
-                <span>
-                  {bodega.city}
-                  {bodega.department && bodega.department !== bodega.city
-                    ? `, ${bodega.department}`
-                    : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className='font-light mb-0'>Tu empresa aún no ha registrado bodegas.</p>
+      <LogisticsSection>
+        <label className='form-label' htmlFor='cobertura-origen'>
+          Ciudad de origen / centro de distribución
+        </label>
+        <select
+          id='cobertura-origen'
+          className='form-control'
+          value={form.originWarehouseId}
+          disabled={bodegas.length === 0}
+          onChange={(event) => setForm({ ...form, originWarehouseId: event.target.value })}
+        >
+          <option value=''>
+            {bodegas.length ? 'Elige la bodega de despacho' : 'Sin bodegas registradas'}
+          </option>
+          {bodegas.map((bodega) => (
+            <option key={bodega.id} value={bodega.id}>
+              {bodega.city}
+              {bodega.department && bodega.department !== bodega.city ? `, ${bodega.department}` : ''}
+              {bodega.name ? ` · ${bodega.name}` : ''}
+            </option>
+          ))}
+        </select>
+        {bodegas.length === 0 && (
+          <small className='font-light d-block mt-1'>
+            Registra tus bodegas en <Link href='/supplier/account/company'>Datos generales</Link>.
+          </small>
         )}
-        <p className='font-light mb-0 mt-2'>
-          Las bodegas se registran en{' '}
-          <Link href='/supplier/account/company'>Datos generales</Link>.
-        </p>
-      </Panel>
+        {intento && errores.origin && <small className='text-danger d-block'>{errores.origin}</small>}
+      </LogisticsSection>
 
-      <Panel title='¿Dónde realizas entregas?'>
-        <div className='form-grid'>
-          <fieldset className='form-grid-full'>
-            <legend className='visually-hidden'>¿Dónde realizas entregas?</legend>
-            <div className='option-list'>
-              {OPCIONES.map((option) => (
-                <div className='form-check' key={option.value}>
-                  <input
-                    id={`cobertura-${option.value}`}
-                    type='radio'
-                    name='cobertura'
-                    className='form-check-input'
-                    checked={form.coverageKind === option.value}
-                    onChange={() => setForm({ ...form, coverageKind: option.value })}
-                  />
-                  <label className='form-check-label' htmlFor={`cobertura-${option.value}`}>
-                    {option.label}
-                    <small className='font-light d-block'>{option.help}</small>
-                  </label>
-                </div>
-              ))}
-            </div>
-          </fieldset>
-
-          {form.coverageKind === 'SPECIFIC' && (
-            <div className='form-grid-full'>
-              <ScopeListPicker
-                id='cobertura-destino'
-                label='Destinos cubiertos'
-                help='Departamentos, municipios o grupos en los que realizas entregas.'
-                values={form.areas}
-                groups={form.groups}
-                onChange={(areas) => setForm({ ...form, areas })}
+      <LogisticsSection title='¿Dónde realizas entregas?'>
+        <div className='option-list'>
+          {OPCIONES.map((option) => (
+            <div className='form-check' key={option.value}>
+              <input
+                id={`cobertura-${option.value}`}
+                type='radio'
+                name='cobertura'
+                className='form-check-input'
+                checked={form.coverageKind === option.value}
+                onChange={() => setForm({ ...form, coverageKind: option.value })}
               />
+              <label className='form-check-label' htmlFor={`cobertura-${option.value}`}>
+                {option.label}
+              </label>
             </div>
-          )}
+          ))}
+        </div>
 
-          <div className='form-grid-full'>
-            <CityPicker
-              id='cobertura-excluido'
-              label='Destinos excluidos (opcional)'
-              help='Municipios en los que no realizas entregas. La exclusión prevalece sobre cualquier tarifa o tiempo configurado.'
-              values={form.exclusions}
-              onChange={(exclusions) => setForm({ ...form, exclusions })}
+        {form.coverageKind === 'SPECIFIC' && (
+          <div className='mt-3'>
+            <ScopeListPicker
+              id='cobertura-destino'
+              label='Selecciona los destinos cubiertos'
+              values={form.areas}
+              groups={form.groups}
+              onChange={(areas) => setForm({ ...form, areas })}
             />
           </div>
+        )}
 
-          {intento && errores.form && (
-            <small className='text-danger form-grid-full'>{errores.form}</small>
-          )}
-        </div>
-      </Panel>
-
-      <Panel
-        title='Grupos de destinos'
-        description='Conjuntos de destinos para configurar tarifas, tiempos y horarios sin repetir ciudades. Son configuraciones logísticas de tu empresa, no una clasificación oficial.'
-      >
-        <div className='form-grid'>
-          <DestinationGroupsEditor
-            groups={form.groups}
-            errors={intento ? errores.groups : {}}
-            usage={usos}
-            onChange={(groups) => setForm({ ...form, groups })}
+        <div className='mt-3'>
+          <CityPicker
+            id='cobertura-excluido'
+            label='Destinos excluidos (opcional)'
+            values={form.exclusions}
+            onChange={(exclusions) => setForm({ ...form, exclusions })}
           />
         </div>
-      </Panel>
+        {intento && errores.form && <small className='text-danger d-block mt-2'>{errores.form}</small>}
+      </LogisticsSection>
+
+      <LogisticsSection
+        title='Grupos de destinos'
+        description='Utiliza grupos reutilizables para configurar tarifas y tiempos sin repetir ciudades.'
+        action={
+          <button
+            type='button'
+            className='btn btn-outline-secondary btn-sm btn-with-icon'
+            onClick={() => setForm({ ...form, groups: [...form.groups, newGroup(form.groups)] })}
+          >
+            <Plus size={15} /> Crear grupo
+          </button>
+        }
+      >
+        <DestinationGroupsEditor
+          groups={form.groups}
+          errors={intento ? errores.groups : {}}
+          usage={usos}
+          onChange={(groups) => setForm({ ...form, groups })}
+        />
+        <div className='alert alert-info mt-3 mb-0'>
+          Los grupos son configuraciones logísticas de tu empresa, no una clasificación oficial.
+        </div>
+      </LogisticsSection>
     </LogisticsBlockFrame>
   );
 };

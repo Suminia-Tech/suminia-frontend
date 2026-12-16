@@ -63,6 +63,8 @@ export type LogisticsBlock = 'coverage' | 'rates' | 'deliveryTimes' | 'schedule'
 
 export interface Logistics {
   coverageKind: CoverageKind | null;
+  /** La ciudad de origen / centro de distribucion: una bodega del proveedor. */
+  originWarehouseId: string | null;
   coverageAreas: Scope[];
   exclusions: Place[];
   groups: DestinationGroup[];
@@ -78,6 +80,8 @@ export interface Logistics {
 /* ===== Lo que se envia ===== */
 
 export interface SaveCoverageRequest {
+  /** Una de las bodegas del proveedor. */
+  originWarehouseId: string | null;
   coverageKind: CoverageKind;
   areas: Scope[];
   exclusions: Place[];

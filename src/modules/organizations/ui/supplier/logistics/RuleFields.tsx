@@ -82,8 +82,8 @@ export const RateFields = ({
   </>
 );
 
-/* El plazo regular: el dia habil siguiente o un intervalo de dias habiles.
-   Iguales se aceptan: "3 a 3" es tres dias. */
+/* El plazo: el mismo dia (sujeto al horario), el dia habil siguiente o un
+   intervalo de dias habiles. Iguales se aceptan: "3 a 3" es tres dias. */
 export const DaysFields = ({
   id,
   value,
@@ -116,6 +116,12 @@ export const DaysFields = ({
         ))}
       </select>
     </div>
+    {value.kind === 'SAME_DAY' && (
+      <small className='font-light form-grid-full'>
+        Activa los destinos y la hora límite en Horarios y días de distribución. Fuera del
+        horario aplica el día hábil siguiente.
+      </small>
+    )}
     {value.kind === 'RANGE' && (
       <div className='logistics-days-range'>
         <div>

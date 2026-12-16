@@ -29,15 +29,39 @@ export interface LogisticsDrafts {
   schedule?: ScheduleForm;
 }
 
+/* El pedido de prueba del simulador. Vive aqui para que la ciudad y el
+   monto sigan puestos al pasar de una pantalla a otra. */
+export interface SimulationInput {
+  department: string;
+  city: string;
+  subtotal: string;
+  /** "AAAA-MM-DDTHH:mm", hora de Colombia. */
+  receivedAt: string;
+}
+
 interface DraftsContext {
   drafts: LogisticsDrafts;
   setDraft: <K extends LogisticsBlock>(block: K, value: LogisticsDrafts[K] | undefined) => void;
+  simulation: SimulationInput;
+  setSimulation: (value: SimulationInput) => void;
 }
+
+/* Ahora en Colombia, a la hora en punto, como valor de un datetime-local. */
+const ahoraEnColombia = () => {
+  const local = new Date(Date.now() - 5 * 3600 * 1000).toISOString();
+  return `${local.slice(0, 13)}:00`;
+};
 
 const Context = createContext<DraftsContext | null>(null);
 
 export const LogisticsDraftsProvider = ({ children }: { children: ReactNode }) => {
   const [drafts, setDrafts] = useState<LogisticsDrafts>({});
+  const [simulation, setSimulation] = useState<SimulationInput>(() => ({
+    department: 'Antioquia',
+    city: 'Medellín',
+    subtotal: '1000000',
+    receivedAt: ahoraEnColombia(),
+  }));
 
   const setDraft = useCallback<DraftsContext['setDraft']>((block, value) => {
     setDrafts((actual) => {
@@ -60,7 +84,10 @@ export const LogisticsDraftsProvider = ({ children }: { children: ReactNode }) =
     return () => window.removeEventListener('beforeunload', avisar);
   }, [pendientes]);
 
-  const value = useMemo(() => ({ drafts, setDraft }), [drafts, setDraft]);
+  const value = useMemo(
+    () => ({ drafts, setDraft, simulation, setSimulation }),
+    [drafts, setDraft, simulation],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 };
 

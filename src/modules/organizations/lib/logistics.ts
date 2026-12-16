@@ -105,73 +105,62 @@ export const memberLabel = (member: { department: string; city: string | null })
 
 /* ===== Grupos predefinidos =====
 
-   Plantillas que el proveedor copia a sus grupos y despues ajusta: son
-   logisticos y suyos, no una clasificacion oficial. "Capitales de
-   departamento" son las demas capitales; lo que no esta en ningun grupo
-   lo cubre la regla general. */
+   Los cuatro con que arranca todo proveedor: ciudades principales,
+   secundarias, terciarias y el Eje Cafetero. Son configuraciones logisticas
+   suyas, no una clasificacion oficial: los edita, los renombra o los
+   elimina como cualquier otro grupo. */
 
-const CAPITALES: [string, string][] = [
-  ['Amazonas', 'Leticia'],
-  ['Arauca', 'Arauca'],
-  ['Bolívar', 'Cartagena'],
-  ['Boyacá', 'Tunja'],
-  ['Caldas', 'Manizales'],
-  ['Caquetá', 'Florencia'],
-  ['Casanare', 'Yopal'],
-  ['Cauca', 'Popayán'],
-  ['Cesar', 'Valledupar'],
-  ['Chocó', 'Quibdó'],
-  ['Córdoba', 'Montería'],
-  ['Guainía', 'Inírida'],
-  ['Guaviare', 'San José del Guaviare'],
-  ['Huila', 'Neiva'],
-  ['La Guajira', 'Riohacha'],
-  ['Magdalena', 'Santa Marta'],
-  ['Meta', 'Villavicencio'],
-  ['Nariño', 'Pasto'],
-  ['Norte de Santander', 'Cúcuta'],
-  ['Putumayo', 'Mocoa'],
-  ['Quindío', 'Armenia'],
-  ['Risaralda', 'Pereira'],
-  ['San Andrés y Providencia', 'San Andrés'],
-  ['Sucre', 'Sincelejo'],
-  ['Tolima', 'Ibagué'],
-  ['Vaupés', 'Mitú'],
-  ['Vichada', 'Puerto Carreño'],
-];
+const municipios = (pares: [string, string][]): GroupMember[] =>
+  pares.map(([department, city]) => ({ department, city }));
 
-export const GROUP_TEMPLATES: { name: string; description: string; members: GroupMember[] }[] = [
+export const PREDEFINED_GROUPS: { name: string; members: GroupMember[] }[] = [
   {
     name: 'Ciudades principales',
-    description: 'Bogotá, Medellín, Cali, Barranquilla y Bucaramanga.',
-    members: [
-      { department: 'Bogotá, D.C.', city: 'Bogotá, D.C.' },
-      { department: 'Antioquia', city: 'Medellín' },
-      { department: 'Valle del Cauca', city: 'Cali' },
-      { department: 'Atlántico', city: 'Barranquilla' },
-      { department: 'Santander', city: 'Bucaramanga' },
-    ],
+    members: municipios([
+      ['Bogotá, D.C.', 'Bogotá, D.C.'],
+      ['Antioquia', 'Medellín'],
+      ['Valle del Cauca', 'Cali'],
+      ['Atlántico', 'Barranquilla'],
+      ['Santander', 'Bucaramanga'],
+    ]),
   },
   {
-    name: 'Capitales de departamento',
-    description: 'Las demás capitales de departamento.',
-    members: CAPITALES.map(([department, city]) => ({ department, city })),
+    name: 'Ciudades secundarias',
+    members: municipios([
+      ['Bolívar', 'Cartagena'],
+      ['Risaralda', 'Pereira'],
+      ['Caldas', 'Manizales'],
+      ['Quindío', 'Armenia'],
+      ['Tolima', 'Ibagué'],
+      ['Magdalena', 'Santa Marta'],
+      ['Córdoba', 'Montería'],
+      ['Norte de Santander', 'Cúcuta'],
+      ['Huila', 'Neiva'],
+      ['Meta', 'Villavicencio'],
+      ['Sucre', 'Sincelejo'],
+    ]),
+  },
+  {
+    name: 'Ciudades terciarias',
+    members: municipios([
+      ['Boyacá', 'Tunja'],
+      ['Cauca', 'Popayán'],
+      ['Nariño', 'Pasto'],
+      ['Chocó', 'Quibdó'],
+      ['Amazonas', 'Leticia'],
+      ['La Guajira', 'Riohacha'],
+      ['Casanare', 'Yopal'],
+      ['Antioquia', 'Rionegro'],
+      ['Antioquia', 'Apartadó'],
+    ]),
   },
   {
     name: 'Eje Cafetero',
-    description: 'Pereira, Manizales y Armenia.',
-    members: [
-      { department: 'Risaralda', city: 'Pereira' },
-      { department: 'Caldas', city: 'Manizales' },
-      { department: 'Quindío', city: 'Armenia' },
-    ],
-  },
-  {
-    name: 'Costa Caribe',
-    description: 'Atlántico, Bolívar, Magdalena, Cesar, Córdoba, Sucre y La Guajira.',
-    members: ['Atlántico', 'Bolívar', 'Magdalena', 'Cesar', 'Córdoba', 'Sucre', 'La Guajira'].map(
-      (department) => ({ department, city: null }),
-    ),
+    members: municipios([
+      ['Risaralda', 'Pereira'],
+      ['Caldas', 'Manizales'],
+      ['Quindío', 'Armenia'],
+    ]),
   },
 ];
 
@@ -180,20 +169,27 @@ export const newGroupId = () => crypto.randomUUID();
 /* ===== Cobertura ===== */
 
 export interface CoverageForm {
+  originWarehouseId: string;
   coverageKind: CoverageKind | '';
   areas: Scope[];
   exclusions: Place[];
   groups: DestinationGroup[];
 }
 
+/* Sin grupos guardados, el formulario arranca con los predefinidos: se
+   guardan con la cobertura, como cualquier grupo del proveedor. */
 export const toCoverageForm = (l: Logistics | null | undefined): CoverageForm => ({
+  originWarehouseId: l?.originWarehouseId ?? '',
   coverageKind: l?.coverageKind ?? '',
   areas: l?.coverageAreas ?? [],
   exclusions: l?.exclusions ?? [],
-  groups: l?.groups ?? [],
+  groups: l?.groups.length
+    ? l.groups
+    : PREDEFINED_GROUPS.map((g) => ({ id: newGroupId(), name: g.name, members: g.members })),
 });
 
 export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
+  originWarehouseId: f.originWarehouseId || null,
   coverageKind: f.coverageKind as CoverageKind,
   areas: f.coverageKind === 'SPECIFIC' ? f.areas : [],
   exclusions: f.exclusions,
@@ -201,18 +197,20 @@ export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
 });
 
 export interface CoverageErrors {
+  origin: string | null;
   form: string | null;
   groups: Record<string, string>;
 }
 
-export const coverageErrors = (f: CoverageForm): CoverageErrors => {
+/* El origen se exige cuando hay bodegas entre las que elegir. */
+export const coverageErrors = (f: CoverageForm, hasWarehouses = false): CoverageErrors => {
   const groups: Record<string, string> = {};
   const nombres = new Set<string>();
   for (const g of f.groups) {
     const nombre = g.name.trim().toLowerCase();
     if (!nombre) groups[g.id] = 'Indica el nombre del grupo.';
     else if (nombres.has(nombre)) groups[g.id] = 'Ya existe un grupo con este nombre.';
-    else if (g.members.length === 0) groups[g.id] = 'Agrega por lo menos un destino al grupo.';
+    else if (g.members.length === 0) groups[g.id] = 'Completa el nombre y los destinos de cada grupo.';
     nombres.add(nombre);
   }
   const form =
@@ -221,7 +219,11 @@ export const coverageErrors = (f: CoverageForm): CoverageErrors => {
       : f.coverageKind === 'SPECIFIC' && f.areas.length === 0
         ? 'Selecciona por lo menos un destino de entrega.'
         : null;
-  return { form, groups };
+  const origin =
+    hasWarehouses && !f.originWarehouseId
+      ? 'Elige la ciudad de origen o el centro de distribución.'
+      : null;
+  return { origin, form, groups };
 };
 
 /* Donde se usa un grupo, con lo guardado y lo que se esta editando. Un grupo
@@ -256,6 +258,7 @@ export interface RatesForm {
   rules: RateRuleValues[];
 }
 
+/* Una tarifa nueva arranca como la del prototipo: siempre gratuita. */
 export const RATE_OPTIONS: { value: ZoneShipping; label: string }[] = [
   { value: 'FREE', label: 'Siempre gratuito' },
   { value: 'PAID', label: 'Siempre con costo' },
@@ -277,7 +280,7 @@ export const newKey = () => `n${(contador += 1)}`;
 export const emptyRateRule = (): RateRuleValues => ({
   key: newKey(),
   scope: GENERAL_SCOPE,
-  shipping: '',
+  shipping: 'FREE',
   freeShippingFrom: '',
   shippingCost: '',
 });
@@ -353,7 +356,9 @@ export const ratesErrors = (f: RatesForm, groups: DestinationGroup[]) => {
 
 /* ===== Plazos ===== */
 
-export type DaysKind = 'NEXT_DAY' | 'RANGE';
+/* SAME_DAY se guarda como 0 a 0 dias: el mismo dia en los destinos y antes
+   de la hora limite de Horarios, y el dia habil siguiente fuera de ellos. */
+export type DaysKind = 'SAME_DAY' | 'NEXT_DAY' | 'RANGE';
 
 export interface DaysValues {
   kind: DaysKind | '';
@@ -372,6 +377,7 @@ export interface DeliveryTimesForm {
 }
 
 export const DAYS_OPTIONS: { value: DaysKind; label: string }[] = [
+  { value: 'SAME_DAY', label: 'Mismo día (sujeto a horario)' },
   { value: 'NEXT_DAY', label: 'Día hábil siguiente' },
   { value: 'RANGE', label: 'Intervalo de días hábiles' },
 ];
@@ -379,16 +385,18 @@ export const DAYS_OPTIONS: { value: DaysKind; label: string }[] = [
 const toDaysValues = (d: DaysBody | undefined): DaysValues =>
   !d
     ? { kind: '', daysMin: '', daysMax: '' }
-    : d.daysMin === 1 && d.daysMax === 1
+    : d.daysMax === 0
+      ? { kind: 'SAME_DAY', daysMin: '0', daysMax: '0' }
+      : d.daysMin === 1 && d.daysMax === 1
       ? { kind: 'NEXT_DAY', daysMin: '1', daysMax: '1' }
       : { kind: 'RANGE', daysMin: String(d.daysMin), daysMax: String(d.daysMax) };
 
 export const emptyDaysRule = (): DaysRuleValues => ({
   key: newKey(),
   scope: GENERAL_SCOPE,
-  kind: '',
-  daysMin: '',
-  daysMax: '',
+  kind: 'RANGE',
+  daysMin: '1',
+  daysMax: '2',
 });
 
 export const toDeliveryTimesForm = (l: Logistics | null | undefined): DeliveryTimesForm => ({
@@ -403,7 +411,9 @@ export const toDeliveryTimesForm = (l: Logistics | null | undefined): DeliveryTi
 });
 
 const toDaysBody = (d: DaysValues): DaysBody =>
-  d.kind === 'NEXT_DAY'
+  d.kind === 'SAME_DAY'
+    ? { daysMin: 0, daysMax: 0 }
+    : d.kind === 'NEXT_DAY'
     ? { daysMin: 1, daysMax: 1 }
     : { daysMin: Number(d.daysMin), daysMax: Number(d.daysMax) };
 
@@ -416,7 +426,7 @@ const entero = (s: string) => /^\d+$/.test(s.trim()) && Number(s) >= 1 && Number
 
 export const daysError = (d: DaysValues): string | null => {
   if (d.kind === '') return 'Elige el tiempo de entrega.';
-  if (d.kind === 'NEXT_DAY') return null;
+  if (d.kind !== 'RANGE') return null;
   if (!entero(d.daysMin) || !entero(d.daysMax)) {
     return 'Indica los días hábiles como números enteros entre 1 y 90.';
   }
@@ -437,7 +447,9 @@ export const deliveryTimesErrors = (f: DeliveryTimesForm, groups: DestinationGro
 
 /* "1 a 2 días hábiles", "Día hábil siguiente". */
 export const describeDays = (min: number, max: number) =>
-  min === 1 && max === 1
+  max === 0
+    ? 'Mismo día (sujeto a horario)'
+    : min === 1 && max === 1
     ? 'Día hábil siguiente'
     : min === max
       ? `${min} ${min === 1 ? 'día hábil' : 'días hábiles'}`
@@ -460,9 +472,8 @@ export interface ScheduleForm {
   openingTime: string;
   closingTime: string;
   cutoffTime: string;
-  /* null: aun no responde la pregunta. */
-  dispatchOnHolidays: boolean | null;
-  sameDayDelivery: boolean | null;
+  dispatchOnHolidays: boolean;
+  sameDayDelivery: boolean;
   sameDayCutoff: string;
   sameDayAreas: Scope[];
 }
@@ -474,8 +485,8 @@ export const toScheduleForm = (l: Logistics | null | undefined): ScheduleForm =>
     openingTime: s?.openingTime ?? '',
     closingTime: s?.closingTime ?? '',
     cutoffTime: s?.cutoffTime ?? '',
-    dispatchOnHolidays: s ? s.dispatchOnHolidays : null,
-    sameDayDelivery: s ? s.sameDayDelivery : null,
+    dispatchOnHolidays: s?.dispatchOnHolidays ?? false,
+    sameDayDelivery: s?.sameDayDelivery ?? false,
     sameDayCutoff: s?.sameDayCutoff ?? '',
     sameDayAreas: s?.sameDayAreas ?? [],
   };
@@ -486,8 +497,8 @@ export const toScheduleRequest = (f: ScheduleForm): SaveScheduleRequest => ({
   openingTime: f.openingTime,
   closingTime: f.closingTime,
   cutoffTime: f.cutoffTime,
-  dispatchOnHolidays: Boolean(f.dispatchOnHolidays),
-  sameDayDelivery: Boolean(f.sameDayDelivery),
+  dispatchOnHolidays: f.dispatchOnHolidays,
+  sameDayDelivery: f.sameDayDelivery,
   sameDayCutoff: f.sameDayDelivery ? f.sameDayCutoff || null : null,
   sameDayAreas: f.sameDayDelivery ? f.sameDayAreas : [],
 });
@@ -497,8 +508,6 @@ export type ScheduleField =
   | 'openingTime'
   | 'closingTime'
   | 'cutoffTime'
-  | 'dispatchOnHolidays'
-  | 'sameDayDelivery'
   | 'sameDayAreas'
   | 'sameDayCutoff';
 
@@ -518,8 +527,6 @@ export const scheduleErrors = (f: ScheduleForm): Partial<Record<ScheduleField, s
   ) {
     e.cutoffTime = 'La hora límite debe estar dentro del horario de operación.';
   }
-  if (f.dispatchOnHolidays === null) e.dispatchOnHolidays = 'Indica si despachas en días festivos.';
-  if (f.sameDayDelivery === null) e.sameDayDelivery = 'Indica si ofreces entregas el mismo día.';
   if (f.sameDayDelivery) {
     if (f.sameDayAreas.length === 0) {
       e.sameDayAreas = 'Selecciona las ciudades o grupos con entrega el mismo día.';

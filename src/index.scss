@@ -13351,15 +13351,37 @@ legend.form-label {
 /* Las cuatro filas de la pantalla principal: las de los pasos del registro,
    con el icono en la misma pastilla teñida que la cabecera de un panel. */
 ul.registration-steps.logistics-blocks {
-  margin: 0 0 24px;
+  /* Dentro de su panel: una lista con separadores, no tarjetas sueltas. El
+     fondo al pasar el cursor sobresale un poco para no pegarse al texto. */
+  gap: 0;
+  margin: 0;
+
+  li + li {
+    border-top: 1px solid $border-color;
+  }
+
+  a {
+    gap: 16px;
+    margin: 0 -12px;
+    padding: 16px 12px;
+    border: 0;
+
+    &:hover {
+      background-color: rgba(var(--theme-color-rgb), 0.04);
+    }
+  }
+
+  .registration-step-text strong {
+    font-size: 15px;
+  }
 
   .logistics-block-icon {
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
     border-radius: var(--suminia-radio-control);
     background-color: rgba(var(--theme-color-rgb), 0.1);
     color: var(--theme-color);
@@ -13372,11 +13394,6 @@ ul.registration-steps.logistics-blocks {
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-/* "Cambios sin guardar", a la izquierda de los botones. */
-.form-actions .logistics-dirty {
-  margin-right: auto;
 }
 
 /* El destino de una regla: tipo, departamento y municipio en una fila, que
@@ -13417,17 +13434,142 @@ ul.registration-steps.logistics-blocks {
   gap: 12px;
 }
 
-/* Añadir un grupo o una regla, con su nota al lado. */
-.logistics-group-actions {
+/* La tarjeta de cada bloque, como en el prototipo: secciones separadas por
+   una linea, cada una con su titulo, su ayuda y su accion a la derecha. */
+.logistics-card {
+  .logistics-section + .logistics-section {
+    margin-top: 24px;
+    padding-top: 22px;
+    border-top: 1px solid $border-color;
+  }
+
+  .logistics-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-bottom: 14px;
+
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+    }
+  }
+
+  .alert-info {
+    font-size: 13.5px;
+  }
+}
+
+/* Una regla, un grupo o la tarifa general: un recuadro con su borde. */
+.logistics-rule {
+  padding: 16px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+
+  & + & {
+    margin-top: 12px;
+  }
+
+  .logistics-rule-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+}
+
+/* Volver a la izquierda; el estado y el boton principal a la derecha. */
+.logistics-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 10px 16px;
-  margin-top: 4px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid $border-color;
 
-  > .form-control {
-    flex: 1;
-    min-width: 220px;
-    max-width: 420px;
+  .logistics-footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin-left: auto;
+  }
+}
+
+.logistics-status {
+  font-size: 13px;
+  color: #b45309;
+
+  &.is-saved {
+    color: var(--chart-tone-3);
+  }
+}
+
+/* Los dias de operacion: una casilla con borde por dia. */
+.logistics-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+
+  .logistics-day {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid $border-color;
+    border-radius: var(--suminia-radio-control);
+    cursor: pointer;
+
+    .form-check-input {
+      margin: 0;
+    }
+  }
+}
+
+/* Inicio, cierre y hora limite en una fila. */
+.logistics-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+/* El resultado del simulador: costo y tiempo, lado a lado. */
+.logistics-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+
+  @media (max-width: 575px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .logistics-summary-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px;
+    border-radius: var(--suminia-radio-caja);
+    background-color: rgba(var(--theme-color-rgb), 0.05);
+
+    strong {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--theme-color);
+    }
   }
 }
