@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, X } from 'react-feather';
+import { ChevronDown, ChevronRight, Plus, X } from 'react-feather';
 
 import { citiesOf } from '@/shared/lib/colombia';
 import { CitySelect, DepartmentSelect } from '@/shared/ui';
@@ -11,9 +11,9 @@ import type { DestinationGroup, GroupMember } from '../../../model/logistics.typ
 
 /* Los grupos de destinos del proveedor: un nombre y sus municipios o
    departamentos, para configurar tarifas, tiempos y entregas el mismo dia sin
-   repetir ciudades. Arrancan con los predefinidos —principales, secundarias,
-   terciarias y Eje Cafetero— y se editan como cualquier otro. Un grupo que
-   usan otras reglas no se elimina. */
+   repetir ciudades. Los tres de Suminia —principales, secundarias y
+   terciarias— se ven pero no se modifican ni se eliminan; los propios se
+   editan libremente. Un grupo que usan otras reglas no se elimina. */
 
 const mismoMiembro = (a: GroupMember, b: GroupMember) =>
   a.department === b.department && (a.city ?? '') === (b.city ?? '');
@@ -40,7 +40,7 @@ const MembersPicker = ({
             <button
               type='button'
               key={`${member.department}|${member.city ?? ''}`}
-              className='filter-chip'
+              className='filter-chip is-selected'
               aria-label={`Quitar ${memberLabel(member)}`}
               title={`${memberLabel(member)}. Quitar`}
               onClick={() => onChange(members.filter((m) => !mismoMiembro(m, member)))}
@@ -102,6 +102,16 @@ export const DestinationGroupsEditor = ({
 }: DestinationGroupsEditorProps) => {
   /* El grupo que se intento eliminar estando en uso. */
   const [bloqueado, setBloqueado] = useState<string | null>(null);
+  /* Cada tarjeta va contraida: nombre y numero de destinos. Se abre al
+     pulsarla, y sola si es nueva (sin destinos) o tiene un error. */
+  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set());
+  const alternar = (id: string) =>
+    setAbiertos((actual) => {
+      const siguiente = new Set(actual);
+      if (siguiente.has(id)) siguiente.delete(id);
+      else siguiente.add(id);
+      return siguiente;
+    });
 
   const setGroup = (id: string, patch: Partial<DestinationGroup>) =>
     onChange(groups.map((g) => (g.id === id ? { ...g, ...patch } : g)));
@@ -123,17 +133,36 @@ export const DestinationGroupsEditor = ({
     <>
       {groups.map((group) => {
         const total = groupSize(group, citiesOf);
+        const abierto =
+          abiertos.has(group.id) ||
+          (!group.isDefault && (Boolean(errors[group.id]) || group.members.length === 0));
         return (
-          <div key={group.id} className='logistics-rule'>
+          <div key={group.id} className={`logistics-rule logistics-group${abierto ? ' is-open' : ''}`}>
             <div className='logistics-rule-head'>
-              <strong>{group.name.trim() || 'Grupo sin nombre'}</strong>
               <button
                 type='button'
-                className='btn btn-sm btn-outline-danger'
-                onClick={() => eliminar(group.id)}
+                className='logistics-group-toggle'
+                aria-expanded={abierto}
+                onClick={() => alternar(group.id)}
               >
-                Eliminar
+                {abierto ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <strong>{group.name.trim() || 'Grupo sin nombre'}</strong>
+                <span className='font-light'>
+                  · {total} {total === 1 ? 'destino' : 'destinos'}
+                </span>
+                {group.isDefault && (
+                  <span className='document-state is-muted'>Predeterminado</span>
+                )}
               </button>
+              {!group.isDefault && (
+                <button
+                  type='button'
+                  className='btn btn-sm btn-outline-danger'
+                  onClick={() => eliminar(group.id)}
+                >
+                  Eliminar
+                </button>
+              )}
             </div>
             {bloqueado === group.id && (
               <p className='text-danger mb-2' role='alert'>
@@ -141,6 +170,22 @@ export const DestinationGroupsEditor = ({
                 {usage(group.id).join(' y ')}.
               </p>
             )}
+            {abierto && group.isDefault && (
+              <>
+                <p className='font-light mb-2'>
+                  Grupo predeterminado de Suminia. No se puede modificar ni eliminar; si
+                  requieres otra combinación de destinos, crea un grupo propio.
+                </p>
+                <ul className='logistics-group-members'>
+                  {group.members.map((member) => (
+                    <li key={`${member.department}|${member.city ?? ''}`}>
+                      {memberLabel(member)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {abierto && !group.isDefault && (
             <div className='form-grid'>
               <div className='form-grid-full'>
                 <label className='form-label' htmlFor={`grupo-${group.id}-nombre`}>
@@ -166,6 +211,7 @@ export const DestinationGroupsEditor = ({
                 </small>
               </div>
             </div>
+            )}
             {errors[group.id] && <small className='text-danger d-block mt-2'>{errors[group.id]}</small>}
           </div>
         );
@@ -179,7 +225,7 @@ export const newGroup = (groups: DestinationGroup[]): DestinationGroup => {
   const usados = new Set(groups.map((g) => g.name.trim().toLowerCase()));
   let nombre = 'Nuevo grupo';
   for (let n = 2; usados.has(nombre.toLowerCase()); n += 1) nombre = `Nuevo grupo (${n})`;
-  return { id: newGroupId(), name: nombre, members: [] };
+  return { id: newGroupId(), name: nombre, isDefault: false, members: [] };
 };
 
 export default DestinationGroupsEditor;

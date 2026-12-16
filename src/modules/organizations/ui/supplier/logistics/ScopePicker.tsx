@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, X } from 'react-feather';
+import Link from 'next/link';
+import { ArrowDown, ArrowRight, Plus, X } from 'react-feather';
 
 import { citiesOf } from '@/shared/lib/colombia';
 import { CitySelect, DepartmentSelect } from '@/shared/ui';
@@ -131,6 +132,10 @@ interface ScopeListPickerProps {
   groups: DestinationGroup[];
   onChange: (values: Scope[]) => void;
   error?: string | null;
+  /** "Ver grupos": en la misma pantalla, la funcion que baja hasta ellos;
+      en otra, el enlace a la seccion de Cobertura. */
+  onViewGroups?: () => void;
+  viewGroupsHref?: string;
 }
 
 export const ScopeListPicker = ({
@@ -141,6 +146,8 @@ export const ScopeListPicker = ({
   groups,
   onChange,
   error,
+  onViewGroups,
+  viewGroupsHref,
 }: ScopeListPickerProps) => {
   const [nuevo, setNuevo] = useState<Scope>(GENERAL_SCOPE);
   /* Cambiar la key reinicia el selector despues de añadir. */
@@ -167,32 +174,49 @@ export const ScopeListPicker = ({
               <button
                 type='button'
                 key={`${value.groupId}|${value.department}|${value.city}`}
-                className='filter-chip'
+                className='btn btn-sm btn-with-icon logistics-chip'
                 aria-label={`Quitar ${nombre}`}
                 title={`${nombre}. Quitar`}
                 onClick={() => onChange(values.filter((v) => !sameScope(v, value)))}
               >
-                <span>{nombre}</span>
-                <X size={13} />
+                {nombre}
+                <X size={14} />
               </button>
             );
           })}
         </div>
       )}
 
-      {gruposLibres.length > 0 && (
+      {(gruposLibres.length > 0 || onViewGroups || viewGroupsHref) && (
         <div className='scope-quick-groups'>
-          <small className='font-light'>Tus grupos:</small>
-          {gruposLibres.map((g) => (
-            <button
-              type='button'
-              key={g.id}
-              className='btn btn-outline-secondary btn-sm btn-with-icon'
-              onClick={() => anadir({ department: null, city: null, groupId: g.id })}
-            >
-              <Plus size={14} /> {g.name}
-            </button>
-          ))}
+          {/* Titulo arriba y botones debajo, como los destinos elegidos. */}
+          <span className='form-label d-block'>Tus grupos</span>
+          <div className='place-picker-list'>
+            {gruposLibres.map((g) => (
+              <button
+                type='button'
+                key={g.id}
+                className='btn btn-outline-secondary btn-sm btn-with-icon'
+                onClick={() => anadir({ department: null, city: null, groupId: g.id })}
+              >
+                <Plus size={14} /> {g.name}
+              </button>
+            ))}
+            {onViewGroups && (
+              <button
+                type='button'
+                className='btn btn-link btn-sm btn-with-icon logistics-view-groups'
+                onClick={onViewGroups}
+              >
+                Ver grupos <ArrowDown size={14} />
+              </button>
+            )}
+            {!onViewGroups && viewGroupsHref && (
+              <Link href={viewGroupsHref} className='btn btn-link btn-sm btn-with-icon logistics-view-groups'>
+                Ver grupos <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
         </div>
       )}
 

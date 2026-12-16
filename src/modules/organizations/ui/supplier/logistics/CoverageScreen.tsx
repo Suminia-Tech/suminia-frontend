@@ -6,11 +6,13 @@ import { useState } from 'react';
 import { Plus } from 'react-feather';
 import { toast } from 'react-toastify';
 
+import { scrollToAndHighlight, useScrollToHash } from '@/shared/hooks/useScrollToHash';
 import { extractErrorMessage } from '@/shared/lib/apiError';
 
 import { useSaveCoverageMutation } from '../../../api/logisticsApi';
 import { useLogisticsForm, useSupplierLogistics } from '../../../hooks/useLogisticsForm';
 import {
+  GROUPS_SECTION,
   LOGISTICS_PATH,
   coverageErrors,
   groupUsage,
@@ -42,6 +44,9 @@ export const CoverageScreen = () => {
   const [save, { isLoading: saving }] = useSaveCoverageMutation();
   const [intento, setIntento] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  /* Desde Horarios se llega con #grupos-de-destinos, cuando ya cargo. */
+  useScrollToHash(!isLoading && Boolean(logistics));
 
   const bodegas = organization?.warehouses ?? [];
   const errores = coverageErrors(form, bodegas.length > 0);
@@ -89,8 +94,7 @@ export const CoverageScreen = () => {
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
-      /* Los grupos predefinidos no existen hasta guardar la cobertura. */
-      dirty={dirty || !logistics?.groups.length}
+      dirty={dirty}
       saving={saving}
       saveError={saveError}
       saveLabel='Guardar cobertura'
@@ -127,7 +131,7 @@ export const CoverageScreen = () => {
       </LogisticsSection>
 
       <LogisticsSection title='¿Dónde realizas entregas?'>
-        <div className='option-list'>
+        <div className='yes-no'>
           {OPCIONES.map((option) => (
             <div className='form-check' key={option.value}>
               <input
@@ -153,6 +157,7 @@ export const CoverageScreen = () => {
               values={form.areas}
               groups={form.groups}
               onChange={(areas) => setForm({ ...form, areas })}
+              onViewGroups={() => scrollToAndHighlight(document.getElementById(GROUPS_SECTION))}
             />
           </div>
         )}
@@ -169,6 +174,7 @@ export const CoverageScreen = () => {
       </LogisticsSection>
 
       <LogisticsSection
+        id={GROUPS_SECTION}
         title='Grupos de destinos'
         description='Utiliza grupos reutilizables para configurar tarifas y tiempos sin repetir ciudades.'
         action={

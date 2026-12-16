@@ -26,11 +26,14 @@ export const BLOCK_ICON: Record<LogisticsBlock, Icon> = {
 /* Una seccion de la tarjeta: titulo, ayuda y, a la derecha, su accion
    ("+ Crear grupo", "+ Agregar tarifa"). La primera va sin linea encima. */
 export const LogisticsSection = ({
+  id,
   title,
   description,
   action,
   children,
 }: {
+  /* Para llegar con un enlace o un desplazamiento. */
+  id?: string;
   title?: string;
   description?: string;
   action?: ReactNode;
@@ -38,7 +41,7 @@ export const LogisticsSection = ({
 }) => (
   /* div y no section: el tema le pone 80px de padding superior a todo
      <section> (base/_reset.scss). */
-  <div className='logistics-section'>
+  <div id={id} className={id ? 'logistics-section scroll-anchor' : 'logistics-section'}>
     {(title || action) && (
       <div className='logistics-section-head'>
         <div>
@@ -105,7 +108,7 @@ export const LogisticsBlockFrame = ({
         <div className='alert alert-danger'>{loadError}</div>
       ) : (
         <>
-          <form onSubmit={enviar} noValidate>
+          <form className='logistics-form' onSubmit={enviar} noValidate>
             <Panel
               className='logistics-card'
               icon={<Icono size={20} />}

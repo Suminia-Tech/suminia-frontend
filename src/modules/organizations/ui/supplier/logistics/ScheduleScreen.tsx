@@ -9,8 +9,10 @@ import { extractErrorMessage } from '@/shared/lib/apiError';
 import { useSaveScheduleMutation } from '../../../api/logisticsApi';
 import { useLogisticsForm, useSupplierLogistics } from '../../../hooks/useLogisticsForm';
 import {
+  GROUPS_SECTION,
   LOGISTICS_PATH,
   WEEKDAYS,
+  blockPath,
   scheduleErrors,
   toScheduleForm,
   toScheduleRequest,
@@ -209,6 +211,7 @@ export const ScheduleScreen = () => {
                 groups={grupos}
                 error={ver('sameDayAreas')}
                 onChange={(sameDayAreas) => set({ sameDayAreas })}
+                viewGroupsHref={`${blockPath('coverage')}#${GROUPS_SECTION}`}
               />
             </div>
             <div className='logistics-times'>

@@ -2,7 +2,6 @@ import type {
   CoverageKind,
   DaysBody,
   DestinationGroup,
-  GroupMember,
   Logistics,
   LogisticsBlock,
   Place,
@@ -57,6 +56,10 @@ export const LOGISTICS_BLOCKS: {
 
 export const LOGISTICS_PATH = '/supplier/account/company/logistics';
 
+/* El ancla de "Grupos de destinos" en Cobertura: "Ver grupos" baja hasta
+   ella, y desde Horarios se llega con /coverage#grupos-de-destinos. */
+export const GROUPS_SECTION = 'grupos-de-destinos';
+
 export const blockPath = (block: LogisticsBlock) =>
   `${LOGISTICS_PATH}/${LOGISTICS_BLOCKS.find((b) => b.id === block)!.segment}`;
 
@@ -103,67 +106,6 @@ export const memberLabel = (member: { department: string; city: string | null })
       : `${member.city} (${member.department})`
     : `${member.department} (todo el departamento)`;
 
-/* ===== Grupos predefinidos =====
-
-   Los cuatro con que arranca todo proveedor: ciudades principales,
-   secundarias, terciarias y el Eje Cafetero. Son configuraciones logisticas
-   suyas, no una clasificacion oficial: los edita, los renombra o los
-   elimina como cualquier otro grupo. */
-
-const municipios = (pares: [string, string][]): GroupMember[] =>
-  pares.map(([department, city]) => ({ department, city }));
-
-export const PREDEFINED_GROUPS: { name: string; members: GroupMember[] }[] = [
-  {
-    name: 'Ciudades principales',
-    members: municipios([
-      ['Bogotá, D.C.', 'Bogotá, D.C.'],
-      ['Antioquia', 'Medellín'],
-      ['Valle del Cauca', 'Cali'],
-      ['Atlántico', 'Barranquilla'],
-      ['Santander', 'Bucaramanga'],
-    ]),
-  },
-  {
-    name: 'Ciudades secundarias',
-    members: municipios([
-      ['Bolívar', 'Cartagena'],
-      ['Risaralda', 'Pereira'],
-      ['Caldas', 'Manizales'],
-      ['Quindío', 'Armenia'],
-      ['Tolima', 'Ibagué'],
-      ['Magdalena', 'Santa Marta'],
-      ['Córdoba', 'Montería'],
-      ['Norte de Santander', 'Cúcuta'],
-      ['Huila', 'Neiva'],
-      ['Meta', 'Villavicencio'],
-      ['Sucre', 'Sincelejo'],
-    ]),
-  },
-  {
-    name: 'Ciudades terciarias',
-    members: municipios([
-      ['Boyacá', 'Tunja'],
-      ['Cauca', 'Popayán'],
-      ['Nariño', 'Pasto'],
-      ['Chocó', 'Quibdó'],
-      ['Amazonas', 'Leticia'],
-      ['La Guajira', 'Riohacha'],
-      ['Casanare', 'Yopal'],
-      ['Antioquia', 'Rionegro'],
-      ['Antioquia', 'Apartadó'],
-    ]),
-  },
-  {
-    name: 'Eje Cafetero',
-    members: municipios([
-      ['Risaralda', 'Pereira'],
-      ['Caldas', 'Manizales'],
-      ['Quindío', 'Armenia'],
-    ]),
-  },
-];
-
 export const newGroupId = () => crypto.randomUUID();
 
 /* ===== Cobertura ===== */
@@ -176,16 +118,13 @@ export interface CoverageForm {
   groups: DestinationGroup[];
 }
 
-/* Sin grupos guardados, el formulario arranca con los predefinidos: se
-   guardan con la cobertura, como cualquier grupo del proveedor. */
+/* Los grupos llegan del backend con los de Suminia primero. */
 export const toCoverageForm = (l: Logistics | null | undefined): CoverageForm => ({
   originWarehouseId: l?.originWarehouseId ?? '',
   coverageKind: l?.coverageKind ?? '',
   areas: l?.coverageAreas ?? [],
   exclusions: l?.exclusions ?? [],
-  groups: l?.groups.length
-    ? l.groups
-    : PREDEFINED_GROUPS.map((g) => ({ id: newGroupId(), name: g.name, members: g.members })),
+  groups: l?.groups ?? [],
 });
 
 export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
@@ -193,7 +132,9 @@ export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
   coverageKind: f.coverageKind as CoverageKind,
   areas: f.coverageKind === 'SPECIFIC' ? f.areas : [],
   exclusions: f.exclusions,
-  groups: f.groups.map((g) => ({ ...g, name: g.name.trim() })),
+  groups: f.groups
+    .filter((g) => !g.isDefault)
+    .map((g) => ({ id: g.id, name: g.name.trim(), members: g.members })),
 });
 
 export interface CoverageErrors {

@@ -4119,6 +4119,11 @@ ul.activity-lines {
   animation: panel-target 2.5s ease-out;
 }
 
+/* El mismo resalte en "Grupos de destinos", mas largo. */
+.logistics-section.is-targeted {
+  animation: panel-target 4s ease-out;
+}
+
 @keyframes panel-target {
   0%,
   40% {
@@ -13372,6 +13377,12 @@ ul.registration-steps.logistics-blocks {
     margin-top: 8px;
   }
 
+  /* El panel le quita el margen inferior a su ultimo hijo con un selector
+     mas especifico; sin esto, abajo quedaban 24px de mas. */
+  .panel .panel-body > &:last-child {
+    margin-bottom: -24px;
+  }
+
   a {
     gap: 16px;
     padding: 18px 24px;
@@ -13432,11 +13443,11 @@ ul.registration-steps.logistics-blocks {
 
 /* Los grupos del proveedor, para añadirlos de un clic. */
 .scope-quick-groups {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
+  margin-top: 20px;
+
+  .place-picker-list {
+    align-items: center;
+  }
 }
 
 /* "Desde" y "Hasta", o fecha y hora: dos campos cortos en una celda. */
@@ -13585,3 +13596,119 @@ ul.registration-steps.logistics-blocks {
     }
   }
 }
+
+/* Un municipio de un grupo de destinos: borde y letra del tema, sin
+   fondo. */
+.place-picker .filter-chip.is-selected {
+  border-color: var(--theme-color);
+  background-color: transparent;
+  color: var(--theme-color);
+
+  svg {
+    color: var(--theme-color);
+  }
+
+  /* Al pasar el cursor, el aviso de que un clic lo quita. */
+  &:hover {
+    border-color: #c62828;
+
+    svg {
+      color: #c62828;
+    }
+  }
+}
+
+/* Los destinos de un grupo de Suminia: se ven como los de un grupo propio,
+   pero sin la X ni el cursor, porque no se quitan. La lista es horizontal
+   a proposito: el tema ya pone los li en linea. */
+.logistics-group-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 4px 9px;
+    border: 1px solid $border-color;
+    border-radius: var(--suminia-radio-control);
+    font-size: 12.5px;
+    color: $theme-font-color;
+  }
+}
+
+/* Un grupo de destinos contraido: el nombre es el boton que lo abre. */
+.logistics-group {
+  .logistics-rule-head {
+    margin-bottom: 0;
+  }
+
+  &.is-open .logistics-rule-head {
+    margin-bottom: 12px;
+  }
+
+  .logistics-group-toggle {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+
+    svg {
+      flex-shrink: 0;
+      color: rgba($theme-font-color, 0.55);
+    }
+  }
+}
+
+/* La tarjeta del bloque es el ultimo hijo de su <form>, y .panel:last-child
+   le quita el margen: sin esto, el simulador queda pegado debajo. */
+.logistics-form {
+  margin-bottom: 20px;
+}
+
+/* Un destino o grupo elegido en las condiciones logisticas. Es el mismo
+   boton que "Tus grupos" —un grupo que se agrega sube con el mismo tamaño—
+   con el borde y la letra del tema y sin fondo. Al pasar el cursor, el rojo
+   avisa que un clic lo quita. */
+.btn.logistics-chip {
+  border: 1px solid var(--theme-color);
+  background-color: transparent;
+  color: var(--theme-color);
+
+  &:hover,
+  &:focus-visible {
+    border-color: #c62828;
+    background-color: transparent;
+    color: #c62828;
+  }
+}
+
+/* "Ver grupos", al final de la fila de grupos: un enlace, no otro grupo. */
+.btn.logistics-view-groups {
+  padding-right: 4px;
+  padding-left: 4px;
+  color: var(--theme-color);
+  text-decoration: none;
+}
+
+/* Al llegar a "Grupos de destinos" con "Ver grupos", la seccion se resalta
+   igual que un panel de Mi empresa al que se llega desde el Resumen. El aire
+   interior, compensado con margen negativo, separa el anillo del contenido
+   sin mover nada de la pantalla. */
+.logistics-section.scroll-anchor {
+  margin-right: -12px;
+  margin-bottom: -12px;
+  margin-left: -12px;
+  padding-right: 12px;
+  padding-bottom: 12px;
+  padding-left: 12px;
+  border-radius: var(--suminia-radio-caja);
+}
+

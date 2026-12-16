@@ -9,22 +9,28 @@ import { useEffect } from 'react';
    sus datos el elemento todavia no existe en ese instante: se queda arriba de
    la pagina. Por eso espera a `ready`. Escucha tambien `hashchange`, para los
    enlaces a otro panel de la misma pagina. */
+/* Baja hasta el elemento y lo resalta con `is-targeted`; el aspecto y la
+   duracion del resalte los decide el CSS de cada elemento. Se quita y se
+   vuelve a poner para que la animacion arranque de nuevo en cada clic. */
+let quitarResalteActual: number | undefined;
+export const scrollToAndHighlight = (destino: HTMLElement | null) => {
+  if (!destino) return;
+  destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  destino.classList.remove('is-targeted');
+  void destino.offsetWidth;
+  destino.classList.add('is-targeted');
+  window.clearTimeout(quitarResalteActual);
+  quitarResalteActual = window.setTimeout(() => destino.classList.remove('is-targeted'), 4500);
+};
+
 export const useScrollToHash = (ready: boolean) => {
   useEffect(() => {
     if (!ready) return;
 
-    let quitarResalte: number | undefined;
-
     const irAlAncla = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
       if (!id) return;
-      const destino = document.getElementById(id);
-      if (!destino) return;
-
-      destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      destino.classList.add('is-targeted');
-      window.clearTimeout(quitarResalte);
-      quitarResalte = window.setTimeout(() => destino.classList.remove('is-targeted'), 2500);
+      scrollToAndHighlight(document.getElementById(id));
     };
 
     /* Un cuadro despues de que React pinte, para que el panel ya mida lo que
@@ -42,7 +48,6 @@ export const useScrollToHash = (ready: boolean) => {
     return () => {
       window.cancelAnimationFrame(cuadro);
       window.cancelAnimationFrame(cuadroAncla ?? 0);
-      window.clearTimeout(quitarResalte);
       window.removeEventListener('hashchange', alCambiar);
     };
   }, [ready]);
