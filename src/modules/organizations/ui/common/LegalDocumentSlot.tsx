@@ -207,7 +207,7 @@ const LegalDocumentSlot = ({
                       setMode('approve');
                     }}
                   >
-                    Aprobar
+                    Validar
                   </button>
                   <button
                     type='button'
@@ -242,7 +242,7 @@ const LegalDocumentSlot = ({
                       disabled={reviewing}
                       onClick={() => submit('APPROVE')}
                     >
-                      {reviewing ? 'Guardando...' : 'Confirmar aprobación'}
+                      {reviewing ? 'Guardando...' : 'Confirmar validación'}
                     </button>
                     <button
                       type='button'
