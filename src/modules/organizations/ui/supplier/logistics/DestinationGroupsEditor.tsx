@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, X } from 'react-feather';
+import { ChevronDown, ChevronRight, Plus, Search, X } from 'react-feather';
 
 import { citiesOf } from '@/shared/lib/colombia';
 import { CitySelect, DepartmentSelect } from '@/shared/ui';
@@ -22,6 +22,16 @@ import type { DestinationGroup, GroupMember } from '../../../model/logistics.typ
    terciarias— se les agregan o quitan destinos, pero no se renombran ni se
    eliminan; los propios se editan y se eliminan libremente. */
 
+/* Sin tildes ni mayusculas, para que "jardin" encuentre Jardín. */
+const normalizar = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/* Desde cuantas etiquetas aparece el buscador del grupo. */
+const BUSCADOR_DESDE = 12;
+
 const mismoMiembro = (a: GroupMember, b: GroupMember) =>
   a.department === b.department && (a.city ?? '') === (b.city ?? '');
 
@@ -36,14 +46,38 @@ const MembersPicker = ({
 }) => {
   const [departamento, setDepartamento] = useState('');
   const [ciudad, setCiudad] = useState('');
+  const [busqueda, setBusqueda] = useState('');
   const nuevo: GroupMember = { department: departamento, city: ciudad || null };
   const repetido = members.some((m) => mismoMiembro(m, nuevo));
+  /* Con muchas etiquetas, un buscador para encontrar la que se quiere
+     quitar sin recorrerlas todas. */
+  const conBuscador = members.length > BUSCADOR_DESDE;
+  const texto = normalizar(busqueda.trim());
+  const visibles = texto
+    ? members.filter((m) => normalizar(memberLabel(m)).includes(texto))
+    : members;
 
   return (
     <div className='place-picker'>
-      {members.length > 0 && (
+      {conBuscador && (
+        <div className='catalog-search-field place-picker-search'>
+          <Search size={15} />
+          <input
+            className='form-control'
+            type='search'
+            aria-label='Buscar en este grupo'
+            placeholder='Buscar en este grupo, por ejemplo: Pereira'
+            value={busqueda}
+            onChange={(event) => setBusqueda(event.target.value)}
+          />
+        </div>
+      )}
+      {conBuscador && texto && visibles.length === 0 && (
+        <p className='font-light mt-2 mb-0'>Ningún destino de este grupo coincide con la búsqueda.</p>
+      )}
+      {visibles.length > 0 && (
         <div className='place-picker-list'>
-          {members.map((member) => (
+          {visibles.map((member) => (
             <button
               type='button'
               key={`${member.department}|${member.city ?? ''}`}
@@ -92,13 +126,6 @@ const MembersPicker = ({
     </div>
   );
 };
-
-/* Sin tildes ni mayusculas, para que "jardin" encuentre Jardín. */
-const normalizar = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 
 const MAX_RESULTADOS = 12;
 
@@ -165,16 +192,20 @@ const OtherMunicipalitiesEditor = ({
         <strong>{group.members.length.toLocaleString('es-CO')}</strong> municipios incluidos
       </p>
       <label className='form-label' htmlFor={`grupo-${group.id}-buscar`}>
-        Buscar municipio o departamento para quitarlo
+        Excluir pueblo, municipio o departamento
       </label>
-      <input
-        id={`grupo-${group.id}-buscar`}
-        className='form-control'
-        type='search'
-        placeholder='Por ejemplo, Jardín o Antioquia'
-        value={busqueda}
-        onChange={(event) => setBusqueda(event.target.value)}
-      />
+      {/* El mismo campo con lupa del buscador de medicamentos. */}
+      <div className='catalog-search-field'>
+        <Search size={15} />
+        <input
+          id={`grupo-${group.id}-buscar`}
+          className='form-control'
+          type='search'
+          placeholder='Por ejemplo: Jardín o Antioquia'
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
+      </div>
       {texto && (
         <ul className='other-municipalities-results'>
           {resultados.length === 0 && (
@@ -192,7 +223,7 @@ const OtherMunicipalitiesEditor = ({
                 className='btn btn-sm btn-outline-danger'
                 onClick={() => quitar(r)}
               >
-                Quitar
+                Excluir
               </button>
             </li>
           ))}
@@ -200,7 +231,7 @@ const OtherMunicipalitiesEditor = ({
       )}
       {etiquetasQuitadas.length > 0 && (
         <div className='other-municipalities-removed'>
-          <span className='form-label d-block'>Quitados de este grupo</span>
+          <span className='form-label d-block'>Excluidos de este grupo</span>
           <div className='place-picker-list'>
             {etiquetasQuitadas.map((r) => (
               <button
@@ -299,7 +330,7 @@ export const DestinationGroupsEditor = ({
             {abierto && group.isDefault && (
               <p className='font-light mb-2'>
                 {isOtherGroup(group)
-                  ? 'Grupo predeterminado de Suminia con todos los municipios que no están en Ciudades principales, secundarias ni terciarias. Busca un municipio o departamento para quitarlo; el grupo no se puede renombrar ni eliminar.'
+                  ? 'Grupo predeterminado de Suminia con todos los municipios que no están en Ciudades principales, secundarias ni terciarias. Busca un pueblo, municipio o departamento para excluirlo; el grupo no se puede renombrar ni eliminar.'
                   : 'Grupo predeterminado de Suminia. Puedes agregar o quitar destinos; el grupo no se puede renombrar ni eliminar.'}
               </p>
             )}

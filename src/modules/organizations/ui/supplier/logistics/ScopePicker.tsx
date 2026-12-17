@@ -200,7 +200,7 @@ export const ScopeListPicker = ({
           {/* Solo donde se crean: en Horarios los grupos vienen de Cobertura. */}
           {onCreateGroup && (
             <small className='logistics-groups-hint'>
-              Crea grupos propios, por ejemplo, Municipios aledaños o Costa Caribe.
+              Crea grupos propios, por ejemplo: Municipios aledaños o Costa Caribe.
             </small>
           )}
         </span>

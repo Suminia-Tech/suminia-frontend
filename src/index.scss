@@ -13751,6 +13751,11 @@ ul.registration-steps.logistics-blocks {
   color: color-mix(in srgb, var(--theme-color) 85%, #000);
 }
 
+/* El buscador sobre las etiquetas de un grupo con muchos destinos. */
+.place-picker-search {
+  max-width: 420px;
+}
+
 /* "Otros municipios": el total, el buscador para quitar y los quitados. */
 .other-municipalities {
   .other-municipalities-total {
