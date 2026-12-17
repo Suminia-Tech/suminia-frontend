@@ -6,14 +6,21 @@ import { ChevronDown, ChevronRight, Plus, X } from 'react-feather';
 import { citiesOf } from '@/shared/lib/colombia';
 import { CitySelect, DepartmentSelect } from '@/shared/ui';
 
-import { groupSize, memberLabel, newGroupId } from '../../../lib/logistics';
+import {
+  freeMunicipalities,
+  groupSize,
+  isOtherGroup,
+  memberLabel,
+  newGroupId,
+  syncOtherGroup,
+} from '../../../lib/logistics';
 import type { DestinationGroup, GroupMember } from '../../../model/logistics.types';
 
 /* Los grupos de destinos del proveedor: un nombre y sus municipios o
    departamentos, para configurar tarifas, tiempos y entregas el mismo dia sin
-   repetir ciudades. Los tres de Suminia —principales, secundarias y
-   terciarias— se ven pero no se modifican ni se eliminan; los propios se
-   editan libremente. Un grupo que usan otras reglas no se elimina. */
+   repetir ciudades. A los tres de Suminia —principales, secundarias y
+   terciarias— se les agregan o quitan destinos, pero no se renombran ni se
+   eliminan; los propios se editan y se eliminan libremente. */
 
 const mismoMiembro = (a: GroupMember, b: GroupMember) =>
   a.department === b.department && (a.city ?? '') === (b.city ?? '');
@@ -86,22 +93,147 @@ const MembersPicker = ({
   );
 };
 
+/* Sin tildes ni mayusculas, para que "jardin" encuentre Jardín. */
+const normalizar = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+const MAX_RESULTADOS = 12;
+
+/* "Otros municipios" tiene cerca de mil destinos: no se pintan como
+   etiquetas. Se busca el que se quiere quitar —un municipio o un
+   departamento entero— y los quitados quedan aparte para volver a
+   incluirlos. */
+const OtherMunicipalitiesEditor = ({
+  group,
+  libres,
+  onChange,
+}: {
+  group: DestinationGroup;
+  /** Lo que puede estar en Otros: lo que no esta en los otros tres grupos. */
+  libres: GroupMember[];
+  onChange: (members: GroupMember[]) => void;
+}) => {
+  const [busqueda, setBusqueda] = useState('');
+  const incluidos = new Set(group.members.map((m) => `${m.department}|${m.city}`));
+  const porDepartamento = (lista: GroupMember[]) => {
+    const mapa = new Map<string, GroupMember[]>();
+    for (const m of lista) mapa.set(m.department, [...(mapa.get(m.department) ?? []), m]);
+    return mapa;
+  };
+  const enGrupo = porDepartamento(group.members);
+  const quitados = libres.filter((m) => !incluidos.has(`${m.department}|${m.city}`));
+  const libresPorDepartamento = porDepartamento(libres);
+
+  const texto = normalizar(busqueda.trim());
+  const departamentos = texto
+    ? [...enGrupo.keys()].filter((d) => normalizar(d).includes(texto))
+    : [];
+  const municipios = texto
+    ? group.members.filter((m) => normalizar(m.city ?? '').includes(texto))
+    : [];
+  const resultados = [
+    ...departamentos.map((d) => ({ department: d, city: null as string | null })),
+    ...municipios,
+  ].slice(0, MAX_RESULTADOS);
+
+  const quitar = (r: { department: string; city: string | null }) =>
+    onChange(
+      group.members.filter((m) =>
+        r.city ? !(m.department === r.department && m.city === r.city) : m.department !== r.department,
+      ),
+    );
+
+  /* Un departamento quitado por completo se muestra como uno solo. */
+  const quitadosPorDepartamento = porDepartamento(quitados);
+  const etiquetasQuitadas = [...quitadosPorDepartamento.entries()].flatMap(([d, lista]) =>
+    lista.length === (libresPorDepartamento.get(d)?.length ?? 0) && lista.length > 1
+      ? [{ department: d, city: null as string | null, total: lista.length }]
+      : lista.map((m) => ({ ...m, total: 1 })),
+  );
+  const incluir = (r: { department: string; city: string | null }) =>
+    onChange([
+      ...group.members,
+      ...quitados.filter((m) => m.department === r.department && (!r.city || m.city === r.city)),
+    ]);
+
+  return (
+    <div className='other-municipalities'>
+      <p className='other-municipalities-total'>
+        <strong>{group.members.length.toLocaleString('es-CO')}</strong> municipios incluidos
+      </p>
+      <label className='form-label' htmlFor={`grupo-${group.id}-buscar`}>
+        Buscar municipio o departamento para quitarlo
+      </label>
+      <input
+        id={`grupo-${group.id}-buscar`}
+        className='form-control'
+        type='search'
+        placeholder='Por ejemplo, Jardín o Antioquia'
+        value={busqueda}
+        onChange={(event) => setBusqueda(event.target.value)}
+      />
+      {texto && (
+        <ul className='other-municipalities-results'>
+          {resultados.length === 0 && (
+            <li className='font-light'>No hay municipios de este grupo con ese nombre.</li>
+          )}
+          {resultados.map((r) => (
+            <li key={`${r.department}|${r.city ?? ''}`}>
+              <span>
+                {r.city
+                  ? memberLabel(r)
+                  : `${r.department} (todo el departamento) · ${enGrupo.get(r.department)?.length ?? 0} municipios`}
+              </span>
+              <button
+                type='button'
+                className='btn btn-sm btn-outline-danger'
+                onClick={() => quitar(r)}
+              >
+                Quitar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {etiquetasQuitadas.length > 0 && (
+        <div className='other-municipalities-removed'>
+          <span className='form-label d-block'>Quitados de este grupo</span>
+          <div className='place-picker-list'>
+            {etiquetasQuitadas.map((r) => (
+              <button
+                type='button'
+                key={`${r.department}|${r.city ?? ''}`}
+                className='btn btn-outline-secondary btn-sm btn-with-icon'
+                title='Volver a incluir'
+                onClick={() => incluir(r)}
+              >
+                <Plus size={14} />
+                {r.city
+                  ? memberLabel(r)
+                  : `${r.department} (todo el departamento) · ${r.total} municipios`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface DestinationGroupsEditorProps {
   groups: DestinationGroup[];
   errors: Record<string, string>;
-  /** Donde se usa cada grupo; vacio si se puede eliminar. */
-  usage: (groupId: string) => string[];
   onChange: (groups: DestinationGroup[]) => void;
 }
 
 export const DestinationGroupsEditor = ({
   groups,
   errors,
-  usage,
   onChange,
 }: DestinationGroupsEditorProps) => {
-  /* El grupo que se intento eliminar estando en uso. */
-  const [bloqueado, setBloqueado] = useState<string | null>(null);
   /* Cada tarjeta va contraida: nombre y numero de destinos. Se abre al
      pulsarla, y sola si es nueva (sin destinos) o tiene un error. */
   const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set());
@@ -113,17 +245,14 @@ export const DestinationGroupsEditor = ({
       return siguiente;
     });
 
+  /* Cambiar los destinos de un grupo de Suminia mueve los municipios entre
+     el y "Otros municipios". */
   const setGroup = (id: string, patch: Partial<DestinationGroup>) =>
-    onChange(groups.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+    onChange(syncOtherGroup(groups, groups.map((g) => (g.id === id ? { ...g, ...patch } : g))));
 
-  const eliminar = (id: string) => {
-    if (usage(id).length > 0) {
-      setBloqueado(id);
-      return;
-    }
-    setBloqueado(null);
-    onChange(groups.filter((g) => g.id !== id));
-  };
+  /* Se elimina y ya: la pantalla quita tambien los destinos y las reglas
+     que lo usaban. */
+  const eliminar = (id: string) => onChange(groups.filter((g) => g.id !== id));
 
   if (groups.length === 0) {
     return <p className='font-light mb-0'>No hay grupos de destinos.</p>;
@@ -134,10 +263,13 @@ export const DestinationGroupsEditor = ({
       {groups.map((group) => {
         const total = groupSize(group, citiesOf);
         const abierto =
-          abiertos.has(group.id) ||
-          (!group.isDefault && (Boolean(errors[group.id]) || group.members.length === 0));
+          abiertos.has(group.id) || Boolean(errors[group.id]) || group.members.length === 0;
         return (
-          <div key={group.id} className={`logistics-rule logistics-group${abierto ? ' is-open' : ''}`}>
+          <div
+            key={group.id}
+            id={groupCardId(group.id)}
+            className={`logistics-rule logistics-group scroll-anchor${abierto ? ' is-open' : ''}`}
+          >
             <div className='logistics-rule-head'>
               <button
                 type='button'
@@ -164,29 +296,23 @@ export const DestinationGroupsEditor = ({
                 </button>
               )}
             </div>
-            {bloqueado === group.id && (
-              <p className='text-danger mb-2' role='alert'>
-                Primero elimina las reglas que utilizan este grupo. Lo usan{' '}
-                {usage(group.id).join(' y ')}.
+            {abierto && group.isDefault && (
+              <p className='font-light mb-2'>
+                {isOtherGroup(group)
+                  ? 'Grupo predeterminado de Suminia con todos los municipios que no están en Ciudades principales, secundarias ni terciarias. Busca un municipio o departamento para quitarlo; el grupo no se puede renombrar ni eliminar.'
+                  : 'Grupo predeterminado de Suminia. Puedes agregar o quitar destinos; el grupo no se puede renombrar ni eliminar.'}
               </p>
             )}
-            {abierto && group.isDefault && (
-              <>
-                <p className='font-light mb-2'>
-                  Grupo predeterminado de Suminia. No se puede modificar ni eliminar; si
-                  requieres otra combinación de destinos, crea un grupo propio.
-                </p>
-                <ul className='logistics-group-members'>
-                  {group.members.map((member) => (
-                    <li key={`${member.department}|${member.city ?? ''}`}>
-                      {memberLabel(member)}
-                    </li>
-                  ))}
-                </ul>
-              </>
+            {abierto && isOtherGroup(group) && (
+              <OtherMunicipalitiesEditor
+                group={group}
+                libres={freeMunicipalities(groups)}
+                onChange={(members) => setGroup(group.id, { members })}
+              />
             )}
-            {abierto && !group.isDefault && (
+            {abierto && !isOtherGroup(group) && (
             <div className='form-grid'>
+              {!group.isDefault && (
               <div className='form-grid-full'>
                 <label className='form-label' htmlFor={`grupo-${group.id}-nombre`}>
                   Nombre del grupo
@@ -199,6 +325,7 @@ export const DestinationGroupsEditor = ({
                   onChange={(event) => setGroup(group.id, { name: event.target.value })}
                 />
               </div>
+              )}
               <div className='form-grid-full'>
                 <span className='form-label d-block'>Municipios o departamentos</span>
                 <MembersPicker
@@ -220,12 +347,15 @@ export const DestinationGroupsEditor = ({
   );
 };
 
+/* El ancla de cada tarjeta: "Crear grupo" baja hasta la nueva. */
+export const groupCardId = (id: string) => `grupo-${id}`;
+
 /* Un grupo nuevo, vacio, con un nombre que no choque con los demas. */
 export const newGroup = (groups: DestinationGroup[]): DestinationGroup => {
   const usados = new Set(groups.map((g) => g.name.trim().toLowerCase()));
   let nombre = 'Nuevo grupo';
   for (let n = 2; usados.has(nombre.toLowerCase()); n += 1) nombre = `Nuevo grupo (${n})`;
-  return { id: newGroupId(), name: nombre, isDefault: false, members: [] };
+  return { id: newGroupId(), name: nombre, isDefault: false, defaultKey: null, members: [] };
 };
 
 export default DestinationGroupsEditor;

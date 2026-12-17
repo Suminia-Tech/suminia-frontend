@@ -135,6 +135,8 @@ interface ScopeListPickerProps {
   /** "Ver grupos": en la misma pantalla, la funcion que baja hasta ellos;
       en otra, el enlace a la seccion de Cobertura. */
   onViewGroups?: () => void;
+  /** "Crear grupo": abre una tarjeta nueva en Grupos de destinos. */
+  onCreateGroup?: () => void;
   viewGroupsHref?: string;
 }
 
@@ -147,16 +149,18 @@ export const ScopeListPicker = ({
   onChange,
   error,
   onViewGroups,
+  onCreateGroup,
   viewGroupsHref,
 }: ScopeListPickerProps) => {
   const [nuevo, setNuevo] = useState<Scope>(GENERAL_SCOPE);
   /* Cambiar la key reinicia el selector despues de añadir. */
   const [vuelta, setVuelta] = useState(0);
-  /* La fila para elegir un destino queda oculta hasta pulsar "Nuevo grupo". */
-  const [agregando, setAgregando] = useState(false);
   const completo = Boolean(nuevo.groupId || nuevo.department);
   const repetido = values.some((v) => sameScope(v, nuevo));
-  const gruposLibres = groups.filter((g) => !values.some((v) => v.groupId === g.id));
+  /* Un grupo a medio crear —sin nombre o sin destinos— todavia no se
+     ofrece para elegir. */
+  const listos = groups.filter((g) => g.name.trim() && g.members.length > 0);
+  const gruposLibres = listos.filter((g) => !values.some((v) => v.groupId === g.id));
 
   const anadir = (scope: Scope) => {
     if (values.some((v) => sameScope(v, scope))) return;
@@ -191,17 +195,16 @@ export const ScopeListPicker = ({
 
       <div className='scope-quick-groups'>
         {/* Titulo arriba y botones debajo, como los destinos elegidos. */}
-        <span className='form-label d-block'>Tus grupos</span>
-        <div className='place-picker-list'>
-          {!agregando && (
-            <button
-              type='button'
-              className='btn btn-outline-secondary btn-sm btn-with-icon'
-              onClick={() => setAgregando(true)}
-            >
-              <Plus size={14} /> Nuevo grupo
-            </button>
+        <span className='form-label d-block'>
+          Tus grupos
+          {/* Solo donde se crean: en Horarios los grupos vienen de Cobertura. */}
+          {onCreateGroup && (
+            <small className='logistics-groups-hint'>
+              Crea grupos propios, por ejemplo, Municipios aledaños o Costa Caribe.
+            </small>
           )}
+        </span>
+        <div className='place-picker-list'>
           {gruposLibres.map((g) => (
             <button
               type='button'
@@ -212,6 +215,15 @@ export const ScopeListPicker = ({
               <Plus size={14} /> {g.name}
             </button>
           ))}
+          {onCreateGroup && (
+            <button
+              type='button'
+              className='btn btn-outline-secondary btn-sm btn-with-icon'
+              onClick={onCreateGroup}
+            >
+              <Plus size={14} /> Crear grupo
+            </button>
+          )}
           {onViewGroups && (
             <button
               type='button'
@@ -229,31 +241,28 @@ export const ScopeListPicker = ({
         </div>
       </div>
 
-      {agregando && (
-        <div className='place-picker-add'>
-          <ScopePicker
-            key={vuelta}
-            id={id}
-            value={nuevo}
-            groups={groups}
-            onChange={setNuevo}
-          />
-          <button
-            type='button'
-            className='btn btn-outline-secondary btn-sm btn-with-icon'
-            disabled={!completo || repetido}
-            onClick={() => {
-              anadir(nuevo);
-              setNuevo(GENERAL_SCOPE);
-              setVuelta((n) => n + 1);
-              setAgregando(false);
+      <div className='place-picker-add'>
+        <ScopePicker
+          key={vuelta}
+          id={id}
+          value={nuevo}
+          groups={listos}
+          onChange={setNuevo}
+        />
+        <button
+          type='button'
+          className='btn btn-outline-secondary btn-sm btn-with-icon'
+          disabled={!completo || repetido}
+          onClick={() => {
+            anadir(nuevo);
+            setNuevo(GENERAL_SCOPE);
+            setVuelta((n) => n + 1);
             }}
-          >
-            <Plus size={15} /> Agregar
-          </button>
-        </div>
-      )}
-      {agregando && repetido && <small className='font-light'>Ese destino ya está en la lista.</small>}
+        >
+          <Plus size={15} /> Agregar
+        </button>
+      </div>
+      {repetido && <small className='font-light'>Ese destino ya está en la lista.</small>}
       {error && <small className='text-danger d-block'>{error}</small>}
     </div>
   );

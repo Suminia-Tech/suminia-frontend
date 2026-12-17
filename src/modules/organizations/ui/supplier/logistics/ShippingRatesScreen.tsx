@@ -16,6 +16,7 @@ import {
   toRatesForm,
   toRatesRequest,
 } from '../../../lib/logistics';
+import { RatesSummary } from './LogisticsSummary';
 import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { RateFields } from './RuleFields';
@@ -23,7 +24,7 @@ import RuleList from './RuleList';
 
 export const ShippingRatesScreen = () => {
   const router = useRouter();
-  const { organizationId, organization, logistics, canEdit, isLoading, isError, error } =
+  const { organizationId, logistics, canEdit, isLoading, isError, error } =
     useSupplierLogistics();
   const { form, setForm, dirty, discardDraft } = useLogisticsForm('rates', logistics, toRatesForm);
   const { drafts } = useLogisticsDrafts();
@@ -57,9 +58,6 @@ export const ShippingRatesScreen = () => {
   return (
     <LogisticsBlockFrame
       block='rates'
-      organizationId={organizationId}
-      logistics={logistics}
-      hasWarehouses={Boolean(organization?.warehouses?.length)}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
@@ -68,6 +66,7 @@ export const ShippingRatesScreen = () => {
       saveError={saveError}
       saveLabel='Guardar tarifas'
       onSubmit={guardar}
+      summary={<RatesSummary form={form} groups={grupos} />}
     >
       <div className='alert alert-info'>
         Define tarifas fijas por destino. Para los envíos estándar no se calculará el costo según

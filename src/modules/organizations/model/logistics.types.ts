@@ -30,13 +30,16 @@ export interface DestinationGroup {
   id: string;
   name: string;
   /** De Suminia: Ciudades principales, secundarias y terciarias. El
-      proveedor los usa en sus reglas pero no los modifica ni los elimina. */
+      proveedor les agrega o quita destinos, pero no los renombra ni los
+      elimina. */
   isDefault: boolean;
+  /** PRIMARY, SECONDARY, TERTIARY u OTHER ("Otros municipios"). */
+  defaultKey: string | null;
   members: GroupMember[];
 }
 
 /** Un grupo como se guarda: solo los propios, sin la marca. */
-export type SaveDestinationGroup = Omit<DestinationGroup, 'isDefault'>;
+export type SaveDestinationGroup = Omit<DestinationGroup, 'isDefault' | 'defaultKey'>;
 
 export interface ShippingRate extends Scope {
   shipping: ZoneShipping;
@@ -91,7 +94,7 @@ export interface SaveCoverageRequest {
   coverageKind: CoverageKind;
   areas: Scope[];
   exclusions: Place[];
-  /** Solo los propios: los de Suminia no se envian. */
+  /** Todos: de los de Suminia el backend solo toma los destinos. */
   groups: SaveDestinationGroup[];
 }
 

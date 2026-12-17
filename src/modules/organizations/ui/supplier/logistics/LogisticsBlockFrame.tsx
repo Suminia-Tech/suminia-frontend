@@ -8,13 +8,21 @@ import type { Icon } from 'react-feather';
 import { PageSkeleton, Panel } from '@/shared/ui';
 
 import { LOGISTICS_PATH, blockMeta } from '../../../lib/logistics';
-import type { Logistics, LogisticsBlock } from '../../../model/logistics.types';
-import LogisticsSimulator from './LogisticsSimulator';
+import type { LogisticsBlock } from '../../../model/logistics.types';
 
 /* Lo comun a las cuatro pantallas, como en el prototipo: el regreso a
    Condiciones logisticas, una sola tarjeta con el icono del bloque en la
    cabecera y sus secciones separadas por una linea, Volver y Guardar al pie
-   de la tarjeta, y debajo el simulador. */
+   de la tarjeta, y debajo el resumen de como queda el bloque. El simulador
+   ("Comprobar configuracion") vive en la pantalla principal, que ve los
+   cuatro bloques a la vez. */
+
+const SUMMARY_TITLE: Record<LogisticsBlock, string> = {
+  coverage: 'Así queda tu cobertura de distribución',
+  rates: 'Así quedan tus tarifas de envío',
+  deliveryTimes: 'Así quedan tus tiempos de entrega',
+  schedule: 'Así quedan tus horarios y días de distribución',
+};
 
 export const BLOCK_ICON: Record<LogisticsBlock, Icon> = {
   coverage: MapPin,
@@ -57,9 +65,6 @@ export const LogisticsSection = ({
 
 interface LogisticsBlockFrameProps {
   block: LogisticsBlock;
-  organizationId: string | null;
-  logistics: Logistics | null;
-  hasWarehouses: boolean;
   loading: boolean;
   loadError: string | null;
   canEdit: boolean;
@@ -69,14 +74,13 @@ interface LogisticsBlockFrameProps {
   saveError: string | null;
   saveLabel: string;
   onSubmit: () => void;
+  /** Como queda el bloque con lo que hay en pantalla. */
+  summary: ReactNode;
   children: ReactNode;
 }
 
 export const LogisticsBlockFrame = ({
   block,
-  organizationId,
-  logistics,
-  hasWarehouses,
   loading,
   loadError,
   canEdit,
@@ -85,6 +89,7 @@ export const LogisticsBlockFrame = ({
   saveError,
   saveLabel,
   onSubmit,
+  summary,
   children,
 }: LogisticsBlockFrameProps) => {
   const meta = blockMeta(block);
@@ -146,14 +151,17 @@ export const LogisticsBlockFrame = ({
             </Panel>
           </form>
 
-          {organizationId && (
-            <LogisticsSimulator
-              organizationId={organizationId}
-              logistics={logistics}
-              canEdit={canEdit}
-              hasWarehouses={hasWarehouses}
-            />
-          )}
+          <Panel
+            className='logistics-recap-panel'
+            title={SUMMARY_TITLE[block]}
+            description={
+              dirty
+                ? 'Incluye los cambios sin guardar. Guarda para que se apliquen a las órdenes.'
+                : 'Esta es la configuración vigente.'
+            }
+          >
+            {summary}
+          </Panel>
         </>
       )}
     </>

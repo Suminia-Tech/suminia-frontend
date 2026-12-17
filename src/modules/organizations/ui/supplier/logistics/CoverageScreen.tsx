@@ -15,13 +15,13 @@ import {
   GROUPS_SECTION,
   LOGISTICS_PATH,
   coverageErrors,
-  groupUsage,
   toCoverageForm,
   toCoverageRequest,
 } from '../../../lib/logistics';
-import type { CoverageKind } from '../../../model/logistics.types';
+import type { CoverageKind, DestinationGroup, Scope } from '../../../model/logistics.types';
 import { CityPicker } from '../../common/PlacePicker';
-import DestinationGroupsEditor, { newGroup } from './DestinationGroupsEditor';
+import DestinationGroupsEditor, { groupCardId, newGroup } from './DestinationGroupsEditor';
+import { CoverageSummary } from './LogisticsSummary';
 import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { ScopeListPicker } from './ScopePicker';
@@ -40,7 +40,7 @@ export const CoverageScreen = () => {
     logistics,
     toCoverageForm,
   );
-  const { drafts } = useLogisticsDrafts();
+  const { drafts, setDraft } = useLogisticsDrafts();
   const [save, { isLoading: saving }] = useSaveCoverageMutation();
   const [intento, setIntento] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -48,24 +48,55 @@ export const CoverageScreen = () => {
   /* Desde Horarios se llega con #grupos-de-destinos, cuando ya cargo. */
   useScrollToHash(!isLoading && Boolean(logistics));
 
+  /* Agrega una tarjeta de grupo vacia y, cuando React la pinta, baja hasta
+     ella y la resalta, como "Ver grupos" con la seccion. */
+  const crearGrupo = () => {
+    /* No se crea otro hasta terminar el anterior —con nombre y destinos—:
+       se señala el que esta a medias. */
+    const pendiente = form.groups.find(
+      (g) => !g.isDefault && (!g.name.trim() || g.members.length === 0),
+    );
+    const grupo = pendiente ?? newGroup(form.groups);
+    if (!pendiente) setForm({ ...form, groups: [...form.groups, grupo] });
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() =>
+        scrollToAndHighlight(document.getElementById(groupCardId(grupo.id))),
+      ),
+    );
+  };
+
   const bodegas = organization?.warehouses ?? [];
   const errores = coverageErrors(form, bodegas.length > 0);
   const hayErrores =
     Boolean(errores.origin) || Boolean(errores.form) || Object.keys(errores.groups).length > 0;
 
-  /* Las reglas de las otras pantallas, con sus borradores si los hay: un
-     grupo que usa una tarifa aun sin guardar tampoco se elimina. */
-  const usos = (groupId: string) =>
-    groupUsage(groupId, {
-      coverage: form.coverageKind === 'SPECIFIC' ? form.areas : [],
-      rates: drafts.rates ? drafts.rates.rules.map((r) => r.scope) : (logistics?.rates ?? []),
-      deliveryTimes: drafts.deliveryTimes
-        ? drafts.deliveryTimes.rules.map((r) => r.scope)
-        : (logistics?.deliveryRules ?? []),
-      sameDay: drafts.schedule
-        ? drafts.schedule.sameDayAreas
-        : (logistics?.schedule?.sameDayAreas ?? []),
-    });
+  /* Eliminar un grupo se lleva lo que lo usaba: sus destinos en la
+     cobertura y, en los borradores de las otras pantallas, sus tarifas,
+     tiempos y entregas el mismo dia. Las reglas ya guardadas las borra el
+     backend al guardar la cobertura. */
+  const cambiarGrupos = (groups: DestinationGroup[]) => {
+    const quitados = new Set(
+      form.groups.filter((g) => !groups.some((n) => n.id === g.id)).map((g) => g.id),
+    );
+    const vivo = (scope: Scope) => !scope.groupId || !quitados.has(scope.groupId);
+    setForm({ ...form, groups, areas: form.areas.filter(vivo) });
+    if (quitados.size === 0) return;
+    if (drafts.rates) {
+      setDraft('rates', { ...drafts.rates, rules: drafts.rates.rules.filter((r) => vivo(r.scope)) });
+    }
+    if (drafts.deliveryTimes) {
+      setDraft('deliveryTimes', {
+        ...drafts.deliveryTimes,
+        rules: drafts.deliveryTimes.rules.filter((r) => vivo(r.scope)),
+      });
+    }
+    if (drafts.schedule) {
+      setDraft('schedule', {
+        ...drafts.schedule,
+        sameDayAreas: drafts.schedule.sameDayAreas.filter(vivo),
+      });
+    }
+  };
 
   const guardar = async () => {
     setIntento(true);
@@ -88,9 +119,6 @@ export const CoverageScreen = () => {
   return (
     <LogisticsBlockFrame
       block='coverage'
-      organizationId={organizationId}
-      logistics={logistics}
-      hasWarehouses={bodegas.length > 0}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
@@ -99,6 +127,7 @@ export const CoverageScreen = () => {
       saveError={saveError}
       saveLabel='Guardar cobertura'
       onSubmit={guardar}
+      summary={<CoverageSummary form={form} warehouses={bodegas} />}
     >
       <LogisticsSection>
         <label className='form-label' htmlFor='cobertura-origen'>
@@ -158,6 +187,7 @@ export const CoverageScreen = () => {
               groups={form.groups}
               onChange={(areas) => setForm({ ...form, areas })}
               onViewGroups={() => scrollToAndHighlight(document.getElementById(GROUPS_SECTION))}
+              onCreateGroup={crearGrupo}
             />
           </div>
         )}
@@ -181,7 +211,7 @@ export const CoverageScreen = () => {
           <button
             type='button'
             className='btn btn-outline-secondary btn-sm btn-with-icon'
-            onClick={() => setForm({ ...form, groups: [...form.groups, newGroup(form.groups)] })}
+            onClick={crearGrupo}
           >
             <Plus size={15} /> Crear grupo
           </button>
@@ -190,8 +220,7 @@ export const CoverageScreen = () => {
         <DestinationGroupsEditor
           groups={form.groups}
           errors={intento ? errores.groups : {}}
-          usage={usos}
-          onChange={(groups) => setForm({ ...form, groups })}
+          onChange={cambiarGrupos}
         />
         <div className='alert alert-info mt-3 mb-0'>
           Los grupos son configuraciones logísticas de tu empresa, no una clasificación oficial.

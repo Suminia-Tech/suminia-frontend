@@ -1,7 +1,10 @@
+import { COLOMBIA } from '@/shared/lib/colombia';
+
 import type {
   CoverageKind,
   DaysBody,
   DestinationGroup,
+  GroupMember,
   Logistics,
   LogisticsBlock,
   Place,
@@ -108,6 +111,49 @@ export const memberLabel = (member: { department: string; city: string | null })
 
 export const newGroupId = () => crypto.randomUUID();
 
+/* ===== Otros municipios =====
+
+   El cuarto grupo de Suminia: todo municipio que no esta en principales,
+   secundarias ni terciarias. Nunca repite un destino de esos tres: lo que
+   entra a uno de ellos sale de Otros, y lo que sale vuelve a Otros. Lo que el
+   proveedor quito de Otros a proposito no vuelve. El backend aplica la misma
+   regla al guardar. */
+
+export const OTHER_GROUP_KEY = 'OTHER';
+
+export const isOtherGroup = (g: DestinationGroup) => g.defaultKey === OTHER_GROUP_KEY;
+
+const claveDestino = (m: { department: string; city: string | null }) =>
+  `${m.department}|${m.city ?? ''}`;
+
+/* Los municipios que no estan en los otros tres grupos de Suminia. */
+export const freeMunicipalities = (groups: DestinationGroup[]): GroupMember[] => {
+  const fijos = groups.filter((g) => g.isDefault && !isOtherGroup(g)).flatMap((g) => g.members);
+  const departamentos = new Set(fijos.filter((m) => !m.city).map((m) => m.department));
+  const municipios = new Set(fijos.filter((m) => m.city).map(claveDestino));
+  return COLOMBIA.flatMap((d) =>
+    departamentos.has(d.department)
+      ? []
+      : d.cities
+          .filter((city) => !municipios.has(`${d.department}|${city}`))
+          .map((city) => ({ department: d.department, city })),
+  );
+};
+
+export const syncOtherGroup = (
+  antes: DestinationGroup[],
+  ahora: DestinationGroup[],
+): DestinationGroup[] => {
+  const otros = ahora.find(isOtherGroup);
+  if (!otros) return ahora;
+  const libresAntes = new Set(freeMunicipalities(antes).map(claveDestino));
+  const enOtros = new Set(otros.members.map(claveDestino));
+  const members = freeMunicipalities(ahora).filter(
+    (m) => enOtros.has(claveDestino(m)) || !libresAntes.has(claveDestino(m)),
+  );
+  return ahora.map((g) => (g.id === otros.id ? { ...g, members } : g));
+};
+
 /* ===== Cobertura ===== */
 
 export interface CoverageForm {
@@ -138,9 +184,7 @@ export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
   coverageKind: f.coverageKind as CoverageKind,
   areas: f.coverageKind === 'SPECIFIC' ? f.areas : [],
   exclusions: f.exclusions,
-  groups: f.groups
-    .filter((g) => !g.isDefault)
-    .map((g) => ({ id: g.id, name: g.name.trim(), members: g.members })),
+  groups: f.groups.map((g) => ({ id: g.id, name: g.name.trim(), members: g.members })),
 });
 
 export interface CoverageErrors {
@@ -172,19 +216,6 @@ export const coverageErrors = (f: CoverageForm, hasWarehouses = false): Coverage
       : null;
   return { origin, form, groups };
 };
-
-/* Donde se usa un grupo, con lo guardado y lo que se esta editando. Un grupo
-   en uso no se elimina hasta cambiar esas reglas. */
-export const groupUsage = (
-  groupId: string,
-  uses: { coverage: Scope[]; rates: Scope[]; deliveryTimes: Scope[]; sameDay: Scope[] },
-): string[] =>
-  [
-    uses.coverage.some((s) => s.groupId === groupId) && 'la cobertura',
-    uses.rates.some((s) => s.groupId === groupId) && 'las tarifas de envío',
-    uses.deliveryTimes.some((s) => s.groupId === groupId) && 'los tiempos de entrega',
-    uses.sameDay.some((s) => s.groupId === groupId) && 'la entrega el mismo día',
-  ].filter((u): u is string => Boolean(u));
 
 /* ===== Tarifas ===== */
 

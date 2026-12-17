@@ -19,6 +19,7 @@ import {
   type ScheduleField,
   type ScheduleForm,
 } from '../../../lib/logistics';
+import { ScheduleSummary } from './LogisticsSummary';
 import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { ScopeListPicker } from './ScopePicker';
@@ -78,7 +79,7 @@ const Casilla = ({
 
 export const ScheduleScreen = () => {
   const router = useRouter();
-  const { organizationId, organization, logistics, canEdit, isLoading, isError, error } =
+  const { organizationId, logistics, canEdit, isLoading, isError, error } =
     useSupplierLogistics();
   const { form, setForm, dirty, discardDraft } = useLogisticsForm(
     'schedule',
@@ -127,9 +128,6 @@ export const ScheduleScreen = () => {
   return (
     <LogisticsBlockFrame
       block='schedule'
-      organizationId={organizationId}
-      logistics={logistics}
-      hasWarehouses={Boolean(organization?.warehouses?.length)}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
@@ -138,6 +136,7 @@ export const ScheduleScreen = () => {
       saveError={saveError}
       saveLabel='Guardar horarios'
       onSubmit={guardar}
+      summary={<ScheduleSummary form={form} groups={grupos} />}
     >
       <LogisticsSection
         title='Días de operación'

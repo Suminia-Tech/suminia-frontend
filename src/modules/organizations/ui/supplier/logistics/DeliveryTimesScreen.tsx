@@ -16,6 +16,7 @@ import {
   toDeliveryTimesForm,
   toDeliveryTimesRequest,
 } from '../../../lib/logistics';
+import { DeliveryTimesSummary } from './LogisticsSummary';
 import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { DaysFields } from './RuleFields';
@@ -23,7 +24,7 @@ import RuleList from './RuleList';
 
 export const DeliveryTimesScreen = () => {
   const router = useRouter();
-  const { organizationId, organization, logistics, canEdit, isLoading, isError, error } =
+  const { organizationId, logistics, canEdit, isLoading, isError, error } =
     useSupplierLogistics();
   const { form, setForm, dirty, discardDraft } = useLogisticsForm(
     'deliveryTimes',
@@ -70,9 +71,6 @@ export const DeliveryTimesScreen = () => {
   return (
     <LogisticsBlockFrame
       block='deliveryTimes'
-      organizationId={organizationId}
-      logistics={logistics}
-      hasWarehouses={Boolean(organization?.warehouses?.length)}
       loading={isLoading}
       loadError={isError ? extractErrorMessage(error, 'No fue posible cargar las condiciones.') : null}
       canEdit={canEdit}
@@ -81,6 +79,7 @@ export const DeliveryTimesScreen = () => {
       saveError={saveError}
       saveLabel='Guardar tiempos'
       onSubmit={guardar}
+      summary={<DeliveryTimesSummary form={form} groups={grupos} />}
     >
       <div className='alert alert-info'>
         Los tiempos de entrega son independientes de las tarifas. Una tarifa general puede
