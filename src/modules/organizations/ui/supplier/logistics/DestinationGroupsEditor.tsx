@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Search, X } from 'react-feather';
 
-import { citiesOf } from '@/shared/lib/colombia';
-import { CitySelect, DepartmentSelect } from '@/shared/ui';
+import { COLOMBIA, citiesOf } from '@/shared/lib/colombia';
 
 import {
   freeMunicipalities,
@@ -29,55 +28,159 @@ const normalizar = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-/* Desde cuantas etiquetas aparece el buscador del grupo. */
-const BUSCADOR_DESDE = 12;
-
 const mismoMiembro = (a: GroupMember, b: GroupMember) =>
   a.department === b.department && (a.city ?? '') === (b.city ?? '');
 
+/* El catalogo para buscar: los 33 departamentos y los 1.122 municipios. */
+const CATALOGO: { member: GroupMember; clave: string }[] = COLOMBIA.flatMap((d) => [
+  { member: { department: d.department, city: null }, clave: normalizar(d.department) },
+  ...d.cities.map((city) => ({
+    member: { department: d.department, city },
+    clave: normalizar(city),
+  })),
+]);
+
+const MAX_RESULTADOS = 12;
+
+/* El grupo de Suminia, distinto de este y de Otros municipios, que ya tiene
+   ese destino: el municipio en si, su departamento entero o, si se busca un
+   departamento, alguno de sus municipios. */
+const grupoQueLoTiene = (
+  destino: GroupMember,
+  propio: DestinationGroup,
+  groups: DestinationGroup[],
+) =>
+  propio.isDefault
+    ? groups.find(
+        (g) =>
+          g.id !== propio.id &&
+          g.isDefault &&
+          !isOtherGroup(g) &&
+          g.members.some(
+            (m) =>
+              m.department === destino.department &&
+              (!m.city || !destino.city || m.city === destino.city),
+          ),
+      )
+    : undefined;
+
+/* Las etiquetas del grupo y, encima, un buscador sobre todo el pais para
+   agregar o quitar un pueblo, municipio o departamento. En los grupos de
+   Suminia un destino no puede estar en dos a la vez: si ya esta en otro, se
+   dice en cual para quitarlo de alli primero. Los de Otros municipios si se
+   agregan: salen solos de ese grupo. */
 const MembersPicker = ({
   id,
-  members,
+  group,
+  groups,
   onChange,
 }: {
   id: string;
-  members: GroupMember[];
+  group: DestinationGroup;
+  groups: DestinationGroup[];
   onChange: (members: GroupMember[]) => void;
 }) => {
-  const [departamento, setDepartamento] = useState('');
-  const [ciudad, setCiudad] = useState('');
+  const members = group.members;
   const [busqueda, setBusqueda] = useState('');
-  const nuevo: GroupMember = { department: departamento, city: ciudad || null };
-  const repetido = members.some((m) => mismoMiembro(m, nuevo));
-  /* Con muchas etiquetas, un buscador para encontrar la que se quiere
-     quitar sin recorrerlas todas. */
-  const conBuscador = members.length > BUSCADOR_DESDE;
   const texto = normalizar(busqueda.trim());
-  const visibles = texto
-    ? members.filter((m) => normalizar(memberLabel(m)).includes(texto))
-    : members;
+  const resultados =
+    texto.length < 2
+      ? []
+      : CATALOGO.filter((c) => c.clave.includes(texto))
+          .sort((a, b) => Number(!a.clave.startsWith(texto)) - Number(!b.clave.startsWith(texto)))
+          .slice(0, MAX_RESULTADOS)
+          .map((c) => c.member);
+
+  const incluido = (destino: GroupMember) =>
+    members.some(
+      (m) =>
+        m.department === destino.department &&
+        (destino.city ? m.city === destino.city || !m.city : !m.city),
+    );
+  const porDepartamento = (destino: GroupMember) =>
+    !destino.city && members.some((m) => m.department === destino.department && !m.city);
+
+  const quitar = (destino: GroupMember) =>
+    onChange(
+      destino.city && !porDepartamento({ ...destino, city: null })
+        ? members.filter((m) => !mismoMiembro(m, destino))
+        : members.filter((m) => m.department !== destino.department),
+    );
+  /* Un departamento entero reemplaza a sus municipios sueltos. */
+  const agregar = (destino: GroupMember) =>
+    onChange(
+      destino.city
+        ? [...members, destino]
+        : [...members.filter((m) => m.department !== destino.department), destino],
+    );
 
   return (
     <div className='place-picker'>
-      {conBuscador && (
-        <div className='catalog-search-field place-picker-search'>
-          <Search size={15} />
-          <input
-            className='form-control'
-            type='search'
-            aria-label='Buscar en este grupo'
-            placeholder='Buscar en este grupo, por ejemplo: Pereira'
-            value={busqueda}
-            onChange={(event) => setBusqueda(event.target.value)}
-          />
-        </div>
+      <label className='form-label' htmlFor={id}>
+        Agregar o quitar pueblo, municipio o departamento
+      </label>
+      <div className='catalog-search-field place-picker-search'>
+        <Search size={15} />
+        <input
+          id={id}
+          className='form-control'
+          type='search'
+          placeholder='Por ejemplo: Pereira o Risaralda'
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
+      </div>
+      {texto.length >= 2 && (
+        <ul className='destination-search-results'>
+          {resultados.length === 0 && (
+            <li className='font-light'>Ningún pueblo, municipio o departamento coincide.</li>
+          )}
+          {resultados.map((destino) => {
+            const etiqueta = destino.city
+              ? memberLabel(destino)
+              : `${destino.department} (todo el departamento)`;
+            const otro = incluido(destino) ? undefined : grupoQueLoTiene(destino, group, groups);
+            return (
+              <li key={`${destino.department}|${destino.city ?? ''}`}>
+                <span>
+                  {etiqueta}
+                  {otro && (
+                    <small className='d-block text-danger'>
+                      Está en {otro.name}. Quítalo de ese grupo para agregarlo aquí.
+                    </small>
+                  )}
+                </span>
+                {incluido(destino) ? (
+                  destino.city && porDepartamento({ ...destino, city: null }) ? (
+                    <small className='font-light'>Incluido con todo el departamento</small>
+                  ) : (
+                    <button
+                      type='button'
+                      className='btn btn-sm btn-outline-danger'
+                      onClick={() => quitar(destino)}
+                    >
+                      Quitar
+                    </button>
+                  )
+                ) : (
+                  !otro && (
+                    <button
+                      type='button'
+                      className='btn btn-outline-secondary btn-sm btn-with-icon'
+                      onClick={() => agregar(destino)}
+                    >
+                      <Plus size={14} /> Agregar
+                    </button>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
-      {conBuscador && texto && visibles.length === 0 && (
-        <p className='font-light mt-2 mb-0'>Ningún destino de este grupo coincide con la búsqueda.</p>
-      )}
-      {visibles.length > 0 && (
+      {members.length > 0 && (
         <div className='place-picker-list'>
-          {visibles.map((member) => (
+          {members.map((member) => (
             <button
               type='button'
               key={`${member.department}|${member.city ?? ''}`}
@@ -92,42 +195,10 @@ const MembersPicker = ({
           ))}
         </div>
       )}
-      <div className='place-picker-add'>
-        <DepartmentSelect
-          id={id}
-          aria-label='Departamento'
-          placeholder='Departamento'
-          value={departamento}
-          onChange={(value) => {
-            setDepartamento(value);
-            setCiudad('');
-          }}
-        />
-        {/* Vacio es el departamento entero: la opcion vacia lo dice. */}
-        <CitySelect
-          aria-label='Municipio'
-          placeholder='Todo el departamento'
-          department={departamento}
-          value={ciudad}
-          onChange={setCiudad}
-        />
-        <button
-          type='button'
-          className='btn btn-outline-secondary btn-sm btn-with-icon'
-          disabled={!departamento || repetido}
-          onClick={() => {
-            onChange([...members, nuevo]);
-            setCiudad('');
-          }}
-        >
-          <Plus size={15} /> Agregar
-        </button>
-      </div>
     </div>
   );
 };
 
-const MAX_RESULTADOS = 12;
 
 /* "Otros municipios" tiene cerca de mil destinos: no se pintan como
    etiquetas. Se busca el que se quiere quitar —un municipio o un
@@ -207,7 +278,7 @@ const OtherMunicipalitiesEditor = ({
         />
       </div>
       {texto && (
-        <ul className='other-municipalities-results'>
+        <ul className='destination-search-results'>
           {resultados.length === 0 && (
             <li className='font-light'>No hay municipios de este grupo con ese nombre.</li>
           )}
@@ -358,10 +429,10 @@ export const DestinationGroupsEditor = ({
               </div>
               )}
               <div className='form-grid-full'>
-                <span className='form-label d-block'>Municipios o departamentos</span>
                 <MembersPicker
                   id={`grupo-${group.id}-destino`}
-                  members={group.members}
+                  group={group}
+                  groups={groups}
                   onChange={(members) => setGroup(group.id, { members })}
                 />
                 <small className='font-light d-block mt-2'>

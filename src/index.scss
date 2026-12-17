@@ -13756,32 +13756,36 @@ ul.registration-steps.logistics-blocks {
   max-width: 420px;
 }
 
+/* Los resultados de los buscadores de un grupo: una fila por destino, con
+   su accion a la derecha (Agregar, Quitar, Excluir). Vertical a proposito:
+   el tema pone todo li en linea. */
+.destination-search-results {
+  max-width: 640px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    border-bottom: 1px solid $border-color;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+}
+
 /* "Otros municipios": el total, el buscador para quitar y los quitados. */
 .other-municipalities {
   .other-municipalities-total {
     margin: 0 0 12px;
     font-size: 14.5px;
-  }
-
-  .other-municipalities-results {
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid $border-color;
-    border-radius: var(--suminia-radio-caja);
-
-    li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 14px;
-      border-bottom: 1px solid $border-color;
-
-      &:last-child {
-        border-bottom: none;
-      }
-    }
   }
 
   .other-municipalities-removed {
