@@ -185,8 +185,16 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
 
   const decidiendo = organization.status === 'PENDING';
 
+  /* Un proveedor se aprueba sobre el registro que envio, no sobre uno a
+     medias: mientras no envie la solicitud de validacion —y para enviarla
+     tiene que aceptar los compromisos comerciales— no hay nada que aprobar.
+     Rechazar si se puede: un registro fraudulento no tiene que esperar. */
+  const sinEnviar = esProveedor && decidiendo && !organization.validationRequestedAt;
+  const sinCompromisos =
+    esProveedor && !organization.declaration?.commercialCommitmentsAcceptedAt;
+
   const botones = [
-    available.includes('approve') && {
+    available.includes('approve') && !sinEnviar && {
       texto: 'Aprobar',
       clase: 'btn btn-primary',
       accion: () =>
@@ -604,6 +612,14 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
                 </div>
               ) : (
                 <div className='order-actions'>
+                  {sinEnviar && (
+                    <p className='review-missing'>
+                      <AlertTriangle size={16} />
+                      {sinCompromisos
+                        ? 'No ha aceptado los compromisos comerciales.'
+                        : 'No ha enviado su registro a validación.'}
+                    </p>
+                  )}
                   {botones.map((boton) => (
                     <button
                       key={boton.texto}
@@ -635,6 +651,16 @@ export const OrganizationDetailScreen = ({ kind, organizationId }: Props) => {
                 <span className='font-light'>Registrada</span>
                 <span>{formatDate(organization.createdAt)}</span>
               </li>
+              {esProveedor && decidiendo && (
+                <li>
+                  <span className='font-light'>Enviada a validación</span>
+                  <span>
+                    {organization.validationRequestedAt
+                      ? formatDate(organization.validationRequestedAt)
+                      : 'Sin enviar'}
+                  </span>
+                </li>
+              )}
               {organization.approvedAt && (
                 <li>
                   <span className='font-light'>Aprobada</span>

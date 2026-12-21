@@ -87,7 +87,16 @@ const faltaContactoDe = (areas: string[]): string =>
 const declaracionCompleta = (org: Organization) => hasBeneficialOwners(org);
 
 const declaracionPendiente = (org: Organization, href: string): Pending =>
-  org.declaration
+  org.declaration && declaracionCompleta(org)
+    ? {
+        key: 'declaration',
+        texto:
+          'Falta aceptar los compromisos comerciales de Suminia para proveedores: sin ellos no podemos aprobar tu empresa.',
+        enlace: 'Aceptar los compromisos',
+        href,
+        aviso: 'Falta aceptar los compromisos comerciales.',
+      }
+    : org.declaration
     ? {
         key: 'declaration',
         texto:
@@ -111,9 +120,12 @@ export const supplierPendings = (supplier: Organization): Pending[] => {
 
   const pendientes: (Pending | false)[] = [
     /* La declaracion va primero: sin ella Suminia no puede aprobar la
-       empresa, y lo demas se completa igual despues. */
+       empresa, y lo demas se completa igual despues. En el proveedor incluye
+       los compromisos comerciales: sin aceptarlos el registro no llega al
+       100% ni se puede enviar. */
     supplier.status === 'PENDING' &&
-      !declaracionCompleta(supplier) &&
+      (!declaracionCompleta(supplier) ||
+        !supplier.declaration?.commercialCommitmentsAcceptedAt) &&
       declaracionPendiente(supplier, '/supplier/account/declaration'),
     /* Despues de la declaracion y antes que el resto: es la otra condicion
        sin la cual no se aprueba. Un "no" tambien queda pendiente, porque
