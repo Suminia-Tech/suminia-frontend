@@ -12,7 +12,7 @@ import { COMMERCIAL_COMMITMENTS_PATH, DATA_POLICY_PATH, DATA_RESPONSIBLE } from 
    telefono y la direccion se añaden en shared/config/legal.ts cuando la
    empresa los tenga, en vez de publicar un dato inventado.
 
-   Va con fondo oscuro y estilos propios (site-footer en index.scss) porque el
+   Va con estilos propios (site-footer en index.scss) porque el
    pie del tema esta pensado para una tienda: columnas de enlaces sueltas y un
    bloque de telefono que aqui no aplican. */
 

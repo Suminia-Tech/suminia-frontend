@@ -14097,13 +14097,13 @@ ul.registration-steps.logistics-blocks {
   border-top: 1px solid $border-color;
 }
 
-/* Pie publico de Suminia (shared/ui/SiteFooter). Fondo azul noche para cerrar
-   la pagina con peso, el logotipo en blanco por filtro —el archivo es oscuro— y
-   una invitacion al registro arriba, que es la accion que buscamos de quien
-   llega por redes. */
+/* Pie publico de Suminia (shared/ui/SiteFooter). Fondo blanco separado del
+   contenido por una linea, y una invitacion al registro arriba, que es la
+   accion que buscamos de quien llega por redes. */
 .site-footer {
-  background-color: #0c2433;
-  color: rgba(255, 255, 255, 0.72);
+  background-color: #fff;
+  border-top: 1px solid #e8edf1;
+  color: #5b6770;
   padding: 56px 0 0;
   font-size: 15px;
 
@@ -14112,11 +14112,11 @@ ul.registration-steps.logistics-blocks {
   }
 
   a {
-    color: rgba(255, 255, 255, 0.72);
+    color: #5b6770;
     transition: color 0.2s ease;
 
     &:hover {
-      color: #fff;
+      color: var(--theme-color);
     }
   }
 }
@@ -14202,15 +14202,11 @@ ul.registration-steps.logistics-blocks {
   align-items: center;
   gap: 8px;
   margin-bottom: 18px;
-
-  img {
-    filter: brightness(0) invert(1);
-  }
 }
 
 .site-footer-title {
   margin-bottom: 18px !important;
-  color: #fff;
+  color: #0c2433;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -14238,7 +14234,7 @@ ul.registration-steps.logistics-blocks {
 
   svg {
     flex-shrink: 0;
-    color: #6cc3e6;
+    color: var(--theme-color);
   }
 }
 
@@ -14248,7 +14244,7 @@ ul.registration-steps.logistics-blocks {
   justify-content: space-between;
   gap: 16px;
   padding: 22px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid #e8edf1;
   font-size: 14px;
 
   @media (max-width: 575px) {
