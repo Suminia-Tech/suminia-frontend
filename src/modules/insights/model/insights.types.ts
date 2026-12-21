@@ -51,3 +51,63 @@ export interface Insights {
   };
   periodMonths: number;
 }
+
+/* El centro de gestion: lo que espera a alguien en Suminia, por tipo. El
+   contrato de GET /insights/tasks. */
+export type TaskKind =
+  | 'claims'
+  | 'toConfirm'
+  | 'lateDispatch'
+  | 'payments'
+  | 'suppliers'
+  | 'buyers'
+  | 'products'
+  | 'documents';
+
+export interface TaskItem {
+  kind: TaskKind;
+  title: string;
+  detail: string;
+  href: string;
+  priority: 'HIGH' | 'MEDIUM';
+  since: string;
+}
+
+export interface TaskGroup {
+  kind: TaskKind;
+  count: number;
+  items: TaskItem[];
+}
+
+export interface Tasks {
+  groups: TaskGroup[];
+  priority: TaskItem[];
+}
+
+/* El historial de actividad: el contrato de GET /insights/activity. */
+export type ActivityCategory = 'orders' | 'companies' | 'documents' | 'products' | 'finance';
+
+export interface ActivityItem {
+  id: string;
+  category: ActivityCategory;
+  action: string;
+  subject: string;
+  actor: string | null;
+  actorSide: string;
+  at: string;
+  href: string | null;
+}
+
+export interface Activity {
+  items: ActivityItem[];
+  nextBefore: string | null;
+}
+
+export interface ActivityQuery {
+  category?: ActivityCategory;
+  from?: string;
+  to?: string;
+  search?: string;
+  /* La pagina: lo anterior a esta fecha. Sin ella, lo mas reciente. */
+  before?: string;
+}

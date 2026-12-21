@@ -23,6 +23,26 @@ export const SkeletonRows = ({ rows = 5, thumb = false }: { rows?: number; thumb
   </div>
 );
 
+/* Los recuadros de cifras con la lista debajo: el centro de gestion del
+   resumen del personal. */
+export const SkeletonTasks = ({ tiles = 8, rows = 4 }: { tiles?: number; rows?: number }) => (
+  <div aria-hidden='true'>
+    <div className='kpi-grid task-grid'>
+      {Array.from({ length: tiles }).map((_, index) => (
+        <div className='kpi-tile' key={index}>
+          <span className='sk sk-icon' />
+          <span className='sk sk-figure' />
+          <span className='sk sk-label' />
+        </div>
+      ))}
+    </div>
+    <div className='task-actions'>
+      <span className='sk sk-heading' />
+      <SkeletonRows rows={rows} />
+    </div>
+  </div>
+);
+
 const SkeletonPanel = ({ children, title = true }: { children: ReactNode; title?: boolean }) => (
   <section className='panel'>
     {title && (
@@ -52,7 +72,7 @@ type Variant = 'list' | 'detail' | 'form' | 'dashboard' | 'summary';
    - detail: la ficha a dos columnas, como la de un pedido.
    - form: paneles con campos.
    - dashboard: tarjetas de cifras y un bloque grande.
-   - summary: el resumen del personal, lo pendiente y la facturacion del mes. */
+   - summary: el resumen del personal, el centro de gestion y la facturacion del mes. */
 export const PageSkeleton = ({
   variant = 'list',
   header = true,
@@ -112,7 +132,7 @@ export const PageSkeleton = ({
       {variant === 'summary' && (
         <>
           <SkeletonPanel>
-            <SkeletonRows rows={3} />
+            <SkeletonTasks />
           </SkeletonPanel>
           <SkeletonPanel>
             <div className='data-list'>

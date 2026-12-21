@@ -2,28 +2,22 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { AlertTriangle, Check, ChevronDown } from 'react-feather';
+import { ChevronDown } from 'react-feather';
 
-import { useGetBuyersQuery, useGetSuppliersQuery } from '@/modules/organizations';
+import { ManagementCenter } from '@/modules/insights';
 import { useGetBillingQuery } from '@/modules/orders';
-import { useGetProductsQuery } from '@/modules/products';
 import { PageHeader, PageSkeleton, Panel } from '@/shared/ui';
+
 
 /* El resumen del personal de Suminia: que hay que hacer hoy y cuanto se movio.
 
-   Vive aqui y no en un modulo porque cruza cuatro —organizations para las
-   empresas que esperan aprobacion, products para lo que espera a direccion
-   tecnica, orders para lo que se facturo— y un modulo nunca importa otro. La pagina si los ve a todos, que es justo para lo que
-   esta: juntar lo que cada modulo expone.
+   Vive aqui y no en un modulo porque cruza dos —insights para el centro de
+   gestion, orders para lo que se facturo— y un modulo nunca importa otro.
 
-   Dice dos cosas, en este orden. Primero lo que espera una decision: una
-   empresa pendiente no puede operar, y mientras nadie la mire el marketplace
-   tiene un proveedor menos. Despues el dinero, que es lo que se consulta
-   cuando no hay nada pendiente.
-
-   Los pendientes salen del `meta.totalCount` de los listados que ya existen,
-   pidiendo una pagina de uno. La facturacion, de /orders/billing, que la
-   agrupa por mes en el backend. */
+   Dice dos cosas, en este orden. Primero lo que espera una accion del
+   equipo, con el centro de gestion. Despues el dinero, que es lo que se
+   consulta cuando no hay nada pendiente. La facturacion sale de
+   /orders/billing, que la agrupa por mes en el backend. */
 
 const pesos = (valor: number) =>
   new Intl.NumberFormat('es-CO', {
@@ -52,35 +46,13 @@ const mesActual = () =>
     month: '2-digit',
   }).format(new Date());
 
-/* Una pagina de uno: lo que interesa es el total que devuelve el meta, no las
-   filas. Pedir cien para contarlas seria traerse el listado entero. */
-const SOLO_EL_TOTAL = { page: 1, limit: 1 } as const;
-
 export const AdminSummary = () => {
-  const { data: proveedores, isLoading: cargandoProveedores } = useGetSuppliersQuery({
-    ...SOLO_EL_TOTAL,
-    filter: { status: 'PENDING' },
-  });
-  const { data: compradores, isLoading: cargandoCompradores } = useGetBuyersQuery({
-    ...SOLO_EL_TOTAL,
-    filter: { status: 'PENDING' },
-  });
-  const { data: productos, isLoading: cargandoProductos } = useGetProductsQuery({
-    ...SOLO_EL_TOTAL,
-    filter: { status: 'PENDING_REVIEW' },
-  });
-
   const { data: facturacion, isLoading: cargandoFacturacion } = useGetBillingQuery();
   const [verAnteriores, setVerAnteriores] = useState(false);
   /* Mientras llegan las cuentas, el esqueleto del resumen: antes se pintaba
      con todo en cero —"no hay pendientes", facturado $0— y despues cambiaba,
      que se leia como un dato falso. */
-  const cargando =
-    cargandoProveedores || cargandoCompradores || cargandoProductos || cargandoFacturacion;
-
-  const proveedoresPendientes = proveedores?.data.meta.totalCount ?? 0;
-  const compradoresPendientes = compradores?.data.meta.totalCount ?? 0;
-  const productosPendientes = productos?.data.meta.totalCount ?? 0;
+  const cargando = cargandoFacturacion;
 
   /* Se ve el mes en curso; los anteriores quedan plegados debajo. Un mes sin
      pedidos no llega del backend, de modo que el actual se completa en cero
@@ -95,54 +67,16 @@ export const AdminSummary = () => {
   };
   const anteriores = meses.filter((item) => item.month < mes);
 
-  const pendientes = [
-    proveedoresPendientes > 0 && {
-      texto: `${proveedoresPendientes} ${proveedoresPendientes === 1 ? 'proveedor espera' : 'proveedores esperan'} aprobación.`,
-      href: '/admin/suppliers',
-      enlace: 'Revisar',
-    },
-    compradoresPendientes > 0 && {
-      texto: `${compradoresPendientes} ${compradoresPendientes === 1 ? 'comprador espera' : 'compradores esperan'} aprobación.`,
-      href: '/admin/buyers',
-      enlace: 'Revisar',
-    },
-    productosPendientes > 0 && {
-      texto: `${productosPendientes} ${productosPendientes === 1 ? 'producto espera' : 'productos esperan'} la revisión de dirección técnica.`,
-      href: '/admin/products',
-      enlace: 'Revisar',
-    },
-  ].filter((p): p is { texto: string; href: string; enlace: string } => Boolean(p));
-
   if (cargando) return <PageSkeleton variant='summary' />;
 
   return (
     <>
       <PageHeader
         title='Resumen'
-        description='Lo que espera una decisión y lo que se ha facturado en la plataforma.'
+        description='Lo que requiere una acción del equipo y lo que se ha facturado en la plataforma.'
       />
 
-      <Panel
-        title='Pendiente de revisión'
-        description='Una empresa sin aprobar no puede operar, y un producto sin revisar no se publica.'
-      >
-        {pendientes.length > 0 ? (
-          <ul className='summary-todo'>
-            {pendientes.map((pendiente) => (
-              <li key={pendiente.href}>
-                <AlertTriangle size={17} />
-                <span>{pendiente.texto}</span>
-                <Link href={pendiente.href}>{pendiente.enlace}</Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className='summary-ready'>
-            <Check size={17} />
-            No hay empresas ni productos esperando revisión.
-          </p>
-        )}
-      </Panel>
+      <ManagementCenter />
 
       <Panel
         title='Facturación'

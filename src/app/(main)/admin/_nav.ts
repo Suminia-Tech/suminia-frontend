@@ -2,6 +2,7 @@ import {
   Activity,
   Briefcase,
   CheckSquare,
+  Clock,
   Clipboard,
   CreditCard,
   DollarSign,
@@ -53,6 +54,13 @@ export const ADMIN_SIDEBAR: SidebarGroup[] = [
         label: 'Pedidos',
         href: '/admin/orders',
         icon: Clipboard,
+        permission: 'organization:list',
+      },
+      /* Lo que paso y quien lo hizo: la auditoria de toda la plataforma. */
+      {
+        label: 'Historial de actividad',
+        href: '/admin/activity',
+        icon: Clock,
         permission: 'organization:list',
       },
     ],
