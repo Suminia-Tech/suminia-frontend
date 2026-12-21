@@ -13867,3 +13867,399 @@ ul.registration-steps.logistics-blocks {
   border-radius: var(--suminia-radio-caja);
 }
 
+
+/* El centro de gestion del resumen del personal: los recuadros de Indicadores
+   (kpi-tile), pulsables, y debajo las acciones pendientes. */
+.task-grid {
+  @media (min-width: 992px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kpi-tile.task-tile {
+  width: 100%;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: rgba(var(--theme-color-rgb), 0.45);
+  }
+
+  &.is-chosen {
+    border-color: var(--theme-color);
+    box-shadow: 0 0 0 1px var(--theme-color);
+  }
+
+  .task-tile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--theme-color);
+
+    svg:last-child {
+      color: #9aa3ad;
+    }
+  }
+
+  &.is-urgent .task-tile-head svg:first-child,
+  &.is-urgent .kpi-value {
+    color: $estado-error;
+  }
+
+  &.is-pending .kpi-value {
+    color: var(--theme-color);
+  }
+
+  &.is-clear .task-tile-head svg:first-child,
+  &.is-clear .kpi-value {
+    color: $estado-ok;
+  }
+
+  .kpi-label {
+    color: $theme-font-color;
+    font-weight: 500;
+  }
+}
+
+.task-actions {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid $border-color;
+}
+
+.task-actions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  h4 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+.task-list {
+  margin: 0;
+  padding: 0;
+
+  li {
+    /* `li { display: inline-block }` es global en el tema. */
+    display: block;
+    border-bottom: 1px solid $border-color;
+
+    &:last-child { border-bottom: none; }
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 4px;
+    color: $theme-font-color;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.02);
+
+      > svg { color: var(--theme-color); }
+    }
+
+    > svg {
+      flex: 0 0 auto;
+      color: #9aa3ad;
+    }
+  }
+}
+
+.task-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+
+  &.is-high { background: $estado-error; }
+  &.is-medium { background: #e39b00; }
+}
+
+.task-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+
+  strong { font-weight: 600; }
+
+  .font-light { font-size: 13px; }
+}
+
+.task-see-all {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--theme-color);
+  font-weight: 500;
+  font-size: 14px;
+
+  &:hover { text-decoration: underline; }
+}
+
+/* El aviso de que el proveedor no ha enviado su registro, encima de los
+   botones de la decision y a todo el ancho. */
+.order-actions .review-missing {
+  flex: 1 0 100%;
+  margin-bottom: 4px;
+}
+
+/* El esqueleto del centro de gestion: icono, cifra y nombre de cada recuadro,
+   y el titulo de la lista con su aire. */
+.task-grid .sk-icon {
+  width: 16px;
+  height: 16px;
+  margin-bottom: 6px;
+}
+
+.task-grid .kpi-tile .sk-label {
+  width: 70%;
+}
+
+.task-actions > .sk-heading {
+  margin-bottom: 16px;
+}
+
+/* El historial de actividad: la linea de pasos del pedido, agrupada por dia,
+   con la categoria encima de cada accion y la hora a la derecha. */
+.activity-day {
+  & + & {
+    margin-top: 26px;
+  }
+
+  h4 {
+    margin: 0 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: $font-light;
+  }
+}
+
+.activity-row {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  small a {
+    color: var(--theme-color);
+    font-weight: 500;
+
+    &:hover { text-decoration: underline; }
+  }
+
+  time {
+    flex: 0 0 auto;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+}
+
+.activity-category {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--theme-color);
+}
+
+.activity-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid $border-color;
+}
+
+/* Pie publico de Suminia (shared/ui/SiteFooter). Fondo azul noche para cerrar
+   la pagina con peso, el logotipo en blanco por filtro —el archivo es oscuro— y
+   una invitacion al registro arriba, que es la accion que buscamos de quien
+   llega por redes. */
+.site-footer {
+  background-color: #0c2433;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 56px 0 0;
+  font-size: 15px;
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: rgba(255, 255, 255, 0.72);
+    transition: color 0.2s ease;
+
+    &:hover {
+      color: #fff;
+    }
+  }
+}
+
+.site-footer-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px 40px;
+  border-radius: var(--suminia-radio-caja);
+  background: linear-gradient(120deg, var(--theme-color) 0%, #0a5f84 100%);
+
+  @media (max-width: 767px) {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+  }
+}
+
+.site-footer-cta-title {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+
+  @media (max-width: 767px) {
+    font-size: 18px;
+  }
+}
+
+.site-footer-cta-text {
+  margin-top: 6px !important;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.site-footer .site-footer-cta-button {
+  @include pastilla(46px);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  background-color: #fff;
+  color: #0c2433;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    color: #0c2433;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+}
+
+.site-footer-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1.3fr 1.2fr;
+  gap: 40px;
+  padding: 56px 0 48px;
+
+  @media (max-width: 991px) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @media (max-width: 575px) {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+
+.site-footer-brand {
+  max-width: 340px;
+
+  p {
+    line-height: 1.6;
+  }
+}
+
+.site-footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+
+  img {
+    filter: brightness(0) invert(1);
+  }
+}
+
+.site-footer-title {
+  margin-bottom: 18px !important;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* El tema pone todo li en inline-block: la lista se declara vertical. */
+.site-footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: block;
+  }
+}
+
+.site-footer-contact li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  svg {
+    flex-shrink: 0;
+    color: #6cc3e6;
+  }
+}
+
+.site-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+
+  @media (max-width: 575px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+/* El contenedor de los avisos de react-toastify es un <section> vacio al
+   final del body, y el tema le da a todo section su padding-top: dejaba una
+   franja en blanco debajo del pie. */
+section.Toastify {
+  padding: 0;
+}

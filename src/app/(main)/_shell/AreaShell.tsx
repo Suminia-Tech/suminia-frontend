@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import Cookie1 from '@/_template/Layout/Common/Cookie/Cookie1';
-import Footers from '@/_template/Layout/Common/Footer';
+import { SiteFooter } from '@/shared/ui';
 import TapTop from '@/_template/Layout/Common/TapTop';
 
 import AreaHeader, { type AreaNavItem } from './AreaHeader';
@@ -30,7 +30,7 @@ const AreaShell = ({ nav, homeHref, children, headerTop }: AreaShellProps) => (
     {children}
     <Cookie1 />
     <TapTop />
-    <Footers QuestionTab={true} />
+    <SiteFooter />
   </>
 );
 
