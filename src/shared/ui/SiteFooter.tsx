@@ -21,6 +21,7 @@ const COLUMNS = [
     title: 'Plataforma',
     links: [
       { label: 'Inicio', href: '/' },
+      { label: 'Quiénes somos', href: '/about' },
       { label: 'Catálogo', href: '/catalog' },
       { label: 'Blog', href: '/blog' },
     ],
