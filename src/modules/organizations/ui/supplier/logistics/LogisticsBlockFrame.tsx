@@ -18,10 +18,10 @@ import type { LogisticsBlock } from '../../../model/logistics.types';
    cuatro bloques a la vez. */
 
 const SUMMARY_TITLE: Record<LogisticsBlock, string> = {
-  coverage: 'Así queda tu cobertura de distribución',
+  coverage: 'Resumen de cobertura',
   rates: 'Así quedan tus tarifas de envío',
   deliveryTimes: 'Así quedan tus tiempos de entrega',
-  schedule: 'Así quedan tus horarios y días de distribución',
+  schedule: 'Así quedan tus días y horarios de operación',
 };
 
 export const BLOCK_ICON: Record<LogisticsBlock, Icon> = {
@@ -75,7 +75,8 @@ interface LogisticsBlockFrameProps {
   saveLabel: string;
   onSubmit: () => void;
   /** Como queda el bloque con lo que hay en pantalla. */
-  summary: ReactNode;
+  /** Sin resumen en Tarifas y Tiempos: su tabla ya lo muestra. */
+  summary?: ReactNode;
   children: ReactNode;
 }
 
@@ -151,6 +152,7 @@ export const LogisticsBlockFrame = ({
             </Panel>
           </form>
 
+          {summary && (
           <Panel
             className='logistics-recap-panel'
             title={SUMMARY_TITLE[block]}
@@ -162,6 +164,7 @@ export const LogisticsBlockFrame = ({
           >
             {summary}
           </Panel>
+          )}
         </>
       )}
     </>

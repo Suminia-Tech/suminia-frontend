@@ -53,5 +53,8 @@ export const paymentTermsRows = (
             ? 'No ofrece'
             : 'Sin registrar',
     },
+    ...(organization.paymentNotes
+      ? [{ label: 'Información adicional', value: organization.paymentNotes }]
+      : []),
   ];
 };

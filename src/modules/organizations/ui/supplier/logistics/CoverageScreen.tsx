@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { Plus } from 'react-feather';
+import { useEffect, useState } from 'react';
+import { CheckCircle, ChevronDown, ChevronRight, Globe, Layers, MapPin, Slash } from 'react-feather';
 import { toast } from 'react-toastify';
 
-import { scrollToAndHighlight, useScrollToHash } from '@/shared/hooks/useScrollToHash';
+import { scrollToAndHighlight } from '@/shared/hooks/useScrollToHash';
 import { extractErrorMessage } from '@/shared/lib/apiError';
 
 import { useSaveCoverageMutation } from '../../../api/logisticsApi';
@@ -20,15 +20,26 @@ import {
 } from '../../../lib/logistics';
 import type { CoverageKind, DestinationGroup, Scope } from '../../../model/logistics.types';
 import { CityPicker } from '../../common/PlacePicker';
-import DestinationGroupsEditor, { groupCardId, newGroup } from './DestinationGroupsEditor';
+import { groupCardId, newGroup } from './DestinationGroupsEditor';
+import DestinationGroupsModal from './DestinationGroupsModal';
 import { CoverageSummary } from './LogisticsSummary';
 import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { ScopeListPicker } from './ScopePicker';
 
-const OPCIONES: { value: CoverageKind; label: string }[] = [
-  { value: 'NATIONAL', label: 'Cobertura nacional' },
-  { value: 'SPECIFIC', label: 'Destinos específicos' },
+const OPCIONES: { value: CoverageKind; label: string; detail: string; icon: typeof Globe }[] = [
+  {
+    value: 'NATIONAL',
+    label: 'Cobertura nacional',
+    detail: 'Todos los municipios de Colombia',
+    icon: Globe,
+  },
+  {
+    value: 'SPECIFIC',
+    label: 'Destinos específicos',
+    detail: 'Departamentos, municipios o grupos seleccionados',
+    icon: MapPin,
+  },
 ];
 
 export const CoverageScreen = () => {
@@ -45,11 +56,23 @@ export const CoverageScreen = () => {
   const [intento, setIntento] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  /* Desde Horarios se llega con #grupos-de-destinos, cuando ya cargo. */
-  useScrollToHash(!isLoading && Boolean(logistics));
+  const [gruposAbiertos, setGruposAbiertos] = useState(false);
+  /* Plegados: la cabecera ya dice cuantos hay. */
+  const [exclusionesAbiertas, setExclusionesAbiertas] = useState(false);
 
-  /* Agrega una tarjeta de grupo vacia y, cuando React la pinta, baja hasta
-     ella y la resalta, como "Ver grupos" con la seccion. */
+  /* Desde Horarios se llega con #grupos-de-destinos: abre los grupos cuando
+     la pantalla ya cargo. */
+  const cargada = !isLoading && Boolean(logistics);
+  useEffect(() => {
+    if (!cargada) return;
+    const cuadro = window.requestAnimationFrame(() => {
+      if (window.location.hash === `#${GROUPS_SECTION}`) setGruposAbiertos(true);
+    });
+    return () => window.cancelAnimationFrame(cuadro);
+  }, [cargada]);
+
+  /* Abre los grupos con una tarjeta vacia y, cuando el modal la pinta, baja
+     hasta ella y la resalta. */
   const crearGrupo = () => {
     /* No se crea otro hasta terminar el anterior —con nombre y destinos—:
        se señala el que esta a medias. */
@@ -58,10 +81,12 @@ export const CoverageScreen = () => {
     );
     const grupo = pendiente ?? newGroup(form.groups);
     if (!pendiente) setForm({ ...form, groups: [...form.groups, grupo] });
-    window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() =>
-        scrollToAndHighlight(document.getElementById(groupCardId(grupo.id))),
-      ),
+    const yaAbierto = gruposAbiertos;
+    setGruposAbiertos(true);
+    /* Si el modal se esta abriendo, se espera a que termine su animacion. */
+    window.setTimeout(
+      () => scrollToAndHighlight(document.getElementById(groupCardId(grupo.id))),
+      yaAbierto ? 30 : 320,
     );
   };
 
@@ -104,6 +129,7 @@ export const CoverageScreen = () => {
     if (!organizationId) return;
     if (hayErrores) {
       setSaveError(errores.origin ?? errores.form ?? 'Completa el nombre y los destinos de cada grupo.');
+      if (!errores.origin && !errores.form) setGruposAbiertos(true);
       return;
     }
     try {
@@ -159,73 +185,95 @@ export const CoverageScreen = () => {
         {intento && errores.origin && <small className='text-danger d-block'>{errores.origin}</small>}
       </LogisticsSection>
 
-      <LogisticsSection title='¿Dónde realizas entregas?'>
-        <div className='yes-no'>
-          {OPCIONES.map((option) => (
-            <div className='form-check' key={option.value}>
-              <input
-                id={`cobertura-${option.value}`}
-                type='radio'
-                name='cobertura'
-                className='form-check-input'
-                checked={form.coverageKind === option.value}
-                onChange={() => setForm({ ...form, coverageKind: option.value })}
-              />
-              <label className='form-check-label' htmlFor={`cobertura-${option.value}`}>
-                {option.label}
-              </label>
-            </div>
-          ))}
+      <LogisticsSection
+        title='¿Dónde realizas entregas?'
+        action={
+          <button
+            type='button'
+            className='btn btn-outline-secondary btn-sm btn-with-icon'
+            onClick={() => setGruposAbiertos(true)}
+          >
+            <Layers size={15} /> Administrar grupos
+          </button>
+        }
+      >
+        <div className='coverage-kind-options' role='radiogroup' aria-label='Tipo de cobertura'>
+          {OPCIONES.map(({ value, label, detail, icon: Icono }) => {
+            const elegida = form.coverageKind === value;
+            return (
+              <button
+                type='button'
+                key={value}
+                role='radio'
+                aria-checked={elegida}
+                className={elegida ? 'coverage-kind-option is-selected' : 'coverage-kind-option'}
+                onClick={() => setForm({ ...form, coverageKind: value })}
+              >
+                <span className='coverage-kind-head'>
+                  <Icono size={18} />
+                  {elegida ? <CheckCircle size={18} /> : <span className='coverage-kind-dot' />}
+                </span>
+                <strong>{label}</strong>
+                <small className='font-light'>{detail}</small>
+              </button>
+            );
+          })}
         </div>
 
         {form.coverageKind === 'SPECIFIC' && (
-          <div className='mt-3'>
+          <div className='mt-4'>
             <ScopeListPicker
               id='cobertura-destino'
               label='Selecciona los destinos cubiertos'
               values={form.areas}
               groups={form.groups}
               onChange={(areas) => setForm({ ...form, areas })}
-              onViewGroups={() => scrollToAndHighlight(document.getElementById(GROUPS_SECTION))}
               onCreateGroup={crearGrupo}
             />
           </div>
         )}
 
-        <div className='mt-3'>
-          <CityPicker
-            id='cobertura-excluido'
-            label='Destinos excluidos (opcional)'
-            values={form.exclusions}
-            onChange={(exclusions) => setForm({ ...form, exclusions })}
-          />
+        <div className='coverage-collapsible'>
+          <button
+            type='button'
+            className='coverage-collapsible-head'
+            aria-expanded={exclusionesAbiertas}
+            onClick={() => setExclusionesAbiertas(!exclusionesAbiertas)}
+          >
+            <Slash size={16} />
+            <span>
+              <strong>Destinos excluidos</strong>
+              <small className='font-light d-block'>
+                {form.exclusions.length === 0
+                  ? 'Sin exclusiones'
+                  : `${form.exclusions.length} ${form.exclusions.length === 1 ? 'destino excluido' : 'destinos excluidos'}`}
+              </small>
+            </span>
+            {exclusionesAbiertas ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          </button>
+          {exclusionesAbiertas && (
+            <div className='coverage-collapsible-body'>
+              <CityPicker
+                id='cobertura-excluido'
+                label='Departamento o municipio'
+                allowWholeDepartment
+                values={form.exclusions}
+                onChange={(exclusions) => setForm({ ...form, exclusions })}
+              />
+            </div>
+          )}
         </div>
         {intento && errores.form && <small className='text-danger d-block mt-2'>{errores.form}</small>}
       </LogisticsSection>
 
-      <LogisticsSection
-        id={GROUPS_SECTION}
-        title='Grupos de destinos'
-        description='Utiliza grupos reutilizables para configurar tarifas y tiempos sin repetir ciudades.'
-        action={
-          <button
-            type='button'
-            className='btn btn-outline-secondary btn-sm btn-with-icon'
-            onClick={crearGrupo}
-          >
-            <Plus size={15} /> Crear grupo
-          </button>
-        }
-      >
-        <DestinationGroupsEditor
-          groups={form.groups}
-          errors={intento ? errores.groups : {}}
-          onChange={cambiarGrupos}
-        />
-        <div className='alert alert-info mt-3 mb-0'>
-          Los grupos son configuraciones logísticas de tu empresa, no una clasificación oficial.
-        </div>
-      </LogisticsSection>
+      <DestinationGroupsModal
+        isOpen={gruposAbiertos}
+        groups={form.groups}
+        errors={intento ? errores.groups : {}}
+        onChange={cambiarGrupos}
+        onCreateGroup={crearGrupo}
+        onClose={() => setGruposAbiertos(false)}
+      />
     </LogisticsBlockFrame>
   );
 };

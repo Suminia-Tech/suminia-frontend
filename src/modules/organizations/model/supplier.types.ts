@@ -35,6 +35,7 @@ export interface UpdateSupplierRequest {
   earlyPaymentDiscounts?: EarlyPaymentDiscount[];
   supplierCreditLimit?: number | null;
   paymentTermDays?: number | null;
+  paymentNotes?: string | null;
   /* Los cinco de la cuenta viajan juntos: el backend rechaza media cuenta.
      Nulos en los cinco la quitan. */
   bankName?: string | null;

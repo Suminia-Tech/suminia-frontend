@@ -29,11 +29,10 @@ export interface GroupMember {
 export interface DestinationGroup {
   id: string;
   name: string;
-  /** De Suminia: Ciudades principales, secundarias y terciarias. El
-      proveedor les agrega o quita destinos, pero no los renombra ni los
-      elimina. */
+  /** De Suminia: Departamentos. El proveedor le agrega o quita destinos,
+      pero no lo renombra ni lo elimina. */
   isDefault: boolean;
-  /** PRIMARY, SECONDARY, TERTIARY u OTHER ("Otros municipios"). */
+  /** DEPARTMENTS en el de Suminia; nulo en los del proveedor. */
   defaultKey: string | null;
   members: GroupMember[];
 }
@@ -54,6 +53,15 @@ export interface DeliveryRule extends Scope {
   daysMax: number;
 }
 
+/* El horario de un dia de operacion que no sigue el general. */
+export interface DayHours {
+  /** 0 domingo ... 6 sabado. */
+  day: number;
+  openingTime: string;
+  closingTime: string;
+  cutoffTime: string;
+}
+
 export interface Schedule {
   /** 0 domingo ... 6 sabado. */
   operatingDays: number[];
@@ -63,6 +71,11 @@ export interface Schedule {
   cutoffTime: string | null;
   timezone: string;
   dispatchOnHolidays: boolean;
+  /** Los dias con horario propio; el resto sigue el general. */
+  dayHours: DayHours[];
+  /** Si entrega los mismos dias en que procesa; si no, deliveryDays. */
+  deliversOnOperatingDays: boolean;
+  deliveryDays: number[];
   sameDayDelivery: boolean;
   sameDayCutoff: string | null;
   sameDayAreas: Scope[];
@@ -125,6 +138,9 @@ export interface SaveScheduleRequest {
   closingTime: string;
   cutoffTime: string;
   dispatchOnHolidays: boolean;
+  dayHours: DayHours[];
+  deliversOnOperatingDays: boolean;
+  deliveryDays: number[];
   sameDayDelivery: boolean;
   sameDayCutoff: string | null;
   sameDayAreas: Scope[];

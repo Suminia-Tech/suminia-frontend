@@ -21,27 +21,22 @@ import {
   describeDays,
   ratesErrors,
   scheduleErrors,
-  toCoverageForm,
   toCoverageRequest,
-  toDeliveryTimesForm,
   toDeliveryTimesRequest,
-  toRatesForm,
   toRatesRequest,
-  toScheduleForm,
   toScheduleRequest,
 } from '../../../lib/logistics';
 import type {
-  Logistics,
   LogisticsBlock,
   LogisticsSimulation,
   SimulateLogisticsRequest,
 } from '../../../model/logistics.types';
 import { useLogisticsDrafts, type LogisticsDrafts } from './LogisticsDraftsProvider';
 
-/* "Comprobar configuracion": un pedido de prueba con lo que se esta
+/* El simulador logistico: una orden de compra de prueba con lo que se esta
    editando, debajo de cada pantalla. Calcula solo al cambiar un dato o un
    borrador, y no publica nada. Al pie, guardar todos los borradores de una
-   vez y descargar la configuracion. */
+   vez. */
 
 const nombreDe = (block: LogisticsBlock) => LOGISTICS_BLOCKS.find((b) => b.id === block)!.title;
 
@@ -105,7 +100,7 @@ const SimulationResult = ({
   return (
     <div className='logistics-summary' role='status'>
       <div className='logistics-summary-box'>
-        <small className='font-light'>Costo a Suminia</small>
+        <small className='font-light'>Costo de envío</small>
         <strong>{gratis ? 'Gratuito' : formatPesos(result.shippingCost ?? 0)}</strong>
         <small className='font-light'>
           {result.shipping === 'FREE_FROM_AMOUNT'
@@ -116,12 +111,12 @@ const SimulationResult = ({
         </small>
       </div>
       <div className='logistics-summary-box'>
-        <small className='font-light'>Tiempo de entrega</small>
+        <small className='font-light'>Tiempo estimado de entrega</small>
         <strong>{e ? (e.sameDay ? 'Mismo día' : describeDays(e.daysMin, e.daysMax)) : '—'}</strong>
         {e && (
           <small className='font-light'>
             {e.sameDay
-              ? 'Dentro de horario de recepción'
+              ? 'Dentro del horario de recepción.'
               : e.processingDate === receivedDate
                 ? 'Procesamiento durante el día operativo.'
                 : 'Procesamiento en el próximo día operativo.'}{' '}
@@ -137,14 +132,12 @@ const SimulationResult = ({
 
 interface LogisticsSimulatorProps {
   organizationId: string;
-  logistics: Logistics | null;
   canEdit: boolean;
   hasWarehouses: boolean;
 }
 
 export const LogisticsSimulator = ({
   organizationId,
-  logistics,
   canEdit,
   hasWarehouses,
 }: LogisticsSimulatorProps) => {
@@ -211,37 +204,14 @@ export const LogisticsSimulator = ({
     }
   };
 
-  /* La configuracion vigente —con los borradores— en un archivo. */
-  const exportar = () => {
-    const vigente = {
-      coverage: drafts.coverage ? toCoverageRequest(drafts.coverage) : toCoverageRequest(toCoverageForm(logistics)),
-      rates: drafts.rates ? toRatesRequest(drafts.rates) : toRatesRequest(toRatesForm(logistics)),
-      deliveryTimes: drafts.deliveryTimes
-        ? toDeliveryTimesRequest(drafts.deliveryTimes)
-        : toDeliveryTimesRequest(toDeliveryTimesForm(logistics)),
-      schedule: drafts.schedule
-        ? toScheduleRequest(drafts.schedule)
-        : toScheduleRequest(toScheduleForm(logistics)),
-    };
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(vigente, null, 2)], { type: 'application/json' }),
-    );
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'condiciones_logisticas.json';
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   const set = (patch: Partial<typeof simulation>) => setSimulation({ ...simulation, ...patch });
   const linea =
     estado ?? (pendientes.length ? `Cambios sin guardar en: ${pendientes.map(nombreDe).join(', ')}.` : null);
 
   return (
     <Panel
-      title='Comprobar configuración'
-      description='Simula un pedido antes de guardar.'
-      aside={<span className='document-state is-success'>Vista interna</span>}
+      title='Simulador logístico'
+      description='Simula una orden de compra para verificar la cobertura, el costo de envío y la fecha estimada de entrega.'
     >
       <div className='form-grid'>
         <div>
@@ -256,7 +226,7 @@ export const LogisticsSimulator = ({
         </div>
         <div>
           <label className='form-label' htmlFor='sim-ciudad'>
-            Ciudad de entrega
+            Municipio de entrega
           </label>
           <CitySelect
             id='sim-ciudad'
@@ -267,7 +237,7 @@ export const LogisticsSimulator = ({
         </div>
         <div>
           <label className='form-label' htmlFor='sim-subtotal'>
-            Subtotal a proveedor (COP, sin IVA)
+            Subtotal de la orden de compra (sin IVA)
           </label>
           <MoneyInput
             id='sim-subtotal'
@@ -277,7 +247,7 @@ export const LogisticsSimulator = ({
         </div>
         <div>
           <label className='form-label' htmlFor='sim-fecha'>
-            Fecha y hora de recepción (local Colombia)
+            Fecha y hora de recepción de la orden de compra
           </label>
           <input
             id='sim-fecha'
@@ -290,7 +260,7 @@ export const LogisticsSimulator = ({
       </div>
 
       {!peticion ? (
-        <p className='font-light mt-3 mb-0'>Elige la ciudad de entrega y el subtotal del pedido.</p>
+        <p className='font-light mt-3 mb-0'>Elige el municipio de entrega e ingresa el subtotal de la orden de compra.</p>
       ) : error ? (
         <p className='text-danger mt-3 mb-0'>
           {extractErrorMessage(error, 'Revisa el subtotal o las reglas superpuestas.')}
@@ -306,9 +276,6 @@ export const LogisticsSimulator = ({
           {linea}
         </span>
         <div className='logistics-footer-actions'>
-          <button type='button' className='btn btn-outline-secondary' onClick={exportar}>
-            Exportar JSON
-          </button>
           {canEdit && (
             <button
               type='button'

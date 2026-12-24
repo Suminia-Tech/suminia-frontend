@@ -3,21 +3,19 @@
 import type { ReactNode } from 'react';
 
 import { citiesOf } from '@/shared/lib/colombia';
-import { formatPesos } from '@/shared/lib/shippingTerms';
 
 import {
   WEEKDAYS,
-  describeDays,
+  effectiveCoverage,
+  formatHour,
   groupSize,
+  hoursOfDay,
+  operatingDaysInOrder,
   memberLabel,
   scopeLabel,
 } from '../../../lib/logistics';
 import type {
   CoverageForm,
-  DaysValues,
-  DeliveryTimesForm,
-  RateValues,
-  RatesForm,
   ScheduleForm,
 } from '../../../lib/logistics';
 import type { DestinationGroup, Scope } from '../../../model/logistics.types';
@@ -48,28 +46,6 @@ const Etiquetas = ({ items, vacio }: { items: ReactNode[]; vacio: ReactNode }) =
     </ul>
   );
 
-/* Tarifas y tiempos especificos: el destino a la izquierda y la regla a la
-   derecha, un renglon por regla. */
-const Reglas = ({
-  items,
-  vacio,
-}: {
-  items: { scope: ReactNode; value: ReactNode }[];
-  vacio: ReactNode;
-}) =>
-  items.length === 0 ? (
-    <span className='font-light'>{vacio}</span>
-  ) : (
-    <ul className='logistics-recap-rules'>
-      {items.map((item, i) => (
-        <li key={i}>
-          <span>{item.scope}</span>
-          <span>{item.value}</span>
-        </li>
-      ))}
-    </ul>
-  );
-
 const destinos = (n: number) => `${n} ${n === 1 ? 'destino' : 'destinos'}`;
 
 /* "Ciudades principales · 6 destinos", "Antioquia (todo el departamento)". */
@@ -94,7 +70,7 @@ export const CoverageSummary = ({
   warehouses: SupplierWarehouse[];
 }) => {
   const bodega = warehouses.find((w) => w.id === form.originWarehouseId);
-  const grupos = form.groups.filter((g) => g.name.trim() && g.members.length > 0);
+  const efectiva = effectiveCoverage(form);
   return (
     <ul className='logistics-recap'>
       <Fila label='Ciudad de origen'>
@@ -120,92 +96,24 @@ export const CoverageSummary = ({
           vacio={<span className='font-light'>Ninguno</span>}
         />
       </Fila>
-      <Fila label='Grupos de destinos'>
-        <Etiquetas
-          items={grupos.map((g) => ambito({ department: null, city: null, groupId: g.id }, grupos))}
-          vacio={<span className='font-light'>Ninguno</span>}
-        />
+      {/* Los grupos no van aqui: ya aparecen como destinos cubiertos, y
+          repetirlos confundia. Lo que cierra el resumen es el total. */}
+      <Fila label='Cobertura efectiva'>
+        {efectiva === null ? (
+          SIN_DEFINIR
+        ) : (
+          <strong className='logistics-recap-total'>
+            {efectiva.toLocaleString('es-CO')} {efectiva === 1 ? 'municipio' : 'municipios'}
+          </strong>
+        )}
       </Fila>
     </ul>
   );
 };
 
-/* ===== Tarifas ===== */
-
-const monto = (s: string) => (s.trim() && Number(s) > 0 ? formatPesos(Number(s)) : null);
-
-/* "Gratuito desde $ 300.000 (sin IVA); por debajo, $ 15.000". */
-const describeRate = (r: RateValues): ReactNode => {
-  switch (r.shipping) {
-    case 'FREE':
-      return 'Siempre gratuito';
-    case 'PAID':
-      return monto(r.shippingCost) ? `Siempre con costo: ${monto(r.shippingCost)}` : SIN_DEFINIR;
-    case 'FREE_FROM_AMOUNT':
-      return monto(r.freeShippingFrom) && monto(r.shippingCost)
-        ? `Gratuito desde ${monto(r.freeShippingFrom)} (sin IVA); por debajo, ${monto(r.shippingCost)}`
-        : SIN_DEFINIR;
-    default:
-      return SIN_DEFINIR;
-  }
-};
-
-export const RatesSummary = ({
-  form,
-  groups,
-}: {
-  form: RatesForm;
-  groups: DestinationGroup[];
-}) => (
-  <ul className='logistics-recap'>
-    <Fila label='Tarifa general'>{describeRate(form.general)}</Fila>
-    <Fila label='Tarifas específicas'>
-      <Reglas
-        items={form.rules.map((r) => ({ scope: ambito(r.scope, groups), value: describeRate(r) }))}
-        vacio='Ninguna. A todos los destinos cubiertos se aplica la tarifa general.'
-      />
-    </Fila>
-  </ul>
-);
-
-/* ===== Tiempos ===== */
-
-const describeTime = (d: DaysValues): ReactNode => {
-  if (d.kind === 'SAME_DAY') return describeDays(0, 0);
-  if (d.kind === 'NEXT_DAY') return describeDays(1, 1);
-  if (d.kind === 'RANGE' && Number(d.daysMin) >= 1 && Number(d.daysMax) >= Number(d.daysMin)) {
-    return describeDays(Number(d.daysMin), Number(d.daysMax));
-  }
-  return SIN_DEFINIR;
-};
-
-export const DeliveryTimesSummary = ({
-  form,
-  groups,
-}: {
-  form: DeliveryTimesForm;
-  groups: DestinationGroup[];
-}) => (
-  <ul className='logistics-recap'>
-    <Fila label='Tiempo general'>{describeTime(form.general)}</Fila>
-    <Fila label='Tiempos específicos'>
-      <Reglas
-        items={form.rules.map((r) => ({ scope: ambito(r.scope, groups), value: describeTime(r) }))}
-        vacio='Ninguno. A todos los destinos cubiertos se aplica el tiempo general.'
-      />
-    </Fila>
-  </ul>
-);
-
 /* ===== Horarios ===== */
 
-/* "08:30" -> "8:30 a. m.". */
-const hora = (hhmm: string): ReactNode => {
-  if (!/^\d{2}:\d{2}$/.test(hhmm)) return SIN_DEFINIR;
-  const [h, m] = hhmm.split(':').map(Number);
-  const sufijo = h < 12 ? 'a. m.' : 'p. m.';
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${sufijo}`;
-};
+const hora = (hhmm: string): ReactNode => formatHour(hhmm) || SIN_DEFINIR;
 
 /* Lunes a viernes si son seguidos; si no, la lista de dias. */
 const dias = (seleccion: number[]): ReactNode => {
@@ -238,8 +146,33 @@ export const ScheduleSummary = ({
       )}
     </Fila>
     <Fila label='Hora límite para procesar pedidos'>{hora(form.cutoffTime)}</Fila>
+    {form.differentHours && (
+      <Fila label='Horarios por día'>
+        <ul className='logistics-recap-days'>
+          {operatingDaysInOrder(form)
+            .map((d) => ({ d, h: hoursOfDay(form, d.value) }))
+            .filter(
+              ({ h }) =>
+                h.openingTime !== form.openingTime ||
+                h.closingTime !== form.closingTime ||
+                h.cutoffTime !== form.cutoffTime,
+            )
+            .map(({ d, h }) => (
+              <li key={d.value}>
+                <span className='text-capitalize'>{d.long}</span>: {hora(h.openingTime)} a{' '}
+                {hora(h.closingTime)}, límite {hora(h.cutoffTime)}
+              </li>
+            ))}
+        </ul>
+      </Fila>
+    )}
     <Fila label='Días festivos'>
-      {form.dispatchOnHolidays ? 'Opera en días festivos' : 'No opera en días festivos'}
+      {form.dispatchOnHolidays
+        ? 'Procesa órdenes de compra en días festivos'
+        : 'No procesa órdenes de compra en días festivos'}
+    </Fila>
+    <Fila label='Días de entrega'>
+      {form.deliversOnOperatingDays ? 'Los mismos días de operación' : dias(form.deliveryDays)}
     </Fila>
     <Fila label='Entregas el mismo día'>
       {form.sameDayDelivery ? (

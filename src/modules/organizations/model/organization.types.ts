@@ -245,6 +245,9 @@ export interface Organization {
   supplierCreditLimit?: number | null;
   /* El plazo neto en dias: cero es de contado, null no lo ha dicho. */
   paymentTermDays?: number | null;
+  /* Acuerdos de pago en texto libre: lo que el plazo y el pronto pago no
+     alcanzan a decir. Null si no hay. */
+  paymentNotes?: string | null;
   /* A donde Suminia le consigna al proveedor. Null mientras no la registre; en
      un comprador siempre, porque a el no se le paga. */
   bankName: string | null;

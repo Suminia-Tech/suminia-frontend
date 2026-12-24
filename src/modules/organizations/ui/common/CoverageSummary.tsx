@@ -60,7 +60,11 @@ export const CoverageSummary = ({ organization }: { organization: Organization }
       {l.exclusions.length > 0 && (
         <li>
           <span className='font-light'>Destinos excluidos</span>
-          <span>{listaEnPalabras(l.exclusions.map((p) => p.city))}</span>
+          <span>
+            {listaEnPalabras(
+              l.exclusions.map((p) => p.city || `${p.department} (todo el departamento)`),
+            )}
+          </span>
         </li>
       )}
       <li>

@@ -6,21 +6,55 @@ import { Plus } from 'react-feather';
 import { toast } from 'react-toastify';
 
 import { extractErrorMessage } from '@/shared/lib/apiError';
+import { formatPesos } from '@/shared/lib/shippingTerms';
 
 import { useSaveShippingRatesMutation } from '../../../api/logisticsApi';
 import { useLogisticsForm, useSupplierLogistics } from '../../../hooks/useLogisticsForm';
 import {
   LOGISTICS_PATH,
+  RATE_OPTIONS,
   emptyRateRule,
   ratesErrors,
   toRatesForm,
   toRatesRequest,
+  type RateRuleValues,
 } from '../../../lib/logistics';
-import { RatesSummary } from './LogisticsSummary';
 import LogisticsBlockFrame, { LogisticsSection } from './LogisticsBlockFrame';
 import { useLogisticsDrafts } from './LogisticsDraftsProvider';
 import { RateFields } from './RuleFields';
-import RuleList from './RuleList';
+import RuleModal from './RuleModal';
+import RuleTable, { type RuleColumn } from './RuleTable';
+
+const pesos = (s: string) => (s.trim() && Number(s) >= 0 ? formatPesos(Number(s)) : '—');
+
+const COLUMNAS: RuleColumn<RateRuleValues>[] = [
+  {
+    header: 'Modalidad',
+    render: (r) =>
+      r.shipping === 'FREE' ? (
+        <span className='status-pill status-success'>Envío gratuito</span>
+      ) : (
+        <span className='font-light'>
+          {RATE_OPTIONS.find((o) => o.value === r.shipping)?.label ?? '—'}
+        </span>
+      ),
+  },
+  {
+    header: 'Envío gratuito desde',
+    className: 'num',
+    render: (r) =>
+      r.shipping === 'FREE_FROM_AMOUNT' ? (
+        pesos(r.freeShippingFrom)
+      ) : (
+        <span className='font-light'>No aplica</span>
+      ),
+  },
+  {
+    header: 'Tarifa de envío',
+    className: 'num',
+    render: (r) => <strong>{r.shipping === 'FREE' ? formatPesos(0) : pesos(r.shippingCost)}</strong>,
+  },
+];
 
 export const ShippingRatesScreen = () => {
   const router = useRouter();
@@ -36,6 +70,27 @@ export const ShippingRatesScreen = () => {
   const grupos = drafts.coverage?.groups ?? logistics?.groups ?? [];
   const errores = ratesErrors(form, grupos);
   const hayErrores = Boolean(errores.general) || Object.keys(errores.rules).length > 0;
+
+  /* La regla que se agrega o edita en el modal; nueva si su key no esta en
+     la lista. El error se muestra despues del primer intento de aceptar. */
+  const [borrador, setBorrador] = useState<RateRuleValues | null>(null);
+  const [intentoModal, setIntentoModal] = useState(false);
+  const esNueva = borrador !== null && !form.rules.some((r) => r.key === borrador.key);
+  const conBorrador = (b: RateRuleValues) =>
+    esNueva ? [...form.rules, b] : form.rules.map((r) => (r.key === b.key ? b : r));
+  const errorModal = borrador
+    ? (ratesErrors({ ...form, rules: conBorrador(borrador) }, grupos).rules[borrador.key] ?? null)
+    : null;
+  const abrir = (regla: RateRuleValues) => {
+    setIntentoModal(false);
+    setBorrador(regla);
+  };
+  const aceptar = () => {
+    setIntentoModal(true);
+    if (!borrador || errorModal) return;
+    setForm({ ...form, rules: conBorrador(borrador) });
+    setBorrador(null);
+  };
 
   const guardar = async () => {
     setIntento(true);
@@ -66,12 +121,9 @@ export const ShippingRatesScreen = () => {
       saveError={saveError}
       saveLabel='Guardar tarifas'
       onSubmit={guardar}
-      summary={<RatesSummary form={form} groups={grupos} />}
     >
       <div className='alert alert-info'>
-        Define tarifas fijas por destino. Para los envíos estándar no se calculará el costo según
-        el peso o las dimensiones. El monto mínimo se calcula sobre los productos de la orden de
-        compra al proveedor, sin IVA.
+        Las tarifas son fijas por destino y no dependen del peso ni de las dimensiones del envío.
       </div>
 
       <LogisticsSection
@@ -99,25 +151,39 @@ export const ShippingRatesScreen = () => {
           <button
             type='button'
             className='btn btn-outline-secondary btn-sm btn-with-icon'
-            onClick={() => setForm({ ...form, rules: [...form.rules, emptyRateRule()] })}
+            onClick={() => abrir(emptyRateRule())}
           >
             <Plus size={15} /> Agregar tarifa
           </button>
         }
       >
-        <RuleList
-          idPrefix='tarifa'
+        <RuleTable
           rules={form.rules}
           groups={grupos}
+          columns={COLUMNAS}
           errors={intento ? errores.rules : {}}
+          editLabel='Editar tarifa'
           removeLabel='Eliminar tarifa'
           emptyText='No hay tarifas específicas.'
-          onChange={(rules) => setForm({ ...form, rules })}
-          renderFields={(rule, update) => (
-            <RateFields id={`tarifa-${rule.key}`} value={rule} onChange={(values) => update(values)} />
-          )}
+          footer='Los demás destinos cubiertos utilizan la tarifa general.'
+          onEdit={abrir}
+          onRemove={(key) => setForm({ ...form, rules: form.rules.filter((r) => r.key !== key) })}
         />
       </LogisticsSection>
+
+      <RuleModal
+        idPrefix='tarifa-modal'
+        title={esNueva ? 'Agregar tarifa' : 'Editar tarifa'}
+        rule={borrador}
+        groups={grupos}
+        error={intentoModal ? errorModal : null}
+        onChange={setBorrador}
+        onAccept={aceptar}
+        onClose={() => setBorrador(null)}
+        renderFields={(rule, update) => (
+          <RateFields id='tarifa-modal' value={rule} onChange={(values) => update(values)} />
+        )}
+      />
     </LogisticsBlockFrame>
   );
 };

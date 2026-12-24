@@ -2,6 +2,7 @@ import { COLOMBIA } from '@/shared/lib/colombia';
 
 import type {
   CoverageKind,
+  DayHours,
   DaysBody,
   DestinationGroup,
   GroupMember,
@@ -52,8 +53,9 @@ export const LOGISTICS_BLOCKS: {
   {
     id: 'schedule',
     segment: 'schedule',
-    title: 'Horarios y días de distribución',
-    description: 'Define los días de operación y los horarios límite para entregas.',
+    title: 'Días y horarios de operación',
+    description:
+      'Define tus días operativos, horarios de procesamiento de pedidos y condiciones de entrega.',
   },
 ];
 
@@ -92,6 +94,15 @@ export const scopeLabel = (scope: Scope, groups: DestinationGroup[]): string => 
   return scope.city === scope.department ? scope.city : `${scope.city}, ${scope.department}`;
 };
 
+/* "08:30" -> "8:30 a. m."; el mediodia, "12:00 m.", como se escribe en
+   Colombia. Cadena vacia si la hora no es valida. */
+export const formatHour = (hhmm: string): string => {
+  if (!/^\d{2}:\d{2}$/.test(hhmm)) return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  const sufijo = h === 12 && m === 0 ? 'm.' : h < 12 ? 'a. m.' : 'p. m.';
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${sufijo}`;
+};
+
 /* Cuantos municipios abarca un grupo: un departamento cuenta los suyos. */
 export const groupSize = (
   group: DestinationGroup,
@@ -111,49 +122,6 @@ export const memberLabel = (member: { department: string; city: string | null })
 
 export const newGroupId = () => crypto.randomUUID();
 
-/* ===== Otros municipios =====
-
-   El cuarto grupo de Suminia: todo municipio que no esta en principales,
-   secundarias ni terciarias. Nunca repite un destino de esos tres: lo que
-   entra a uno de ellos sale de Otros, y lo que sale vuelve a Otros. Lo que el
-   proveedor quito de Otros a proposito no vuelve. El backend aplica la misma
-   regla al guardar. */
-
-export const OTHER_GROUP_KEY = 'OTHER';
-
-export const isOtherGroup = (g: DestinationGroup) => g.defaultKey === OTHER_GROUP_KEY;
-
-const claveDestino = (m: { department: string; city: string | null }) =>
-  `${m.department}|${m.city ?? ''}`;
-
-/* Los municipios que no estan en los otros tres grupos de Suminia. */
-export const freeMunicipalities = (groups: DestinationGroup[]): GroupMember[] => {
-  const fijos = groups.filter((g) => g.isDefault && !isOtherGroup(g)).flatMap((g) => g.members);
-  const departamentos = new Set(fijos.filter((m) => !m.city).map((m) => m.department));
-  const municipios = new Set(fijos.filter((m) => m.city).map(claveDestino));
-  return COLOMBIA.flatMap((d) =>
-    departamentos.has(d.department)
-      ? []
-      : d.cities
-          .filter((city) => !municipios.has(`${d.department}|${city}`))
-          .map((city) => ({ department: d.department, city })),
-  );
-};
-
-export const syncOtherGroup = (
-  antes: DestinationGroup[],
-  ahora: DestinationGroup[],
-): DestinationGroup[] => {
-  const otros = ahora.find(isOtherGroup);
-  if (!otros) return ahora;
-  const libresAntes = new Set(freeMunicipalities(antes).map(claveDestino));
-  const enOtros = new Set(otros.members.map(claveDestino));
-  const members = freeMunicipalities(ahora).filter(
-    (m) => enOtros.has(claveDestino(m)) || !libresAntes.has(claveDestino(m)),
-  );
-  return ahora.map((g) => (g.id === otros.id ? { ...g, members } : g));
-};
-
 /* ===== Cobertura ===== */
 
 export interface CoverageForm {
@@ -168,8 +136,7 @@ export interface CoverageForm {
 export const toCoverageForm = (l: Logistics | null | undefined): CoverageForm => ({
   originWarehouseId: l?.originWarehouseId ?? '',
   coverageKind: l?.coverageKind ?? '',
-  /* Sin destinos guardados, la cobertura arranca con los tres grupos de
-     Suminia. */
+  /* Sin destinos guardados, la cobertura arranca con el grupo de Suminia. */
   areas: l?.coverageAreas.length
     ? l.coverageAreas
     : (l?.groups ?? [])
@@ -186,6 +153,41 @@ export const toCoverageRequest = (f: CoverageForm): SaveCoverageRequest => ({
   exclusions: f.exclusions,
   groups: f.groups.map((g) => ({ id: g.id, name: g.name.trim(), members: g.members })),
 });
+
+/* Cuantos municipios recibe de verdad: los cubiertos menos los excluidos. Un
+   departamento —como destino, como miembro de un grupo o como exclusion—
+   cuenta todos los suyos. Nulo mientras no se ha elegido el tipo de
+   cobertura. */
+export const effectiveCoverage = (f: CoverageForm): number | null => {
+  if (!f.coverageKind) return null;
+  const clave = (department: string, city: string) => `${department}|${city}`;
+  const cubiertos = new Set<string>();
+  const sumar = (department: string, city: string | null) => {
+    const municipios = city
+      ? [city]
+      : (COLOMBIA.find((d) => d.department === department)?.cities ?? []);
+    for (const municipio of municipios) cubiertos.add(clave(department, municipio));
+  };
+
+  if (f.coverageKind === 'NATIONAL') {
+    for (const d of COLOMBIA) for (const c of d.cities) cubiertos.add(clave(d.department, c));
+  } else {
+    for (const area of f.areas) {
+      if (area.groupId) {
+        const grupo = f.groups.find((g) => g.id === area.groupId);
+        for (const m of grupo?.members ?? []) sumar(m.department, m.city);
+      } else if (area.department) {
+        sumar(area.department, area.city);
+      }
+    }
+  }
+
+  for (const excluido of f.exclusions) {
+    if (excluido.city) cubiertos.delete(clave(excluido.department, excluido.city));
+    else for (const key of [...cubiertos]) if (key.startsWith(`${excluido.department}|`)) cubiertos.delete(key);
+  }
+  return cubiertos.size;
+};
 
 export interface CoverageErrors {
   origin: string | null;
@@ -238,9 +240,9 @@ export interface RatesForm {
 
 /* Una tarifa nueva arranca como la del prototipo: siempre gratuita. */
 export const RATE_OPTIONS: { value: ZoneShipping; label: string }[] = [
-  { value: 'FREE', label: 'Siempre gratuito' },
-  { value: 'PAID', label: 'Siempre con costo' },
-  { value: 'FREE_FROM_AMOUNT', label: 'Gratuito a partir de un monto mínimo' },
+  { value: 'FREE', label: 'Envío gratuito' },
+  { value: 'FREE_FROM_AMOUNT', label: 'Envío gratuito desde un monto mínimo' },
+  { value: 'PAID', label: 'Envío con tarifa fija' },
 ];
 
 const texto = (n: number | null | undefined) => (n == null ? '' : String(Math.round(n)));
@@ -451,10 +453,29 @@ export interface ScheduleForm {
   closingTime: string;
   cutoffTime: string;
   dispatchOnHolidays: boolean;
+  /** "Configurar horarios diferentes según el día". */
+  differentHours: boolean;
+  /** Los horarios editados por dia; un dia sin entrada sigue el general. */
+  dayHours: DayHours[];
+  deliversOnOperatingDays: boolean;
+  deliveryDays: number[];
   sameDayDelivery: boolean;
   sameDayCutoff: string;
   sameDayAreas: Scope[];
 }
+
+/* El horario de ese dia: el suyo o, si no lo tiene, el general. */
+export const hoursOfDay = (f: ScheduleForm, day: number): DayHours =>
+  f.dayHours.find((h) => h.day === day) ?? {
+    day,
+    openingTime: f.openingTime,
+    closingTime: f.closingTime,
+    cutoffTime: f.cutoffTime,
+  };
+
+/* Los dias de operacion en el orden de la semana, de lunes a domingo. */
+export const operatingDaysInOrder = (f: ScheduleForm) =>
+  WEEKDAYS.filter((d) => f.operatingDays.includes(d.value));
 
 export const toScheduleForm = (l: Logistics | null | undefined): ScheduleForm => {
   const s = l?.schedule;
@@ -464,6 +485,10 @@ export const toScheduleForm = (l: Logistics | null | undefined): ScheduleForm =>
     closingTime: s?.closingTime ?? '',
     cutoffTime: s?.cutoffTime ?? '',
     dispatchOnHolidays: s?.dispatchOnHolidays ?? false,
+    differentHours: (s?.dayHours ?? []).length > 0,
+    dayHours: s?.dayHours ?? [],
+    deliversOnOperatingDays: s?.deliversOnOperatingDays ?? true,
+    deliveryDays: s?.deliveryDays ?? [],
     sameDayDelivery: s?.sameDayDelivery ?? false,
     sameDayCutoff: s?.sameDayCutoff ?? '',
     sameDayAreas: s?.sameDayAreas ?? [],
@@ -476,6 +501,12 @@ export const toScheduleRequest = (f: ScheduleForm): SaveScheduleRequest => ({
   closingTime: f.closingTime,
   cutoffTime: f.cutoffTime,
   dispatchOnHolidays: f.dispatchOnHolidays,
+  /* El backend descarta los dias iguales al general. */
+  dayHours: f.differentHours
+    ? f.operatingDays.map((day) => hoursOfDay(f, day))
+    : [],
+  deliversOnOperatingDays: f.deliversOnOperatingDays,
+  deliveryDays: f.deliversOnOperatingDays ? [] : [...f.deliveryDays].sort((a, b) => a - b),
   sameDayDelivery: f.sameDayDelivery,
   sameDayCutoff: f.sameDayDelivery ? f.sameDayCutoff || null : null,
   sameDayAreas: f.sameDayDelivery ? f.sameDayAreas : [],
@@ -486,6 +517,8 @@ export type ScheduleField =
   | 'openingTime'
   | 'closingTime'
   | 'cutoffTime'
+  | 'dayHours'
+  | 'deliveryDays'
   | 'sameDayAreas'
   | 'sameDayCutoff';
 
@@ -505,12 +538,28 @@ export const scheduleErrors = (f: ScheduleForm): Partial<Record<ScheduleField, s
   ) {
     e.cutoffTime = 'La hora límite debe estar dentro del horario de operación.';
   }
+  if (f.differentHours) {
+    for (const d of operatingDaysInOrder(f)) {
+      const h = hoursOfDay(f, d.value);
+      if (!h.openingTime || !h.closingTime || !h.cutoffTime) {
+        e.dayHours = `Completa el horario del ${d.long}.`;
+      } else if (h.closingTime <= h.openingTime) {
+        e.dayHours = `El ${d.long}, la hora de cierre debe ser posterior a la de inicio.`;
+      } else if (h.cutoffTime < h.openingTime || h.cutoffTime > h.closingTime) {
+        e.dayHours = `El ${d.long}, la hora límite debe estar dentro del horario de operación.`;
+      }
+      if (e.dayHours) break;
+    }
+  }
+  if (!f.deliversOnOperatingDays && f.deliveryDays.length === 0) {
+    e.deliveryDays = 'Selecciona por lo menos un día de entrega.';
+  }
   if (f.sameDayDelivery) {
     if (f.sameDayAreas.length === 0) {
-      e.sameDayAreas = 'Selecciona las ciudades o grupos con entrega el mismo día.';
+      e.sameDayAreas = 'Selecciona los destinos con entrega el mismo día.';
     }
     if (!f.sameDayCutoff) {
-      e.sameDayCutoff = 'Indica hasta qué hora recibes pedidos para entrega el mismo día.';
+      e.sameDayCutoff = 'Selecciona la hora límite para entregas el mismo día.';
     } else if (
       (f.openingTime && f.sameDayCutoff < f.openingTime) ||
       (f.cutoffTime && f.sameDayCutoff > f.cutoffTime)

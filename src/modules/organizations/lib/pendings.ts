@@ -165,7 +165,7 @@ export const supplierPendings = (supplier: Organization): Pending[] => {
       texto: 'Falta indicar si vendes de contado o a crédito.',
       enlace: 'Indicar la condición de pago',
       href: companyPath('supplier', 'condiciones'),
-      aviso: 'Falta indicar si vendes de contado o a crédito.',
+      aviso: 'Selecciona la modalidad de pago que ofrece tu empresa.',
     },
     /* Cobertura, tarifas, tiempos y horario: sin los cuatro no se puede
        calcular el envio de un pedido, su fecha de entrega ni saber si llega a

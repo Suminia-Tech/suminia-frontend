@@ -9,7 +9,8 @@ import type { Place } from '../../model/organization.types';
 
 /* Elegir municipios de la lista del DANE y verlos como etiquetas que se
    quitan de un clic, como las areas propias de los contactos. Hoy elige los
-   municipios excluidos de la cobertura. */
+   destinos excluidos de la cobertura, donde tambien se puede excluir un
+   departamento entero: sin municipio, es todo el departamento. */
 
 /* Las opciones de los desplegables, si no son todos los lugares del pais. */
 export interface PlaceOptions {
@@ -27,17 +28,35 @@ interface CityPickerProps {
   onChange: (values: Place[]) => void;
   /* Solo estos lugares, si no son todos los del pais. */
   options?: PlaceOptions;
+  /* Permite añadir el departamento sin elegir municipio. */
+  allowWholeDepartment?: boolean;
 }
 
-export const CityPicker = ({ id, label, help, values, onChange, options }: CityPickerProps) => {
+const etiqueta = (place: Place) => place.city || `${place.department} (todo el departamento)`;
+
+export const CityPicker = ({
+  id,
+  label,
+  help,
+  values,
+  onChange,
+  options,
+  allowWholeDepartment = false,
+}: CityPickerProps) => {
   const [departamento, setDepartamento] = useState('');
   const [ciudad, setCiudad] = useState('');
   const nuevo = { department: departamento, city: ciudad };
-  const repetido = values.some((value) => mismoLugar(value, nuevo));
+  /* Repetido, o ya cubierto porque su departamento entero esta en la lista. */
+  const repetido = values.some(
+    (value) => mismoLugar(value, nuevo) || (!value.city && value.department === departamento),
+  );
+  const completo = Boolean(departamento && (ciudad || allowWholeDepartment));
 
   const anadir = () => {
-    if (!departamento || !ciudad || repetido) return;
-    onChange([...values, nuevo]);
+    if (!completo || repetido) return;
+    /* El departamento entero reemplaza a sus municipios ya elegidos. */
+    const resto = ciudad ? values : values.filter((value) => value.department !== departamento);
+    onChange([...resto, nuevo]);
     setCiudad('');
   };
 
@@ -52,11 +71,11 @@ export const CityPicker = ({ id, label, help, values, onChange, options }: CityP
               type='button'
               key={`${value.department}|${value.city}`}
               className='filter-chip'
-              aria-label={`Quitar ${value.city}`}
-              title={`${value.city}, ${value.department}. Quitar`}
+              aria-label={`Quitar ${etiqueta(value)}`}
+              title={`${value.city ? `${value.city}, ` : ''}${value.department}. Quitar`}
               onClick={() => onChange(values.filter((item) => !mismoLugar(item, value)))}
             >
-              <span>{value.city}</span>
+              <span>{etiqueta(value)}</span>
               <X size={13} />
             </button>
           ))}
@@ -76,7 +95,7 @@ export const CityPicker = ({ id, label, help, values, onChange, options }: CityP
         />
         <CitySelect
           aria-label={`${label}: municipio`}
-          placeholder='Selecciona un municipio'
+          placeholder={allowWholeDepartment ? 'Todo el departamento' : 'Selecciona un municipio'}
           department={departamento}
           options={options && departamento ? options.cities(departamento) : undefined}
           value={ciudad}
@@ -85,7 +104,7 @@ export const CityPicker = ({ id, label, help, values, onChange, options }: CityP
         <button
           type='button'
           className='btn btn-outline-secondary btn-sm btn-with-icon'
-          disabled={!departamento || !ciudad || repetido}
+          disabled={!completo || repetido}
           onClick={anadir}
         >
           <Plus size={15} /> Añadir

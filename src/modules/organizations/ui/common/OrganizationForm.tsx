@@ -111,6 +111,8 @@ export interface OrganizationFormValues {
      definir" y nadie sabia que faltaba. */
   paymentCondition: '' | 'cash' | 'credit';
   paymentTermDays: string;
+  /* Acuerdos de pago que no caben en los campos anteriores. Opcional. */
+  paymentNotes: string;
 
   /* La cuenta a donde se le consigna. Tambien solo del proveedor. */
   bankName: string;
@@ -259,6 +261,7 @@ const toValues = (organization: Organization): OrganizationFormValues => ({
     organization.paymentTermDays == null || organization.paymentTermDays === 0
       ? ''
       : String(organization.paymentTermDays),
+  paymentNotes: organization.paymentNotes ?? '',
   /* Un perfil de antes de la relacion trae solo las dos listas sueltas: cada
      actividad arranca con todas las lineas, para que el proveedor las afine. */
   activityLines:
@@ -1021,6 +1024,11 @@ const OrganizationForm = ({
                     </div>
                   ))}
                 </div>
+                {values.minOrder === 'no' && (
+                  <small className='font-light'>
+                    Tu empresa podrá recibir órdenes de compra sin un monto mínimo establecido.
+                  </small>
+                )}
               </fieldset>
               {values.minOrder === 'yes' && (
                 <div>
@@ -1034,8 +1042,8 @@ const OrganizationForm = ({
                     onChange={(minOrderValue) => setValues((current) => ({ ...current, minOrderValue }))}
                   />
                   <small className='font-light'>
-                    Es distinto de la cantidad mínima de cada presentación, que se define en el
-                    producto.
+                    Este valor corresponde al subtotal de los productos, sin incluir IVA ni costos
+                    de envío.
                   </small>
                   {minOrderError && <small className='text-danger'>{minOrderError}</small>}
                 </div>
@@ -1049,7 +1057,7 @@ const OrganizationForm = ({
             description={
               pagoBloqueado
                 ? 'Condiciones registradas. Para modificarlas, solicita el cambio a Suminia.'
-                : 'El plazo con el que recibes el pago de cada orden de compra y los descuentos que ofreces por pagar antes. Una vez guardadas, solo Suminia puede modificarlas.'
+                : 'Define las modalidades, los plazos de pago y los descuentos financieros que ofrece tu empresa a Suminia. Cualquier modificación deberá ser acordada con Suminia.'
             }
             aside={
               pagoBloqueado && (
@@ -1184,7 +1192,7 @@ const OrganizationForm = ({
               )}
 
               <fieldset className='form-grid-full'>
-                <legend className='form-label'>¿Ofrece descuentos financieros por pronto pago?</legend>
+                <legend className='form-label'>¿Tu empresa ofrece descuentos por pronto pago?</legend>
                 <div className='yes-no'>
                   {(
                     [
@@ -1278,6 +1286,24 @@ const OrganizationForm = ({
                   {earlyPaymentError && <small className='text-danger'>{earlyPaymentError}</small>}
                 </div>
               )}
+              {/* Lo que no cabe en los campos: con que condiciones otorga el
+                  credito, cortes de facturacion, acuerdos particulares. */}
+              <div className='form-grid-full'>
+                <label className='form-label' htmlFor='empresa-notas-pago'>
+                  Información adicional (opcional)
+                </label>
+                <textarea
+                  id='empresa-notas-pago'
+                  className='form-control'
+                  rows={3}
+                  maxLength={1000}
+                  placeholder='Describe los acuerdos especiales de pago establecidos con Suminia, si aplica.'
+                  value={values.paymentNotes}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, paymentNotes: event.target.value }))
+                  }
+                />
+              </div>
             </div>
             )}
           </Panel>

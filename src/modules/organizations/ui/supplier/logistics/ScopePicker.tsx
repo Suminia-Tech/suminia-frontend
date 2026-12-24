@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Plus, X } from 'react-feather';
+import { ArrowDown, ArrowRight, Plus, Search, X } from 'react-feather';
 
-import { citiesOf } from '@/shared/lib/colombia';
-import { CitySelect, DepartmentSelect } from '@/shared/ui';
+import { COLOMBIA, citiesOf } from '@/shared/lib/colombia';
+import { CitySelect, DepartmentSelect, PageTabs } from '@/shared/ui';
 
 import {
   GENERAL_SCOPE,
@@ -263,6 +263,164 @@ export const ScopeListPicker = ({
         </button>
       </div>
       {repetido && <small className='font-light'>Ese destino ya está en la lista.</small>}
+      {error && <small className='text-danger d-block'>{error}</small>}
+    </div>
+  );
+};
+
+/* Destinos por pestañas: municipio, departamento o grupo, con el mismo
+   buscador de los grupos de destinos. Los grupos, que son pocos, se listan
+   todos sin necesidad de escribir. */
+
+const PESTANAS = [
+  { key: 'city', label: 'Municipios', placeholder: 'Busca un municipio, por ejemplo: Envigado' },
+  { key: 'department', label: 'Departamentos', placeholder: 'Busca un departamento, por ejemplo: Antioquia' },
+  { key: 'group', label: 'Grupos', placeholder: 'Busca un grupo' },
+] as const;
+
+type Pestana = (typeof PESTANAS)[number]['key'];
+
+const MAX_RESULTADOS = 12;
+
+const normalizar = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+const MUNICIPIOS = COLOMBIA.flatMap((d) =>
+  d.cities.map((city) => ({
+    scope: { department: d.department, city, groupId: null } as Scope,
+    clave: normalizar(city),
+  })),
+);
+
+const DEPARTAMENTOS = COLOMBIA.map((d) => ({
+  scope: { department: d.department, city: null, groupId: null } as Scope,
+  clave: normalizar(d.department),
+}));
+
+interface ScopeTabsPickerProps {
+  id: string;
+  label: string;
+  values: Scope[];
+  groups: DestinationGroup[];
+  onChange: (values: Scope[]) => void;
+  error?: string | null;
+}
+
+export const ScopeTabsPicker = ({
+  id,
+  label,
+  values,
+  groups,
+  onChange,
+  error,
+}: ScopeTabsPickerProps) => {
+  const [pestana, setPestana] = useState<Pestana>('city');
+  const [busqueda, setBusqueda] = useState('');
+  const texto = normalizar(busqueda.trim());
+  const actual = PESTANAS.find((p) => p.key === pestana)!;
+
+  const catalogo =
+    pestana === 'city'
+      ? MUNICIPIOS
+      : pestana === 'department'
+        ? DEPARTAMENTOS
+        : groups
+            .filter((g) => g.name.trim() && g.members.length > 0)
+            .map((g) => ({
+              scope: { department: null, city: null, groupId: g.id } as Scope,
+              clave: normalizar(g.name),
+            }));
+
+  const visibles = pestana === 'group' || texto.length >= 2;
+  const resultados = visibles
+    ? catalogo
+        .filter((c) => c.clave.includes(texto))
+        .sort((x, y) => Number(!x.clave.startsWith(texto)) - Number(!y.clave.startsWith(texto)))
+        .slice(0, MAX_RESULTADOS)
+        .map((c) => c.scope)
+    : [];
+
+  const elegido = (scope: Scope) => values.some((v) => sameScope(v, scope));
+
+  return (
+    <div className='place-picker scope-tabs-picker'>
+      <span className='form-label d-block'>{label}</span>
+      <PageTabs
+        label='Tipo de destino'
+        tabs={PESTANAS.map((p) => ({ key: p.key, label: p.label }))}
+        active={pestana}
+        onSelect={(key) => {
+          setPestana(key as Pestana);
+          setBusqueda('');
+        }}
+      />
+
+      <div className='catalog-search-field place-picker-search'>
+        <Search size={15} />
+        <input
+          id={id}
+          className='form-control'
+          type='search'
+          aria-label={actual.label}
+          placeholder={actual.placeholder}
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
+      </div>
+
+      {visibles && (
+        <ul className='destination-search-results'>
+          {resultados.length === 0 && (
+            <li className='font-light'>
+              {pestana === 'group' && !texto
+                ? 'Aún no tienes grupos de destinos.'
+                : 'Ningún destino coincide con la búsqueda.'}
+            </li>
+          )}
+          {resultados.map((scope) => (
+            <li key={`${scope.groupId}|${scope.department}|${scope.city}`}>
+              <span>
+                {pestana === 'department' ? scope.department : scopeLabel(scope, groups)}
+              </span>
+              {elegido(scope) ? (
+                <small className='font-light'>Agregado</small>
+              ) : (
+                <button
+                  type='button'
+                  className='btn btn-outline-secondary btn-sm btn-with-icon'
+                  onClick={() => onChange([...values, scope])}
+                >
+                  <Plus size={14} /> Agregar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {values.length > 0 && (
+        <div className='place-picker-list'>
+          {values.map((value) => {
+            const nombre = scopeLabel(value, groups);
+            return (
+              <button
+                type='button'
+                key={`${value.groupId}|${value.department}|${value.city}`}
+                className='btn btn-sm btn-with-icon logistics-chip'
+                aria-label={`Quitar ${nombre}`}
+                title={`${nombre}. Quitar`}
+                onClick={() => onChange(values.filter((v) => !sameScope(v, value)))}
+              >
+                {nombre}
+                <X size={14} />
+              </button>
+            );
+          })}
+        </div>
+      )}
       {error && <small className='text-danger d-block'>{error}</small>}
     </div>
   );

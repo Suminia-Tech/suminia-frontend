@@ -183,6 +183,7 @@ export const MyCompanyScreen = ({ kind, section }: MyCompanyScreenProps) => {
                     values.paymentCondition === 'credit' && values.supplierCreditLimit.trim()
                       ? Number(values.supplierCreditLimit)
                       : null,
+                  paymentNotes: values.paymentNotes.trim() || null,
                   ...(values.earlyPayment && {
                     offersEarlyPaymentDiscount: values.earlyPayment === 'yes',
                     earlyPaymentDiscounts:

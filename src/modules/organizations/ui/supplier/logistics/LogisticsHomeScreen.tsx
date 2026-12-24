@@ -74,7 +74,6 @@ export const LogisticsHomeScreen = () => {
           {organizationId && (
             <LogisticsSimulator
               organizationId={organizationId}
-              logistics={logistics}
               canEdit={canEdit}
               hasWarehouses={Boolean(organization?.warehouses?.length)}
             />
