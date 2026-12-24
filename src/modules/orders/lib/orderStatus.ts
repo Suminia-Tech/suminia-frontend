@@ -34,7 +34,9 @@ export const ORDER_STATUS_LABEL_SUPPLIER: Record<OrderStatus, string> = {
   SHIPPED: 'Despachada',
   DELIVERED: 'Entregada',
   CANCELLED: 'Cancelada',
-  REJECTED: 'Rechazada',
+  /* No es una devolucion del comprador —esa es una novedad—: es la orden que
+     el proveedor no pudo atender. */
+  REJECTED: 'No atendida',
   AWAITING_BUYER: 'Novedad reportada',
 };
 
@@ -77,7 +79,7 @@ export const ORDER_STATUS_HINT: Record<OrderStatus, string> = {
    confirma y despacha, y con Suminia al otro lado —nunca el comprador—. */
 export const ORDER_STATUS_HINT_SUPPLIER: Partial<Record<OrderStatus, string>> = {
   PLACED: 'Nueva orden de compra de Suminia. Confírmala o reporta una novedad.',
-  CONFIRMED: 'Confirmaste la orden. Prepárala y despáchala.',
+  CONFIRMED: 'Confirmaste la orden. Prepárala y despáchala con remisión; la factura va a nombre de Suminia.',
   DELIVERED: 'Entregada.',
   REJECTED: 'No pudiste atender esta orden.',
   AWAITING_BUYER: 'Enviaste tu disponibilidad. Esperando la respuesta de Suminia.',
@@ -99,10 +101,11 @@ export const ORDER_STATUS_CLASS: Record<OrderStatus, string> = {
 export const ORDER_IS_OPEN = (status: OrderStatus): boolean =>
   !['DELIVERED', 'CANCELLED', 'REJECTED'].includes(status);
 
-/* El comprador solo puede cancelar antes de que el proveedor se comprometa, o
-   cuando le proponen un despacho parcial y no le sirve. */
+/* El comprador puede cancelar mientras el proveedor no haya despachado: antes
+   de que confirme, cuando le proponen un despacho parcial y no le sirve, y
+   mientras la orden esta en preparacion. */
 export const buyerCanCancel = (status: OrderStatus): boolean =>
-  status === 'PLACED' || status === 'AWAITING_BUYER';
+  status === 'PLACED' || status === 'AWAITING_BUYER' || status === 'CONFIRMED';
 
 /** Y responder a la propuesta de despacho parcial. */
 export const buyerCanAnswerAvailability = (status: OrderStatus): boolean =>
@@ -157,7 +160,7 @@ export const ORDER_TIMELINE: OrderStatus[] = [
 type MoneyView = Pick<
   Order,
   'status' | 'paymentStatus' | 'paymentMethod' | 'invoice' | 'paymentDueAt' | 'refundAmount' | 'refund'
->;
+> & { payout?: Order['payout'] };
 
 const MUERTO: OrderStatus[] = ['CANCELLED', 'REJECTED'];
 
@@ -173,6 +176,11 @@ export const paymentSummary = (
   order: MoneyView,
   side: 'buyer' | 'supplier' | 'staff',
 ): { label: string; tone: 'success' | 'neutral' | 'danger' | 'muted' } | null => {
+  /* Al proveedor solo le concierne lo que Suminia le paga a el: el pago de la
+     IPS a Suminia es otro negocio. "Pagado" es su liquidacion pagada. */
+  if (side === 'supplier') {
+    return order.payout?.status === 'PAID' ? { label: 'Pagado', tone: 'success' } : null;
+  }
   if (order.paymentStatus === 'REFUNDED') return { label: 'Pago devuelto', tone: 'muted' };
   if (needsRefund(order)) {
     return { label: side === 'buyer' ? 'Reembolso en proceso' : 'Reembolso pendiente', tone: 'danger' };
@@ -295,7 +303,7 @@ export const SUPPLIER_EVENT_LABEL: Record<OrderEventType, string | null> = {
   CONFIRMED: 'Confirmaste la orden',
   AVAILABILITY_PROPOSED: 'Propusiste un despacho parcial',
   AVAILABILITY_ACCEPTED: 'Suminia aceptó el despacho parcial',
-  REJECTED: 'Rechazaste la orden',
+  REJECTED: 'No atendiste la orden',
   CANCELLED: 'Orden cancelada',
   SHIPPED: 'Despachada',
   INVOICE_ATTACHED: 'Adjuntaste tu factura a Suminia',
@@ -322,7 +330,9 @@ export const displayStatus = (
       className: 'bg-danger',
     };
   }
-  if (order.closed) return { label: 'Cerrado', className: 'bg-secondary' };
+  if (order.closed) {
+    return { label: side === 'supplier' ? 'Cerrada' : 'Cerrado', className: 'bg-secondary' };
+  }
   if (side === 'buyer') {
     const etapa = buyerStage(order);
     return { label: BUYER_STAGE_LABEL[etapa], className: BUYER_STAGE_CLASS[etapa] };

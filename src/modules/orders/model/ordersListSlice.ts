@@ -11,13 +11,16 @@ import { EMPTY_STAFF_FILTERS, type StaffOrderFilters } from '../lib/staffFilters
    bandeja del dinero—, porque cada uno se filtra a su manera. */
 
 /* La busqueda y los filtros del comprador: por pedido o producto, por fecha,
-   por sede de entrega y por estado del pago. Fechas "2026-11-05". */
+   por sede de entrega y por estado del pago. Fechas "2026-11-05". El
+   proveedor usa los mismos para su busqueda y sus fechas, y el departamento
+   de destino, que es solo suyo. */
 export interface BuyerOrderFilters {
   search: string;
   from: string;
   to: string;
   locationId: string;
   payment: string;
+  department: string;
 }
 
 export const EMPTY_BUYER_FILTERS: BuyerOrderFilters = {
@@ -26,6 +29,7 @@ export const EMPTY_BUYER_FILTERS: BuyerOrderFilters = {
   to: '',
   locationId: '',
   payment: '',
+  department: '',
 };
 
 export interface OrdersListState {

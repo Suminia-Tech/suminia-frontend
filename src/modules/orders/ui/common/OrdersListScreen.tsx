@@ -10,7 +10,11 @@ import { canOperate } from '@/shared/lib/organizationAccess';
 import { PageHeader, PageSkeleton, Pagination } from '@/shared/ui';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 
-import { useGetOrderMetricsQuery, useGetOrdersQuery } from '../../api/ordersApi';
+import {
+  useGetOrderMetricsQuery,
+  useGetOrderSummaryQuery,
+  useGetOrdersQuery,
+} from '../../api/ordersApi';
 import {
   displayStatus,
   formatDeliveryDate,
@@ -26,12 +30,16 @@ import {
 } from '../../lib/staffFilters';
 import type { Order, OrderStatus } from '../../model/order.types';
 import {
+  EMPTY_BUYER_FILTERS,
   EMPTY_ORDERS_LIST,
+  setOrdersBuyerFilters,
   setOrdersPage,
   setOrdersStaffFilters,
   setOrdersStatus,
 } from '../../model/ordersListSlice';
+import type { BuyerOrderFilters } from '../../model/ordersListSlice';
 import StaffOrderFiltersPanel from '../staff/StaffOrderFiltersPanel';
+import SupplierOrdersToolbar from '../supplier/SupplierOrdersToolbar';
 
 /* Los pedidos: los que hizo la empresa si es compradora, los que le hicieron si
    es proveedora, y todos si quien mira es personal de Suminia.
@@ -106,16 +114,19 @@ const ESTADOS: { value: OrderStatus | ''; label: string }[] = [
 ];
 
 /* Las del proveedor, con los nombres de su orden de compra: lo que tiene por
-   confirmar y lo que esta preparando. */
-const ESTADOS_PROVEEDOR: { value: OrderStatus | ''; label: string }[] = [
-  { value: '', label: 'Todas' },
-  { value: 'PLACED', label: 'Por confirmar' },
-  { value: 'AWAITING_BUYER', label: 'Novedad reportada' },
-  { value: 'CONFIRMED', label: 'En preparación' },
-  { value: 'SHIPPED', label: 'Despachadas' },
-  { value: 'DELIVERED', label: 'Entregadas' },
-  { value: 'CANCELLED', label: 'Canceladas' },
-  { value: 'REJECTED', label: 'Rechazadas' },
+   confirmar y lo que esta preparando. Entregadas y cerradas se separan como
+   en el comprador, pero con la regla del proveedor: cerrada es la que Suminia
+   ya le pago. */
+const ESTADOS_PROVEEDOR: { value: string; label: string; filter: Record<string, string> }[] = [
+  { value: '', label: 'Todas', filter: {} },
+  { value: 'PLACED', label: 'Por confirmar', filter: { status: 'PLACED' } },
+  { value: 'AWAITING_BUYER', label: 'Novedad reportada', filter: { status: 'AWAITING_BUYER' } },
+  { value: 'CONFIRMED', label: 'En preparación', filter: { status: 'CONFIRMED' } },
+  { value: 'SHIPPED', label: 'Despachadas', filter: { status: 'SHIPPED' } },
+  { value: 'DELIVERED', label: 'Entregadas', filter: { supplierClosed: 'false' } },
+  { value: 'closed', label: 'Cerradas', filter: { supplierClosed: 'true' } },
+  { value: 'CANCELLED', label: 'Canceladas', filter: { status: 'CANCELLED' } },
+  { value: 'REJECTED', label: 'No atendidas', filter: { status: 'REJECTED' } },
 ];
 
 const PAGE_SIZE = 10;
@@ -194,6 +205,18 @@ const resumenDe = (order: Order) => {
     : `${primero.productName} y ${resto.length} más`;
 };
 
+/* La fecha de entrega que le importa al proveedor en la lista: la que el
+   mismo estimo al despachar, o el plazo prometido al comprador mientras no
+   sale. Una orden ya entregada o que no salio no tiene nada pendiente. */
+const entregaPrevista = (order: Order): string | null => {
+  if (['DELIVERED', 'CANCELLED', 'REJECTED'].includes(order.status)) return null;
+  const fecha =
+    order.status === 'SHIPPED' && order.estimatedDeliveryAt
+      ? order.estimatedDeliveryAt
+      : order.promisedDeliveryTo;
+  return fecha ? formatDate(`${fecha.slice(0, 10)}T12:00:00Z`) : null;
+};
+
 const pesos = (valor: number, moneda: string) =>
   new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -225,15 +248,32 @@ export const OrdersListScreen = ({
      el comprador ven sus propios pedidos, y con el estado les basta. */
 
   const isStaff = side === 'staff';
+  /* El proveedor la lee como tabla, con columnas tituladas: orden, destino,
+     entrega prevista, estado y total. */
+  const esTabla = side === 'supplier' && !queue;
+  /* La busqueda y los filtros del proveedor. Se guardan en el mismo sitio que
+     los del comprador; cada lista tiene su clave. */
+  const filtros = { ...EMPTY_BUYER_FILTERS, ...lista.buyerFilters };
+  const cambiaFiltros = (cambio: Partial<BuyerOrderFilters>) =>
+    dispatch(setOrdersBuyerFilters({ key: clave, filters: { ...filtros, ...cambio } }));
   const filter = queue
     ? QUEUES[queue].filter
     : {
         ...(side === 'buyer'
           ? (ESTADOS_COMPRADOR.find((e) => e.value === status)?.filter ?? {})
-          : status
+          : side === 'supplier'
+            ? (ESTADOS_PROVEEDOR.find((e) => e.value === status)?.filter ?? {})
+            : status
             ? { status }
             : {}),
         ...(isStaff ? toFilterParams(staffFilters) : {}),
+        ...(esTabla
+          ? {
+              ...(filtros.from && { from: filtros.from }),
+              ...(filtros.to && { to: filtros.to }),
+              ...(filtros.department && { department: filtros.department }),
+            }
+          : {}),
       };
 
   const { data, isLoading, isError, error } = useGetOrdersQuery(
@@ -243,9 +283,18 @@ export const OrdersListScreen = ({
       sort: 'createdAt',
       sortDirection: 'desc',
       ...(Object.keys(filter).length > 0 ? { filter } : {}),
+      ...(esTabla && filtros.search ? { search: filtros.search } : {}),
     },
     { skip: !hydrated || sinAprobar },
   );
+  /* Cuantas hay en cada pestaña del proveedor, sin la busqueda ni los
+     filtros: es el estado de su operacion, no del listado. */
+  const { data: conteos } = useGetOrderSummaryQuery(undefined, {
+    skip: !hydrated || sinAprobar || !esTabla,
+  });
+  /* Al proveedor el resumen le llega por pestaña, no por paso del comprador. */
+  const conteoDe = (pestana: string) =>
+    (conteos?.data as Record<string, number> | undefined)?.[pestana];
   const { data: metrics } = useGetOrderMetricsQuery(filter, {
     skip: !hydrated || !isStaff || Boolean(queue),
   });
@@ -303,10 +352,15 @@ export const OrdersListScreen = ({
             }}
           >
             {estado.label}
+            {esTabla && estado.value && Boolean(conteoDe(estado.value)) && (
+              <span className='orders-filter-count'>{conteoDe(estado.value)}</span>
+            )}
           </button>
         ))}
       </div>
       )}
+
+      {esTabla && <SupplierOrdersToolbar filtros={filtros} onChange={cambiaFiltros} />}
 
       {isStaff && !queue && (
         <StaffOrderFiltersPanel
@@ -322,7 +376,9 @@ export const OrdersListScreen = ({
         <div className='orders-empty'>
           <Package size={28} />
           <p className='font-light'>
-            {!queue && (status || Object.keys(filter).length > 0)
+            {esTabla && (filtros.search || filtros.from || filtros.to || filtros.department)
+              ? 'No hay órdenes de compra que coincidan con la búsqueda o los filtros.'
+              : !queue && (status || Object.keys(filter).length > 0)
               ? side === 'staff'
                 ? 'No hay pedidos con esos filtros.'
                 : 'No tienes pedidos en ese estado.'
@@ -337,7 +393,16 @@ export const OrdersListScreen = ({
           )}
         </div>
       ) : (
-        <ul className='orders-list'>
+        <ul className={`orders-list${esTabla ? ' is-table' : ''}`}>
+          {esTabla && (
+            <li className='orders-head' aria-hidden='true'>
+              <span>Orden de compra</span>
+              <span>Destino</span>
+              <span>Entrega prevista</span>
+              <span>Estado</span>
+              <span>Total</span>
+            </li>
+          )}
           {orders.map((order, index) => (
             <Fragment key={order.id}>
               {/* Clasificados por mes y año: un encabezado cada vez que cambia
@@ -409,6 +474,36 @@ export const OrdersListScreen = ({
                       );
                     })()}
                   </div>
+
+                  {esTabla && (
+                    <>
+                      <span className='orders-cell'>
+                        <small className='orders-cell-label'>Destino</small>
+                        {order.delivery ? (
+                          <>
+                            {order.delivery.city}
+                            {order.delivery.department &&
+                              order.delivery.department !== order.delivery.city && (
+                              <small className='font-light'>{order.delivery.department}</small>
+                            )}
+                          </>
+                        ) : (
+                          <span className='font-light'>—</span>
+                        )}
+                      </span>
+                      <span className='orders-cell'>
+                        <small className='orders-cell-label'>Entrega prevista</small>
+                        {order.status === 'DELIVERED' && order.deliveredAt ? (
+                          <>
+                            {formatDate(order.deliveredAt)}
+                            <small className='font-light'>Entregada</small>
+                          </>
+                        ) : (
+                          (entregaPrevista(order) ?? <span className='font-light'>—</span>)
+                        )}
+                      </span>
+                    </>
+                  )}
 
                   <span className={`badge ${displayStatus(order, side).className}`}>
                     {displayStatus(order, side).label}

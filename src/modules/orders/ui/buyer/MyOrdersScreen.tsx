@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Layers,
   MapPin,
   Package,
   RotateCcw,
@@ -472,7 +473,7 @@ const OrderCard = ({ order }: { order: Order }) => {
   return (
     <article className='buyer-order-card'>
       <div className='buyer-order-head'>
-        <span className='buyer-order-code'>{order.code}</span>
+        <OrderTag icon={Package} kind='Pedido' code={order.code} />
         <span className='font-light'>{formatDate(order.createdAt)}</span>
         {order.group?.buyerReference && (
           <span className='font-light'>OC interna {order.group.buyerReference}</span>
@@ -571,7 +572,7 @@ const PurchaseCard = ({ group }: { group: OrderGroup }) => {
   return (
     <article className='buyer-order-card buyer-purchase-card'>
       <div className='buyer-order-head'>
-        <span className='buyer-order-code'>Compra {group.code}</span>
+        <OrderTag icon={Layers} kind='Compra' code={group.code} />
         <span className='font-light'>{formatDate(group.createdAt)}</span>
         {group.buyerReference && (
           <span className='font-light'>OC interna {group.buyerReference}</span>
@@ -615,9 +616,12 @@ const PurchaseCard = ({ group }: { group: OrderGroup }) => {
               >
                 <span className={`buyer-purchase-dot is-${etapa}`} />
                 <span className='buyer-purchase-what'>
-                  <span className='buyer-purchase-label'>
-                    Envío {indice + 1} · {order.code}
-                  </span>
+                  <OrderTag
+                    icon={Truck}
+                    kind={`Envío ${indice + 1}`}
+                    code={order.code}
+                    small
+                  />
                   <strong>{resumenDe(order)}</strong>
                   <span className='font-light'>
                     {entrega.titulo}: {entrega.valor}
@@ -697,3 +701,28 @@ const PurchaseCard = ({ group }: { group: OrderGroup }) => {
 };
 
 export default MyOrdersScreen;
+
+/* El número es lo que el comprador busca, copia y cita al reportar una
+   novedad: se pinta como una etiqueta de dos tramos —qué es y cuál es— para
+   que se distinga de la fecha y del resto del encabezado. */
+function OrderTag({
+  icon: Icon,
+  kind,
+  code,
+  small = false,
+}: {
+  icon: ComponentType<{ size?: number }>;
+  kind: string;
+  code: string;
+  small?: boolean;
+}) {
+  return (
+    <span className={`order-tag${small ? ' is-small' : ''}`}>
+      <span className='order-tag-kind'>
+        <Icon size={small ? 12 : 14} />
+        {kind}
+      </span>
+      <span className='order-tag-code'>{code}</span>
+    </span>
+  );
+}

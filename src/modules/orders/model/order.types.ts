@@ -334,6 +334,9 @@ export interface Order {
   shippedAt: string | null;
   /** "2026-11-24": cuando estima entregar el proveedor; lo dice al despachar. */
   estimatedDeliveryAt: string | null;
+  /** "2026-11-24": el plazo de entrega prometido al comprar. Null en pedidos anteriores. */
+  promisedDeliveryFrom: string | null;
+  promisedDeliveryTo: string | null;
   /** Con que transportadora y guia salio. Null para el comprador. */
   carrierName: string | null;
   trackingNumber: string | null;

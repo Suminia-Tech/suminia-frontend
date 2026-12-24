@@ -170,6 +170,12 @@ const Timeline = ({ order, side }: { order: Order; side: OrderSide }) => {
     DELIVERED: order.deliveredAt,
   };
 
+  /* Para el proveedor, entre confirmar y despachar va "En preparación", que
+     es el estado que ve en su orden: confirmada, el paso que le toca es
+     prepararla, no despacharla. */
+  const confirmado = ORDER_TIMELINE.indexOf('CONFIRMED');
+  const preparando = proveedor && actual === confirmado;
+
   return (
     <ol className='order-timeline'>
       {ORDER_TIMELINE.map((paso, indice) => (
@@ -178,7 +184,7 @@ const Timeline = ({ order, side }: { order: Order; side: OrderSide }) => {
             className={
               indice <= actual
                 ? 'is-done'
-                : proveedor && indice === actual + 1
+                : proveedor && indice === actual + 1 && !preparando
                   ? 'is-current'
                   : undefined
             }
@@ -191,6 +197,16 @@ const Timeline = ({ order, side }: { order: Order; side: OrderSide }) => {
               <StepMoment iso={fechas[paso]} />
             </span>
           </li>
+          {proveedor && paso === 'CONFIRMED' && (
+            <li
+              className={actual > confirmado ? 'is-done' : preparando ? 'is-current' : undefined}
+            >
+              <span className='order-timeline-dot'>
+                {actual > confirmado && <Check size={12} />}
+              </span>
+              <span>En preparación</span>
+            </li>
+          )}
           {/* Por transferencia, el pago verificado va entre el pedido y la
               confirmacion: es lo que hace que el proveedor lo reciba. */}
           {paso === 'PLACED' && order.paymentMethod === 'TRANSFER' && !proveedor && (
@@ -892,6 +908,11 @@ export const OrderDetailScreen = ({
         )}
 
         {side === 'buyer' && buyerCanCancel(order.status) && (
+          <p className='font-light mb-0 w-100'>
+            Puedes cancelar el pedido mientras el proveedor no lo haya despachado.
+          </p>
+        )}
+        {side === 'buyer' && buyerCanCancel(order.status) && (
           <button
             type='button'
             className='btn btn-outline-danger btn-sm'
@@ -1009,7 +1030,9 @@ export const OrderDetailScreen = ({
           payout={order.payout}
         />
       )}
-      <OrderPaymentPanel order={order} side={side} />
+      {/* El proveedor no ve el pago de la IPS a Suminia: es otro negocio. Lo
+          suyo es lo que Suminia le paga, en "Lo que recibes". */}
+      {side !== 'supplier' && <OrderPaymentPanel order={order} side={side} />}
       {/* Cada lado ve su factura: el comprador la de Suminia, el proveedor la
           suya a Suminia. El personal de Suminia, las dos. */}
       {side !== 'supplier' && <OrderInvoicePanel order={order} side={side} variant='suminia' />}
@@ -1064,7 +1087,14 @@ export const OrderDetailScreen = ({
           dos lados, y el backend le manda las cifras a los dos —al comprador
           no: el paga el total y punto—. */}
       {side !== 'buyer' && order.supplierPayout !== null && (
-        <Panel title={side === 'staff' ? 'Margen y liquidación' : 'Lo que recibes'}>
+        <Panel
+          title={side === 'staff' ? 'Margen y liquidación' : 'Lo que recibes'}
+          aside={
+            order.payout?.status === 'PAID' && (
+              <span className='document-state is-success'>Pagado</span>
+            )
+          }
+        >
           {/* Suminia le compra al proveedor a sus precios y le vende a la
               institucion con el incremento: el equipo ve la venta, el costo y
               lo que queda; el proveedor, solo lo que se le paga. */}
@@ -1119,10 +1149,11 @@ export const OrderDetailScreen = ({
 
       {/* Se dice por que ya no se puede cancelar, en vez de no enseñar nada: sin
           explicacion el boton parece que se perdio. */}
-      {side === 'buyer' && order.status === 'CONFIRMED' && (
+      {side === 'buyer' && ['SHIPPED', 'DELIVERED'].includes(order.status) && !order.closed && (
         <Panel className='order-next'>
           <p className='font-light order-locked mb-0'>
-            El proveedor ya confirmó este pedido. Para cancelarlo ahora, escríbele.
+            El pedido ya fue despachado y no se puede cancelar. Si llega con algún
+            inconveniente, repórtalo como novedad.
           </p>
         </Panel>
       )}
