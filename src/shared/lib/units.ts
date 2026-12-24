@@ -52,6 +52,27 @@ export const CONTENT_UNITS: ContentUnit[] = [
   { value: 'm', label: 'Metro (m)' },
 ];
 
+/* En que se cuenta un medicamento: "Caja x 30 tabletas", "Caja x 1 vial".
+   Para un medicamento el contenido no es una medida sino un numero de
+   unidades, y estas son las que usa el sector. Se completan con mL y g para
+   las soluciones y las cremas, que si se venden por volumen o por peso. */
+export const MEDICINE_UNITS: ContentUnit[] = [
+  { value: 'tableta', label: 'Tableta' },
+  { value: 'cápsula', label: 'Cápsula' },
+  { value: 'comprimido', label: 'Comprimido' },
+  { value: 'vial', label: 'Vial' },
+  { value: 'ampolla', label: 'Ampolla' },
+  { value: 'sobre', label: 'Sobre' },
+  { value: 'jeringa prellenada', label: 'Jeringa prellenada' },
+  { value: 'óvulo', label: 'Óvulo' },
+  { value: 'supositorio', label: 'Supositorio' },
+  { value: 'parche', label: 'Parche' },
+  { value: 'dosis', label: 'Dosis' },
+  { value: 'mL', label: 'Mililitro (mL)' },
+  { value: 'g', label: 'Gramo (g)' },
+  { value: 'unidad', label: 'Unidad' },
+];
+
 /* Misma normalizacion que hace el backend al guardar. Aqui solo sirve para que
    la vista previa del nombre enseñe lo que de verdad se va a almacenar. */
 const ALIASES: Record<string, string> = {
@@ -69,10 +90,26 @@ const ALIASES: Record<string, string> = {
   metro: 'm',
   metros: 'm',
   juegos: 'juego',
+  tabletas: 'tableta',
+  capsula: 'cápsula',
+  capsulas: 'cápsula',
+  cápsulas: 'cápsula',
+  comprimidos: 'comprimido',
+  viales: 'vial',
+  ampollas: 'ampolla',
+  ampolletas: 'ampolla',
+  ampolleta: 'ampolla',
+  sobres: 'sobre',
+  'jeringas prellenadas': 'jeringa prellenada',
+  ovulo: 'óvulo',
+  ovulos: 'óvulo',
+  óvulos: 'óvulo',
+  supositorios: 'supositorio',
+  parches: 'parche',
 };
 
 const BY_LOWERCASE = new Map(
-  CONTENT_UNITS.map((unit) => [unit.value.toLowerCase(), unit.value]),
+  [...CONTENT_UNITS, ...MEDICINE_UNITS].map((unit) => [unit.value.toLowerCase(), unit.value]),
 );
 
 export const normalizeUnit = (unit: string): string => {
@@ -93,6 +130,16 @@ export const PLURALES: Record<string, string> = {
   prueba: 'pruebas',
   kit: 'kits',
   juego: 'juegos',
+  tableta: 'tabletas',
+  cápsula: 'cápsulas',
+  comprimido: 'comprimidos',
+  vial: 'viales',
+  ampolla: 'ampollas',
+  sobre: 'sobres',
+  'jeringa prellenada': 'jeringas prellenadas',
+  óvulo: 'óvulos',
+  supositorio: 'supositorios',
+  parche: 'parches',
 };
 
 

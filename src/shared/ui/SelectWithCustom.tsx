@@ -37,6 +37,8 @@ interface SelectWithCustomProps {
   customLabel?: string;
   customPlaceholder?: string;
   id?: string;
+  /** Clases extra del desplegable, para resaltarlo o marcar un error. */
+  className?: string;
 }
 
 const SelectWithCustom = ({
@@ -47,6 +49,7 @@ const SelectWithCustom = ({
   customLabel = 'Otro...',
   customPlaceholder = 'Escríbelo',
   id,
+  className,
 }: SelectWithCustomProps) => {
   const opciones = options.map(toOption);
 
@@ -76,7 +79,7 @@ const SelectWithCustom = ({
     <>
       <select
         id={id}
-        className='form-control'
+        className={className ? `form-control ${className}` : 'form-control'}
         value={isCustom ? CUSTOM : value}
         onChange={handleSelect}
       >

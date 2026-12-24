@@ -2669,13 +2669,19 @@ $estado-error: #dc3545;
   font-size: 12.5px;
   color: $theme-font-color;
   cursor: pointer;
-  max-width: 260px;
+  max-width: 360px;
 
+  /* Sin min-width el texto largo desborda la pastilla y pisa a la vecina,
+     como pasaba con "San Andrés y Providencia (todo el departamento)". */
   span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   svg {
+    flex-shrink: 0;
     color: rgba($theme-font-color, 0.45);
   }
 
@@ -3162,6 +3168,12 @@ $estado-error: #dc3545;
   &.is-muted {
     background-color: rgba($theme-font-color, 0.07);
     color: rgba($theme-font-color, 0.65);
+  }
+
+  /* Lo que viene de Suminia y no del proveedor: la ficha maestra. */
+  &.is-info {
+    background-color: rgba(var(--theme-color-rgb), 0.1);
+    color: var(--theme-color);
   }
 }
 
@@ -5058,6 +5070,28 @@ ul.activity-lines {
       opacity: 0.6;
     }
   }
+}
+
+/* Las marcas de una foto, apiladas en la esquina: principal y heredada de la
+   ficha maestra pueden coincidir. */
+.gallery-badges {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  .gallery-badge {
+    position: static;
+  }
+}
+
+.gallery-badge.is-shared {
+  background-color: $white;
+  color: var(--theme-color);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .gallery-badge {
@@ -7207,6 +7241,112 @@ ul.order-report-options {
   }
 }
 
+/* La lista del proveedor, como tabla: un solo bloque con encabezado de
+   columnas sobre fondo gris, filas separadas por una linea y la fila bajo el
+   cursor resaltada. Debajo de 992px vuelve a tarjeta y cada dato lleva su
+   etiqueta. */
+.orders-list.is-table {
+  --orders-columnas: minmax(0, 1.6fr) minmax(0, 1fr) 190px 140px 130px;
+  overflow: hidden;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+
+  li {
+    margin-bottom: 0;
+    border-bottom: 1px solid $border-color;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  a {
+    grid-template-columns: var(--orders-columnas);
+    padding: 16px 20px;
+    border: 0;
+    border-radius: 0;
+
+    &:hover {
+      background-color: rgba(var(--theme-color-rgb), 0.04);
+    }
+  }
+
+  .badge {
+    justify-self: start;
+  }
+
+  .orders-head {
+    display: grid;
+    grid-template-columns: var(--orders-columnas);
+    gap: 14px;
+    padding: 13px 20px;
+    background-color: #f3f6f9;
+    font-size: 13px;
+    font-weight: 600;
+    color: $theme-font-color;
+
+    span:last-child {
+      text-align: right;
+    }
+  }
+
+  @media (max-width: 991px) {
+    .orders-head {
+      display: none;
+    }
+
+    a {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      row-gap: 12px;
+    }
+
+    .orders-line-main {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* Cuantas ordenes hay en la pestaña, dentro del chip. */
+.orders-filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--suminia-radio-control);
+  background-color: rgba(var(--theme-color-rgb), 0.1);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--theme-color);
+
+  .is-chosen & {
+    background-color: rgba(255, 255, 255, 0.25);
+    color: $white;
+  }
+}
+
+.orders-cell {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+
+  small {
+    font-size: 12.5px;
+  }
+
+  .orders-cell-label {
+    display: none;
+    margin-bottom: 2px;
+    color: rgba($theme-font-color, 0.55);
+
+    @media (max-width: 991px) {
+      display: block;
+    }
+  }
+}
+
 .orders-line-main {
   display: flex;
   flex-direction: column;
@@ -7471,11 +7611,6 @@ ul.order-report-options {
   gap: 12px;
   padding: 14px 18px 0;
   font-size: 13px;
-
-  .buyer-order-code {
-    font-weight: 700;
-    color: var(--theme-color);
-  }
 
   .badge {
     margin-left: auto;
@@ -7895,9 +8030,60 @@ ul.order-report-options {
   }
 }
 
-.buyer-purchase-label {
+.order-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: stretch;
+  height: 32px;
+  border-radius: var(--suminia-radio-control);
+  box-shadow: inset 0 0 0 1px rgba(var(--theme-color-rgb), 0.22);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.order-tag-kind {
+  @include media-pastilla(32px, izquierda);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #fff;
+  background-color: var(--theme-color);
+}
+
+.order-tag-code {
+  @include media-pastilla(32px, derecha);
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  font-variant-numeric: tabular-nums;
   color: var(--theme-color);
+  background-color: rgba(var(--theme-color-rgb), 0.07);
+}
+
+/* El envío va dentro de la compra: misma etiqueta, un escalón por debajo y
+   con el tramo del tipo en tinte, para que la compra siga mandando. */
+.order-tag.is-small {
+  height: 26px;
+  margin-bottom: 4px;
+
+  .order-tag-kind {
+    @include media-pastilla(26px, izquierda);
+    font-size: 11px;
+    color: var(--theme-color);
+    background-color: rgba(var(--theme-color-rgb), 0.14);
+  }
+
+  .order-tag-code {
+    @include media-pastilla(26px, derecha);
+    font-size: 13px;
+    background-color: rgba(var(--theme-color-rgb), 0.05);
+  }
 }
 
 .buyer-purchase-amount {
@@ -13726,6 +13912,13 @@ ul.registration-steps.logistics-blocks {
   }
 }
 
+/* El total de la cobertura: el dato con que cierra el resumen. */
+.logistics-recap-total {
+  color: #2e7d32;
+  font-size: 18px;
+  font-weight: 700;
+}
+
 .logistics-recap-missing {
   display: inline-block;
   padding: 2px 10px;
@@ -13832,6 +14025,45 @@ ul.registration-steps.logistics-blocks {
    boton que "Tus grupos" —un grupo que se agrega sube con el mismo tamaño—
    con el borde y la letra del tema y sin fondo. Al pasar el cursor, el rojo
    avisa que un clic lo quita. */
+/* Destinos por pestañas: las pildoras pegadas al titulo y al desplegable. */
+.scope-tabs-picker {
+  .page-tabs {
+    margin: 8px 0 12px;
+  }
+
+  .place-picker-list {
+    margin-top: 12px;
+  }
+}
+
+/* Un solo campo corto: no se estira a todo el ancho. */
+.logistics-times.same-day-cutoff {
+  grid-template-columns: minmax(200px, 360px);
+}
+
+/* El aviso de la hora limite: icono a la izquierda, titulo y texto. */
+.alert.same-day-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  p {
+    margin: 0;
+    color: inherit;
+    font-size: 14px;
+  }
+}
+
 .btn.logistics-chip {
   border: 1px solid var(--theme-color);
   background-color: transparent;
@@ -14398,5 +14630,312 @@ section.Toastify {
 
   @media (max-width: 575px) {
     grid-template-columns: 1fr;
+  }
+}
+
+/* El contador de fotos de la galeria. Estaba en el pie del modal; al pasar la
+   galeria a un panel reutilizable queda debajo de la rejilla. */
+.gallery-count {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+/* Las caracteristicas tecnicas que se sugieren segun la categoria. Usan la
+   pastilla de los filtros, pero agregan: el borde se pinta del color del tema
+   y no del rojo de quitar. */
+.attribute-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter-chip.is-add {
+  svg {
+    color: var(--theme-color);
+  }
+
+  &:hover {
+    border-color: var(--theme-color);
+    color: var(--theme-color);
+
+    svg {
+      color: var(--theme-color);
+    }
+  }
+}
+
+/* El ultimo paso del registro reune la galeria y los documentos. Cada uno
+   abre con su box-head; el segundo se separa con una linea, como las
+   subsecciones de un panel. */
+.product-files-step .box-head:not(:first-child) {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid $border-color;
+}
+
+/* Asterisco de campo obligatorio junto a la etiqueta. Va en el color de los
+   mensajes de error del formulario, para que se lea como la misma familia. */
+.required-mark {
+  margin-left: 3px;
+  color: var(--bs-danger, #dc3545);
+  font-weight: 600;
+}
+
+/* El final de una etiqueta larga y su asterisco van juntos: si la linea se
+   parte, baja todo el tramo y el asterisco nunca queda solo en un renglon. */
+.label-tail {
+  white-space: nowrap;
+}
+
+/* Un campo del que dependen los demas y que sigue vacio: se tiñe con el color
+   de la marca para que sea lo primero que se vea al entrar al paso. Al elegir
+   una opcion vuelve a verse como cualquier campo. Solo cambia el color de
+   fondo, no `background`, para no borrar la flecha del select. */
+.form-control.is-awaiting:not(.is-invalid) {
+  border: 1.5px solid var(--theme-color);
+  background-color: rgba(var(--theme-color-rgb), 0.06);
+  box-shadow: 0 0 0 4px rgba(var(--theme-color-rgb), 0.1);
+  color: var(--theme-color);
+  font-weight: 500;
+}
+
+/* Aviso de registro retomado: el texto a la izquierda y la salida para
+   empezar de cero a la derecha, en la misma linea. */
+.draft-resumed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Lo que un producto nuevo hereda de la ficha maestra: titulo y una frase. */
+.shared-files-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Aviso de campos obligatorios sin completar, entre el contenido del paso y
+   los botones: queda a la vista aunque el campo este mas arriba. */
+.steps-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Sube sobre el relleno inferior del cuerpo, que queda vacio: sin esto el
+     aviso dejaba un hueco de cuarenta pixeles con el ultimo campo. */
+  position: relative;
+  z-index: 1;
+  margin: -20px 32px 12px;
+  padding: 10px 14px;
+  border-radius: var(--suminia-radio-caja);
+  /* Opaco y con una franja blanca alrededor: va encima del final del cuerpo,
+     y con fondo translucido el contenido que se desplazaba por detras se
+     mezclaba con el texto. */
+  border: 1px solid rgba(#c62828, 0.2);
+  background-color: #fdeeee;
+  box-shadow: 0 0 0 10px $white;
+  color: #c62828;
+  font-size: 13.5px;
+  font-weight: 500;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+/* ===== Cobertura: tipo de cobertura, exclusiones y grupos ===== */
+
+/* Las dos formas de cubrir, como tarjetas: se lee la diferencia sin abrir
+   nada. */
+.coverage-kind-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.coverage-kind-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+  background-color: $white;
+  color: $theme-font-color;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    border-color: rgba(var(--theme-color-rgb), 0.5);
+  }
+
+  &.is-selected {
+    border-color: var(--theme-color);
+    box-shadow: 0 0 0 1px var(--theme-color);
+    background-color: rgba(var(--theme-color-rgb), 0.05);
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+}
+
+.coverage-kind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--theme-color);
+}
+
+.coverage-kind-dot {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid $border-color;
+  border-radius: 50%;
+}
+
+/* Un bloque plegable dentro de una seccion: cabecera pulsable con su
+   resumen y, abierto, el contenido. */
+.coverage-collapsible {
+  margin-top: 20px;
+  border: 1px solid $border-color;
+  border-radius: var(--suminia-radio-caja);
+}
+
+.coverage-collapsible-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: $theme-font-color;
+  text-align: left;
+  cursor: pointer;
+
+  > span {
+    flex: 1;
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+
+  svg {
+    flex-shrink: 0;
+    color: rgba($theme-font-color, 0.55);
+  }
+}
+
+.coverage-collapsible-body {
+  padding: 4px 16px 16px;
+  border-top: 1px solid $border-color;
+  padding-top: 14px;
+}
+
+.coverage-groups-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+  /* Aire para la X del modal, que va encima a la derecha. */
+  padding-top: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 4px 0 0;
+  }
+}
+
+/* El resumen de una tarifa debajo de sus campos: lo que queda configurado,
+   en una linea. */
+.rate-condition {
+  padding: 12px 16px;
+  border-radius: var(--suminia-radio-caja);
+  background-color: rgba(var(--theme-color-rgb), 0.07);
+
+  strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--theme-color);
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+}
+
+/* Pegada a los montos que explica: la rejilla deja 18px entre filas. */
+.rate-fields-help {
+  margin-top: -10px;
+}
+
+/* El formulario de una tarifa o un tiempo por destino: pocos campos, en un
+   modal mas angosto que el de las tablas. */
+.rule-modal {
+  max-width: 680px;
+
+  .modal-body {
+    padding: 32px 36px 24px;
+  }
+}
+
+/* Las reglas por destino de Tarifas y Tiempos: el destino se lleva el
+   ancho; las cifras, alineadas a la derecha, junto a sus acciones. */
+.rule-table {
+  .catalog-table td,
+  .catalog-table th {
+    vertical-align: middle;
+  }
+
+  .catalog-product-text small.text-danger {
+    white-space: normal;
+  }
+}
+
+/* Los horarios por dia: una fila por dia de operacion, con sus tres horas. */
+.day-hours {
+  .catalog-table td {
+    vertical-align: middle;
+  }
+
+  .form-control {
+    min-width: 130px;
+  }
+}
+
+/* Los dias con horario propio en el resumen, uno debajo de otro. */
+.logistics-recap-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: block;
   }
 }

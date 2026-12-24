@@ -51,5 +51,7 @@ export const describeZoneShipping = (
 /* "Sin entrega en Turbo y Necoclí.", o null sin exclusiones. */
 export const describeExclusions = (exclusions: PlaceRef[]): string | null =>
   exclusions.length
-    ? `Sin entrega en ${listaEnPalabras(exclusions.map((place) => place.city))}.`
+    ? `Sin entrega en ${listaEnPalabras(
+        exclusions.map((place) => place.city || `${place.department} (todo el departamento)`),
+      )}.`
     : null;

@@ -9,6 +9,7 @@ export { default as Pagination } from './Pagination';
 export { default as Panel } from './Panel';
 export { default as FormSteps } from './FormSteps';
 export { default as SelectWithCustom } from './SelectWithCustom';
+export { default as RequiredMark } from './RequiredMark';
 export { default as PasswordToggle } from './PasswordToggle';
 export { default as PasswordField } from './PasswordField';
 export { default as SubmitButton } from './SubmitButton';
