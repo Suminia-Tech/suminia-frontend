@@ -47,7 +47,7 @@ import { requiredDocuments } from '../../lib/productTypes';
 import type { Product, ProductStatus, SortField } from '../../model/product.types';
 import ProductDocumentsModal from './ProductDocumentsModal';
 import ImportProductsModal from './ImportProductsModal';
-import ProductFormModal from './ProductFormModal';
+import ProductFormModal, { type CloseReason } from './ProductFormModal';
 import ProductImagesModal from './ProductImagesModal';
 import ProductPresentationsModal from './ProductPresentationsModal';
 
@@ -62,6 +62,10 @@ export const MyProductsScreen = () => {
 
   const [editing, setEditing] = useState<Product | null>(null);
   const [isFormOpen, setFormOpen] = useState(false);
+  /* El registro de un producto nuevo no se desmonta al cerrarlo: si se cerro a
+     medias, al volver a abrirlo sigue donde iba. La version cambia la key y lo
+     vacia, cuando se termino o se pidio empezar de nuevo. */
+  const [draft, setDraft] = useState({ mounted: false, pending: false, version: 0 });
   const [isImportOpen, setImportOpen] = useState(false);
   const [imagesFor, setImagesFor] = useState<Product | null>(null);
   const [formatsFor, setFormatsFor] = useState<Product | null>(null);
@@ -183,8 +187,21 @@ export const MyProductsScreen = () => {
 
   const openCreate = () => {
     setEditing(null);
+    setDraft((current) => ({ ...current, mounted: true }));
     setFormOpen(true);
   };
+
+  const closeCreate = (reason?: CloseReason) => {
+    setFormOpen(false);
+    setDraft((current) =>
+      reason === 'pendiente'
+        ? { ...current, pending: true }
+        : { mounted: false, pending: false, version: current.version + 1 },
+    );
+  };
+
+  const restartCreate = () =>
+    setDraft((current) => ({ mounted: true, pending: false, version: current.version + 1 }));
 
   const openEdit = (product: Product) => {
     setEditing(product);
@@ -673,18 +690,29 @@ export const MyProductsScreen = () => {
         <ImportProductsModal isOpen={isImportOpen} onClose={() => setImportOpen(false)} />
       )}
 
-      {isFormOpen && (
+      {isFormOpen && editing && (
         /* La key remonta el formulario al cambiar de producto: su estado se
            calcula al montar, y sin ella "editar" reutilizaria los campos del
            producto anterior. */
         <ProductFormModal
-          key={editing?.id ?? 'nuevo'}
+          key={editing.id}
           isOpen={isFormOpen}
           product={editing}
           onClose={() => {
             setFormOpen(false);
             setEditing(null);
           }}
+        />
+      )}
+
+      {draft.mounted && (
+        <ProductFormModal
+          key={`nuevo-${draft.version}`}
+          isOpen={isFormOpen && !editing}
+          product={null}
+          resumed={draft.pending}
+          onRestart={restartCreate}
+          onClose={closeCreate}
         />
       )}
 

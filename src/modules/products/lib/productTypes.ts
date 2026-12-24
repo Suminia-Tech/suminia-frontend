@@ -1,4 +1,4 @@
-import type { ProductDocumentType, ProductType } from '../model/product.types';
+import type { ProductDocumentType, ProductType, SanitaryRegime } from '../model/product.types';
 
 /* Los grupos regulatorios. El proveedor no los ve como tales: elige una
    categoria, y cada categoria pertenece a uno —lo fija Suminia al crearla—. La
@@ -6,29 +6,34 @@ import type { ProductDocumentType, ProductType } from '../model/product.types';
    le pide lo que se le pide. */
 export const PRODUCT_TYPE_OPTIONS: { value: ProductType; label: string; help: string }[] = [
   {
-    value: 'MEDICAL_DEVICE',
-    label: 'Dispositivo médico',
-    help: 'Pide registro sanitario, ficha técnica y, si lo fabricas o importas, el CCAA.',
-  },
-  {
     value: 'MEDICINE',
     label: 'Medicamento',
     help: 'Se elige del catálogo del INVIMA, y pide adjuntar el registro sanitario y la ficha técnica.',
   },
   {
+    value: 'MEDICAL_DEVICE',
+    label: 'Dispositivo médico',
+    help: 'Pide registro sanitario, ficha técnica, marca y referencia, y admite el identificador UDI-DI.',
+  },
+  {
     value: 'IN_VITRO_DIAGNOSTIC',
-    label: 'Reactivos y diagnóstico in vitro',
+    label: 'Reactivo de diagnóstico in vitro (RDIV)',
     help: 'Pide registro sanitario, ficha técnica, marca y referencia.',
   },
   {
-    value: 'HOSPITAL_SUPPLY',
-    label: 'Insumos hospitalarios',
+    value: 'IN_VITRO_REAGENT',
+    label: 'Reactivo in vitro (IV)',
     help: 'Pide registro sanitario, ficha técnica, marca y referencia.',
   },
   {
-    value: 'DISINFECTANT',
-    label: 'Desinfectantes',
-    help: 'Pide registro sanitario, ficha técnica, marca y referencia.',
+    value: 'HOUSEHOLD_HYGIENE',
+    label: 'Producto de higiene doméstica',
+    help: 'Pide notificación o registro sanitario, ficha técnica, marca y referencia.',
+  },
+  {
+    value: 'NO_SANITARY_AUTHORIZATION',
+    label: 'Producto que no requiere autorización sanitaria',
+    help: 'No pide registro sanitario. Pide ficha técnica, marca y referencia.',
   },
 ];
 
@@ -92,3 +97,22 @@ export const OFFERED_DOCUMENTS: ProductDocumentType[] = [
   'TECHNICAL_SHEET',
   'SAFETY_DATA_SHEET',
 ];
+
+/* Un medicamento vital no disponible no tiene registro sanitario: lo que ocupa
+   ese lugar es su autorizacion de importacion del INVIMA. Mismo soporte, otro
+   nombre. */
+export const documentLabel = (
+  type: ProductDocumentType,
+  sanitaryRegime?: SanitaryRegime | null,
+): string =>
+  type === 'SANITARY_REGISTRATION' && sanitaryRegime === 'MVND'
+    ? 'Autorización de importación (MVND)'
+    : DOCUMENT_LABEL[type];
+
+export const documentHelp = (
+  type: ProductDocumentType,
+  sanitaryRegime?: SanitaryRegime | null,
+): string =>
+  type === 'SANITARY_REGISTRATION' && sanitaryRegime === 'MVND'
+    ? 'La autorización del INVIMA para importar este medicamento vital no disponible.'
+    : DOCUMENT_HELP[type];

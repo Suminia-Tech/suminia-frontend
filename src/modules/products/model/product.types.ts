@@ -8,12 +8,17 @@ import type { PlaceRef, ZoneShippingCode } from '@/shared/lib/shippingTerms';
    proveedor: un medicamento se elige del maestro, un dispositivo medico adjunta
    sus soportes, y los demas declaran su registro sanitario. No es la categoria,
    que es como se navega el catalogo. */
+/* Por que via es legal vender un medicamento. Un MVND no tiene registro en el
+   INVIMA: entra con una autorizacion de importacion y no esta en el maestro. */
+export type SanitaryRegime = 'INVIMA_REGISTRATION' | 'MVND';
+
 export type ProductType =
   | 'MEDICAL_DEVICE'
   | 'MEDICINE'
   | 'IN_VITRO_DIAGNOSTIC'
-  | 'HOSPITAL_SUPPLY'
-  | 'DISINFECTANT';
+  | 'IN_VITRO_REAGENT'
+  | 'HOUSEHOLD_HYGIENE'
+  | 'NO_SANITARY_AUTHORIZATION';
 
 /* Los medicamentos estan excluidos de IVA por el articulo 424 del Estatuto
    Tributario; entre los insumos hay gravados al 19%, al 5% y excluidos, de modo
@@ -46,6 +51,8 @@ export interface ProductDocument {
   /** Solo en un estudio: su nombre y su tipo. */
   title?: string | null;
   studyType?: string | null;
+  /** Heredado de la ficha maestra: aprobado en el producto de otro proveedor del mismo medicamento. */
+  shared?: boolean;
 }
 
 /* "A partir de esta cantidad, este precio". Por debajo del primer escalon rige
@@ -84,6 +91,7 @@ export interface ProductPresentation {
      no lo teclea el proveedor. */
   catalogPresentationId: string | null;
   cum: string | null;
+  ium: string | null;
   catalogDescription: string | null;
   isDefault: boolean;
 }
@@ -112,6 +120,22 @@ export interface CatalogMedicine {
 }
 
 /* Una fila del buscador: sin presentaciones, que son decenas por expediente. */
+/* Un registro sanitario vigente de dispositivo medico, reactivo o producto de
+   higiene, del buscador del INVIMA. No se enlaza al producto: lo que trae se
+   copia al formulario. */
+export interface CatalogRegistration {
+  id: string;
+  expediente: string;
+  registroSanitario: string;
+  producto: string;
+  marca: string | null;
+  titular: string | null;
+  fabricante: string | null;
+  nivelRiesgo: string | null;
+  productType: ProductType;
+  fechaVencimiento: string | null;
+}
+
 export interface CatalogMedicineSearchResult {
   id: string;
   producto: string;
@@ -126,6 +150,10 @@ export interface CatalogMedicineSearchResult {
 export interface CatalogPresentation {
   id: string;
   cum: string;
+  /** Identificador Unico de Medicamento. El INVIMA no lo publica para todas. */
+  ium: string | null;
+  /** La base de la concentracion segun el INVIMA: "VIAL", "TABLETA RECUBIERTA". */
+  unidadReferencia: string | null;
   consecutivo: string;
   cantidad: number | null;
   unidad: string | null;
@@ -135,6 +163,13 @@ export interface CatalogPresentation {
 
 export interface CatalogMedicineDetail extends CatalogMedicine {
   presentations: CatalogPresentation[];
+  /* Lo que la ficha maestra de Suminia ya tiene aprobado de este medicamento y
+     que hereda un producto nuevo: los soportes, y las presentaciones del INVIMA
+     para las que hay imagenes. */
+  shared?: {
+    documentTypes: ProductDocumentType[];
+    imagePresentationIds: string[];
+  };
 }
 
 /* La oferta de otro proveedor para el mismo medicamento. Es lo que convierte el
@@ -167,6 +202,8 @@ export interface ProductImage {
   alt: string | null;
   position: number;
   isPrimary: boolean;
+  /** Heredada de la ficha maestra, como ProductDocument.shared. */
+  shared?: boolean;
 }
 
 export interface Product {
@@ -203,11 +240,15 @@ export interface Product {
   /* Referencia o modelo. Otra referencia es otro producto; las presentaciones
      son las formas de vender esta. */
   reference: string | null;
+  /* El identificador UDI-DI. Solo en dispositivos medicos, y opcional. */
+  udiDi?: string | null;
   /* Lo declara el proveedor. Un medicamento lo lee de `catalogMedicine`. */
   sanitaryRegistration: string | null;
   isManufacturerOrImporter: boolean;
   taxCategory: TaxCategory;
   catalogMedicineId: string | null;
+  /** Solo en medicamentos: registro sanitario del INVIMA o medicamento vital no disponible. */
+  sanitaryRegime?: SanitaryRegime | null;
   catalogMedicine: CatalogMedicine | null;
   attributes: unknown;
   /* Cuantas ofertas hay del mismo medicamento, esta incluida. 0 en un insumo,
@@ -329,9 +370,11 @@ export interface CreateProductRequest {
   manufacturer?: string;
   /* null y no ausente para vaciarlo al editar: ausente es "no lo toques". */
   reference?: string | null;
+  udiDi?: string | null;
   sanitaryRegistration?: string | null;
   isManufacturerOrImporter?: boolean;
   catalogMedicineId?: string | null;
+  sanitaryRegime?: SanitaryRegime;
   taxCategory?: TaxCategory;
   attributes?: Record<string, unknown>;
   /* Al menos uno: sin formatos el producto no tiene precio ni inventario, y el

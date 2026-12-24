@@ -240,6 +240,9 @@ export const PublicProductScreen = ({
   const cover = images[activeImage] ?? images[0] ?? null;
   const presentations = product.presentations;
   const conCum = presentations.some((p) => p.cum);
+  /* El IUM no existe para todas las presentaciones: la columna sale solo si
+     alguna lo tiene. */
+  const conIum = presentations.some((p) => p.ium);
 
   /* El encabezado enseña desde cuanto sale, no el precio de un formato
      concreto: son varios y con reglas distintas, y elegir uno por el comprador
@@ -576,7 +579,7 @@ export const PublicProductScreen = ({
 
             {pestana === 'specs' && (
               <>
-                {product.brand || product.manufacturer || attributes.length > 0 ? (
+                {product.brand || product.manufacturer || product.udiDi || attributes.length > 0 ? (
                   <ul className='data-list'>
                     {product.brand && (
                       <li>
@@ -588,6 +591,12 @@ export const PublicProductScreen = ({
                       <li>
                         <span className='font-light'>Fabricante</span>
                         <span>{product.manufacturer}</span>
+                      </li>
+                    )}
+                    {product.udiDi && (
+                      <li>
+                        <span className='font-light'>Identificador UDI-DI</span>
+                        <span>{product.udiDi}</span>
                       </li>
                     )}
                     {attributes.map((pair) => (
@@ -653,6 +662,7 @@ export const PublicProductScreen = ({
               <ProductDocumentSlots
                 productId={product.id}
                 documents={product.publicDocuments ?? []}
+                sanitaryRegime={product.sanitaryRegime}
               />
             )}
           </Panel>
@@ -667,6 +677,7 @@ export const PublicProductScreen = ({
                 <tr>
                   <th>Presentación</th>
                   {conCum && <th>CUM</th>}
+                  {conIum && <th>IUM</th>}
                   <th>Empaque</th>
                   <th>Contenido</th>
                   <th>Existencias</th>
@@ -682,6 +693,9 @@ export const PublicProductScreen = ({
                     </td>
                     {conCum && (
                       <td className='font-light'>{presentation.cum ?? '—'}</td>
+                    )}
+                    {conIum && (
+                      <td className='font-light'>{presentation.ium ?? '—'}</td>
                     )}
                     <td className='font-light'>{presentation.packaging}</td>
                     <td className='font-light'>

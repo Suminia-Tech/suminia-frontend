@@ -30,13 +30,24 @@ interface ProductImagesModalProps {
   product: Product;
 }
 
-const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProps) => {
+interface ProductImagesPanelProps {
+  product: Product;
+  /* Con una foto ampliada, Escape debe cerrar la foto y no el modal que
+     contiene el panel: este aviso le permite al modal saberlo. */
+  onZoomChange?: (zoomed: boolean) => void;
+}
+
+export const ProductImagesPanel = ({ product, onZoomChange }: ProductImagesPanelProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busyImageId, setBusyImageId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [editingAlt, setEditingAlt] = useState<string | null>(null);
   /* La foto que se mira en grande; nula, ninguna. */
-  const [ampliada, setAmpliada] = useState<number | null>(null);
+  const [ampliada, setAmpliadaState] = useState<number | null>(null);
+  const setAmpliada = (index: number | null) => {
+    setAmpliadaState(index);
+    onZoomChange?.(index !== null);
+  };
   const [altDraft, setAltDraft] = useState('');
 
   const { upload, uploading, error, clearError } = useImageUpload(product.id);
@@ -149,17 +160,7 @@ const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProp
   };
 
   return (
-    <Modal
-      className='add-address-modal gallery-modal'
-      centered
-      isOpen={isOpen}
-      toggle={onClose}
-      /* Con una foto ampliada, Escape cierra la foto y no el modal. */
-      keyboard={ampliada === null}
-    >
-      <ModalHeader toggle={onClose}></ModalHeader>
-
-      <ModalBody>
+    <>
         <div className='box-head'>
           <h3>Imágenes</h3>
         </div>
@@ -203,7 +204,16 @@ const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProp
                 <img src={image.url} alt={image.alt ?? product.name} />
               </button>
 
-              {image.isPrimary && <span className='gallery-badge'>Principal</span>}
+              {(image.isPrimary || image.shared) && (
+                <span className='gallery-badges'>
+                  {image.isPrimary && <span className='gallery-badge'>Principal</span>}
+                  {image.shared && (
+                    <span className='gallery-badge is-shared' title='Aprobada en el catálogo maestro de Suminia'>
+                      Catálogo maestro
+                    </span>
+                  )}
+                </span>
+              )}
 
               <div className='gallery-actions'>
                 <button
@@ -313,6 +323,11 @@ const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProp
           </div>
         )}
 
+        <p className='font-light gallery-count'>
+          {images.length} de {MAX_PRODUCT_IMAGES}
+          {isFull && ' · sin espacio, retira alguna para subir otra'}
+        </p>
+
         <input
           ref={inputRef}
           type='file'
@@ -320,7 +335,6 @@ const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProp
           className='d-none'
           onChange={handleFile}
         />
-      </ModalBody>
 
       {pendingDelete && (
         <ConfirmModal
@@ -342,16 +356,27 @@ const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProp
         </ConfirmModal>
       )}
 
-      <ModalFooter className='pt-0 d-flex justify-content-between align-items-center'>
-        <span className='font-light'>
-          {images.length} de {MAX_PRODUCT_IMAGES}
-          {isFull && ' · sin espacio, retira alguna para subir otra'}
-        </span>
-        <button
-          type='button'
-          className='btn btn-outline-secondary'
-          onClick={onClose}
-        >
+    </>
+  );
+};
+
+const ProductImagesModal = ({ isOpen, onClose, product }: ProductImagesModalProps) => {
+  const [zoomed, setZoomed] = useState(false);
+
+  return (
+    <Modal
+      className='add-address-modal gallery-modal'
+      centered
+      isOpen={isOpen}
+      toggle={onClose}
+      keyboard={!zoomed}
+    >
+      <ModalHeader toggle={onClose}></ModalHeader>
+      <ModalBody>
+        <ProductImagesPanel product={product} onZoomChange={setZoomed} />
+      </ModalBody>
+      <ModalFooter className='pt-0 text-end d-block'>
+        <button type='button' className='btn btn-outline-secondary' onClick={onClose}>
           Cerrar
         </button>
       </ModalFooter>

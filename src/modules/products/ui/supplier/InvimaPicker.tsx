@@ -3,13 +3,28 @@
 import { useRef, useState } from 'react';
 import { Check, Search, X } from 'react-feather';
 
-import { useSearchCatalogMedicinesQuery } from '../../api/productsApi';
+import { formatDay } from '@/shared/lib/dates';
+
+import {
+  useSearchCatalogMedicinesQuery,
+  useSearchCatalogRegistrationsQuery,
+} from '../../api/productsApi';
+import { riskClass } from '../../lib/invimaRegistration';
+import { PRODUCT_TYPE_LABEL } from '../../lib/productTypes';
 import type {
   CatalogMedicine,
   CatalogMedicineSearchResult,
+  CatalogRegistration,
 } from '../../model/product.types';
 
-/* Elegir el medicamento del maestro del INVIMA en vez de describirlo.
+/* El buscador del INVIMA: lo primero que diligencia el proveedor.
+
+   Busca a la vez en el maestro de medicamentos y en los registros sanitarios
+   de dispositivos medicos, reactivos y productos de higiene. Elegir un
+   resultado le diligencia la clasificacion sanitaria y los datos del registro;
+   si no lo encuentra, sigue y los escribe a mano.
+
+   Elegir el medicamento del maestro del INVIMA en vez de describirlo.
 
    Antes esto eran cinco campos de texto —principio activo, concentracion, forma
    farmaceutica, via, registro— que el proveedor rellenaba a mano. Se equivocaba,
@@ -50,18 +65,23 @@ const concentracionText = (medicine: {
         .join(' + ')
     : '';
 
-interface CatalogMedicinePickerProps {
-  /** El elegido, si ya lo hay. Al editar viene del producto. */
+interface InvimaPickerProps {
+  /** El medicamento elegido, si ya lo hay. Al editar viene del producto. */
   selected: CatalogMedicine | null;
   onSelect: (medicine: CatalogMedicineSearchResult | null) => void;
+  /** El registro de dispositivo, reactivo o producto de higiene elegido. */
+  selectedRegistration: CatalogRegistration | null;
+  onSelectRegistration: (registration: CatalogRegistration | null) => void;
   error?: string;
 }
 
-const CatalogMedicinePicker = ({
+const InvimaPicker = ({
   selected,
   onSelect,
+  selectedRegistration,
+  onSelectRegistration,
   error,
-}: CatalogMedicinePickerProps) => {
+}: InvimaPickerProps) => {
   const [term, setTerm] = useState('');
   /* El termino que de verdad consulta, retrasado. Se lleva en su propio estado
      y no en un efecto sobre `term`: un efecto que llama a setState vuelve a
@@ -69,11 +89,21 @@ const CatalogMedicinePicker = ({
   const [debounced, setDebounced] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { data, isFetching } = useSearchCatalogMedicinesQuery(debounced, {
-    skip: debounced.trim().length < MIN_TERM,
+  const skip = debounced.trim().length < MIN_TERM;
+  const { data, isFetching: fetchingMedicines } = useSearchCatalogMedicinesQuery(debounced, {
+    skip,
   });
+  const { data: registrationsData, isFetching: fetchingRegistrations } =
+    useSearchCatalogRegistrationsQuery(debounced, { skip });
 
   const results = data?.data ?? [];
+  const registrations = registrationsData?.data ?? [];
+  const isFetching = fetchingMedicines || fetchingRegistrations;
+
+  const clear = () => {
+    setTerm('');
+    setDebounced('');
+  };
 
   const handleTerm = (value: string) => {
     setTerm(value);
@@ -91,7 +121,7 @@ const CatalogMedicinePicker = ({
         <div className='catalog-picked-body'>
           <span className='catalog-picked-badge'>
             <Check size={13} />
-            Del catálogo del INVIMA
+            Información obtenida del INVIMA
           </span>
           <h6>{selected.producto}</h6>
           {/* La concentracion con su nombre: es lo primero que se pregunta de un
@@ -152,10 +182,78 @@ const CatalogMedicinePicker = ({
           className='catalog-picked-clear'
           onClick={() => {
             onSelect(null);
-            setTerm('');
-            setDebounced('');
+            clear();
           }}
           aria-label='Elegir otro medicamento'
+        >
+          <X size={16} />
+        </button>
+      </div>
+    );
+  }
+
+  /* Un registro de dispositivo, reactivo o producto de higiene ampara muchas
+     referencias: se muestra lo que se tomo de el, y el nombre de la referencia
+     lo escribe el proveedor. */
+  if (selectedRegistration) {
+    const vence = formatDay(selectedRegistration.fechaVencimiento);
+    return (
+      <div className='catalog-picked'>
+        <div className='catalog-picked-body'>
+          <span className='catalog-picked-badge'>
+            <Check size={13} />
+            Información obtenida del INVIMA
+          </span>
+          <h6>{selectedRegistration.producto}</h6>
+          <dl className='catalog-picked-meta'>
+            <div>
+              <dt>Clasificación sanitaria</dt>
+              <dd>{PRODUCT_TYPE_LABEL[selectedRegistration.productType]}</dd>
+            </div>
+            <div>
+              <dt>Registro sanitario</dt>
+              <dd>{selectedRegistration.registroSanitario}</dd>
+            </div>
+            {selectedRegistration.marca && (
+              <div>
+                <dt>Marca</dt>
+                <dd>{selectedRegistration.marca}</dd>
+              </div>
+            )}
+            {selectedRegistration.fabricante && (
+              <div>
+                <dt>Fabricante</dt>
+                <dd>{selectedRegistration.fabricante}</dd>
+              </div>
+            )}
+            {selectedRegistration.titular && (
+              <div>
+                <dt>Titular</dt>
+                <dd>{selectedRegistration.titular}</dd>
+              </div>
+            )}
+            {selectedRegistration.nivelRiesgo && (
+              <div>
+                <dt>Nivel de riesgo</dt>
+                <dd>{riskClass(selectedRegistration.nivelRiesgo)}</dd>
+              </div>
+            )}
+            {vence && (
+              <div>
+                <dt>Vencimiento del registro</dt>
+                <dd>{vence}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        <button
+          type='button'
+          className='catalog-picked-clear'
+          onClick={() => {
+            onSelectRegistration(null);
+            clear();
+          }}
+          aria-label='Elegir otro registro'
         >
           <X size={16} />
         </button>
@@ -176,7 +274,7 @@ const CatalogMedicinePicker = ({
         <input
           type='text'
           className='form-control'
-          placeholder='Nombre, principio activo, registro sanitario o CUM'
+          placeholder='Nombre del producto, marca, registro sanitario, principio activo o CUM'
           value={term}
           onChange={(event) => handleTerm(event.target.value)}
         />
@@ -194,21 +292,20 @@ const CatalogMedicinePicker = ({
           registros vigentes, de modo que no estar suele ser registro vencido o
           un nombre escrito distinto. Se le dice que probar y a quien acudir,
           en vez de dejarlo frente a un "no hay" sin salida. */}
-      {searched && results.length === 0 && (
+      {searched && results.length === 0 && registrations.length === 0 && (
         <div className='catalog-search-hint'>
           <p className='mb-1'>
-            No encontramos ningún medicamento con registro sanitario vigente que coincida.
+            No encontramos ningún producto con registro sanitario vigente que coincida.
           </p>
           <p className='mb-0'>
-            Prueba con el principio activo, el número de registro sanitario (INVIMA
-            2019M-…) o el CUM. Si tu medicamento tiene registro vigente y aun así no
-            aparece, escríbenos a Suminia y lo revisamos: solo se pueden publicar
-            medicamentos con registro vigente en el INVIMA.
+            Prueba con el número de registro sanitario, la marca o el principio activo.
+            Si tu producto no requiere registro sanitario o es un medicamento vital no
+            disponible, continúa y diligencia sus datos a mano.
           </p>
         </div>
       )}
 
-      {results.length > 0 && (
+      {(results.length > 0 || registrations.length > 0) && (
         <ul className='catalog-results'>
           {results.map((medicine) => (
             <li key={medicine.id}>
@@ -218,9 +315,28 @@ const CatalogMedicinePicker = ({
                   {principiosText(medicine)}
                 </span>
                 <span className='catalog-result-meta'>
-                  {medicine.registroSanitario}
+                  Medicamento · {medicine.registroSanitario}
                   {medicine.formaFarmaceutica ? ` · ${medicine.formaFarmaceutica}` : ''}
                   {` · ${medicine.presentationCount} ${medicine.presentationCount === 1 ? 'presentación' : 'presentaciones'}`}
+                </span>
+              </button>
+            </li>
+          ))}
+          {registrations.map((registration) => (
+            <li key={registration.id}>
+              <button type='button' onClick={() => onSelectRegistration(registration)}>
+                <span className='catalog-result-name'>{registration.producto}</span>
+                {(registration.marca || registration.titular) && (
+                  <span className='catalog-result-principios'>
+                    {[registration.marca && `Marca ${registration.marca}`, registration.titular]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                )}
+                <span className='catalog-result-meta'>
+                  {PRODUCT_TYPE_LABEL[registration.productType]} ·{' '}
+                  {registration.registroSanitario}
+                  {registration.nivelRiesgo ? ` · Riesgo ${riskClass(registration.nivelRiesgo)}` : ''}
                 </span>
               </button>
             </li>
@@ -231,4 +347,4 @@ const CatalogMedicinePicker = ({
   );
 };
 
-export default CatalogMedicinePicker;
+export default InvimaPicker;

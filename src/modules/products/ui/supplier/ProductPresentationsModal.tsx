@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { Col, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 
 import { extractErrorMessage, extractFieldErrors } from '@/shared/lib/apiError';
-import { ConfirmModal, MoneyInput, SelectWithCustom } from '@/shared/ui';
+import { ConfirmModal, MoneyInput, RequiredMark, SelectWithCustom } from '@/shared/ui';
 
 import {
   useAddPresentationMutation,
@@ -327,10 +327,30 @@ const ProductPresentationsModal = ({
   const field = (
     label: string,
     key: TextField,
-    props: { type?: string; placeholder?: string; list?: string } = {},
+    props: {
+      type?: string;
+      placeholder?: string;
+      list?: string;
+      required?: boolean;
+      /** Final de la etiqueta que no se separa del asterisco al partir la linea. */
+      tail?: string;
+    } = {},
   ) => (
     <>
-      <label className='form-label font-light'>{label}</label>
+      <label className='form-label font-light'>
+        {label}
+        {props.tail ? (
+          <>
+            {' '}
+            <span className='label-tail'>
+              {props.tail}
+              {props.required && <RequiredMark />}
+            </span>
+          </>
+        ) : (
+          props.required && <RequiredMark />
+        )}
+      </label>
       {props.type === 'money' ? (
         <MoneyInput
           decimals
@@ -507,11 +527,14 @@ const ProductPresentationsModal = ({
 
             <Row>
               <Col md='6' className='mb-3'>
-                {field('Variante (opcional)', 'variant', { placeholder: 'Talla M' })}
+                {field('Variante', 'variant', { placeholder: 'Talla M' })}
                 <small className='font-light'>Talla, calibre o color, si aplica.</small>
               </Col>
               <Col md='6' className='mb-3'>
-                <label className='form-label font-light'>Unidad de venta</label>
+                <label className='form-label font-light'>
+                  Unidad de venta
+                  <RequiredMark />
+                </label>
                 <SelectWithCustom
                   options={PACKAGING_SUGGESTIONS}
                   value={draft.packaging}
@@ -527,10 +550,17 @@ const ProductPresentationsModal = ({
 
             <Row>
               <Col md='4' className='mb-3'>
-                {field('Contenido', 'contentQuantity', { type: 'number', placeholder: '50' })}
+                {field('Contenido', 'contentQuantity', {
+                  type: 'number',
+                  placeholder: '50',
+                  required: true,
+                })}
               </Col>
               <Col md='4' className='mb-3'>
-                <label className='form-label font-light'>Unidad de medida</label>
+                <label className='form-label font-light'>
+                  Unidad de medida
+                  <RequiredMark />
+                </label>
                 <SelectWithCustom
                   options={CONTENT_UNITS}
                   value={draft.contentUnit}
@@ -554,6 +584,7 @@ const ProductPresentationsModal = ({
                 <Col md='8' className='mb-3'>
                   <label className='form-label font-light'>
                     Presentación del INVIMA
+                    <RequiredMark />
                   </label>
                   <select
                     className='form-control'
@@ -590,8 +621,10 @@ const ProductPresentationsModal = ({
 
             <Row>
               <Col md='4' className='mb-3'>
-                {field(`Tu precio a Suminia ${precioPor(draft.packaging)} (COP, sin IVA)`, 'price', {
+                {field(`Tu precio a Suminia ${precioPor(draft.packaging)}`, 'price', {
                   type: 'money',
+                  required: true,
+                  tail: '(COP, sin IVA)',
                 })}
                 {unitarioDraft && (
                   <small className='font-light'>

@@ -41,7 +41,7 @@ const EMPTY: Draft = {
   description: '',
   slug: '',
   position: '',
-  productType: 'HOSPITAL_SUPPLY',
+  productType: 'MEDICAL_DEVICE',
 };
 
 const toDraft = (category: ProductCategory): Draft => ({

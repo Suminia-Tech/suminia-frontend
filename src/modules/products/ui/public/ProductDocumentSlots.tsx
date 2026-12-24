@@ -3,8 +3,12 @@
 import { CheckCircle, Eye, FileText } from 'react-feather';
 
 import { useOpenPublicDocument } from '../../hooks/useOpenPublicDocument';
-import { DOCUMENT_LABEL, studyTypeLabel } from '../../lib/productTypes';
-import type { ProductDocument, ProductDocumentType } from '../../model/product.types';
+import { DOCUMENT_LABEL, documentLabel, studyTypeLabel } from '../../lib/productTypes';
+import type {
+  ProductDocument,
+  ProductDocumentType,
+  SanitaryRegime,
+} from '../../model/product.types';
 
 /* Los que se muestran siempre, cargados o no. La ficha de datos de seguridad
    solo si esta, porque no aplica a todo producto, y los estudios en su
@@ -14,6 +18,7 @@ const PUBLIC_DOCUMENTS: ProductDocumentType[] = ['SANITARY_REGISTRATION', 'TECHN
 interface ProductDocumentSlotsProps {
   productId: string;
   documents: ProductDocument[];
+  sanitaryRegime?: SanitaryRegime | null;
 }
 
 /* El registro sanitario, la ficha tecnica y los estudios, para abrirlos desde
@@ -22,7 +27,11 @@ interface ProductDocumentSlotsProps {
 
    Se pintan con `document-slot`, el mismo hueco de los documentos legales de
    Mi empresa: un documento se ve igual en toda la aplicacion. */
-export const ProductDocumentSlots = ({ productId, documents }: ProductDocumentSlotsProps) => {
+export const ProductDocumentSlots = ({
+  productId,
+  documents,
+  sanitaryRegime,
+}: ProductDocumentSlotsProps) => {
   const { open, opening } = useOpenPublicDocument(productId);
 
   /* Los dos que se publican, cargados o no. Un producto sin ellos no se le
@@ -32,7 +41,7 @@ export const ProductDocumentSlots = ({ productId, documents }: ProductDocumentSl
   const huecos = [
     ...PUBLIC_DOCUMENTS.map((type) => ({
       key: type,
-      title: DOCUMENT_LABEL[type],
+      title: documentLabel(type, sanitaryRegime),
       detail: null as string | null,
       document: documents.find((item) => item.type === type) ?? null,
     })),

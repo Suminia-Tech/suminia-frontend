@@ -6,7 +6,7 @@ import type {
   TaxCategory,
 } from '../model/product.types';
 import { PRODUCT_TYPE_OPTIONS } from './productTypes';
-import { TAX_OPTIONS, defaultTaxCategory } from './tax';
+import { TAX_OPTIONS } from './tax';
 import { CONTENT_UNITS, normalizeUnit } from '@/shared/lib/units';
 
 /* Importacion de productos desde Excel: las columnas de la plantilla y la
@@ -133,8 +133,8 @@ export const IMPORT_COLUMNS: ImportColumn[] = [
   {
     field: 'tax',
     header: 'IVA',
-    required: false,
-    help: 'Selecciónalo de la lista. Si se deja vacío: IVA 19% en insumos y excluido en medicamentos.',
+    required: true,
+    help: 'Selecciónalo de la lista: IVA 19%, IVA 5%, excluido o exento de IVA.',
     width: 18,
     format: 'text',
     list: 'tax',
@@ -436,9 +436,16 @@ export const parseNumber = (raw: string | undefined): number | null => {
   return Number.isFinite(value) ? value : null;
 };
 
+/* Las clasificaciones retiradas se siguen leyendo: una plantilla descargada
+   antes del cambio trae todavia esos textos. */
 const TYPE_BY_TEXT = new Map<string, ProductType>([
   ...PRODUCT_TYPE_OPTIONS.map((option) => [normalizeText(option.label), option.value] as const),
   ...PRODUCT_TYPE_OPTIONS.map((option) => [normalizeText(option.value), option.value] as const),
+  [normalizeText('Insumos hospitalarios'), 'MEDICAL_DEVICE'],
+  [normalizeText('HOSPITAL_SUPPLY'), 'MEDICAL_DEVICE'],
+  [normalizeText('Desinfectantes'), 'HOUSEHOLD_HYGIENE'],
+  [normalizeText('DISINFECTANT'), 'HOUSEHOLD_HYGIENE'],
+  [normalizeText('Reactivos y diagnóstico in vitro'), 'IN_VITRO_DIAGNOSTIC'],
 ]);
 
 const TAX_BY_TEXT = new Map<string, TaxCategory>([
@@ -504,11 +511,14 @@ export const validateImportRows = (
 
     let taxCategory: TaxCategory | undefined;
     const taxText = text('tax');
-    if (taxText) {
+    /* Obligatorio: deducirlo del tipo de producto acertaba en lo general,
+       pero un insumo al 5 % o un medicamento gravado quedaba mal liquidado y
+       se descubria en la revision, retrasando la aprobacion. */
+    if (!taxText) {
+      errors.push('Falta el IVA.');
+    } else {
       taxCategory = TAX_BY_TEXT.get(normalizeText(taxText));
       if (!taxCategory) errors.push(`El IVA «${taxText}» no es válido.`);
-    } else if (type) {
-      taxCategory = defaultTaxCategory(type);
     }
 
     const packaging = text('packaging');

@@ -10,6 +10,7 @@ import type {
   CatalogFacets,
   CatalogMedicineDetail,
   CatalogMedicineSearchResult,
+  CatalogRegistration,
   ConfirmDocumentRequest,
   ConfirmImageRequest,
   CreateCategoryRequest,
@@ -121,6 +122,15 @@ export const productsApi = baseApi.injectEndpoints({
     >({
       query: (search) => ({
         url: '/products/catalog/medicines',
+        params: { search },
+      }),
+    }),
+
+    /* Los registros de dispositivos, reactivos y productos de higiene: el
+       mismo buscador del INVIMA para lo que no es medicamento. */
+    searchCatalogRegistrations: builder.query<ApiResponse<CatalogRegistration[]>, string>({
+      query: (search) => ({
+        url: '/products/catalog/registrations',
         params: { search },
       }),
     }),
@@ -478,6 +488,7 @@ export const {
   useDeleteCategoryMutation,
   useGetCategoriesQuery,
   useSearchCatalogMedicinesQuery,
+  useSearchCatalogRegistrationsQuery,
   useLazySearchCatalogMedicinesQuery,
   useGetCatalogMedicineQuery,
   useLazyGetCatalogMedicineQuery,

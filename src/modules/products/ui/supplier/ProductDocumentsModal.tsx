@@ -15,6 +15,8 @@ import { useOpenDocument } from '../../hooks/useOpenDocument';
 import {
   DOCUMENT_HELP,
   DOCUMENT_LABEL,
+  documentHelp,
+  documentLabel,
   OFFERED_DOCUMENTS,
   requiredDocuments,
   STUDY_TYPE_OPTIONS,
@@ -37,7 +39,7 @@ interface ProductDocumentsModalProps {
    El registro sanitario y la ficha tecnica se ofrecen siempre. El CCAA ya no:
    es de la empresa y se sube en Mi empresa; un CCAA que un producto ya tenia
    sigue apareciendo mientras exista, para poder quitarlo. */
-const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsModalProps) => {
+export const ProductDocumentsPanel = ({ product }: { product: Product }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<ProductDocumentType | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -97,7 +99,7 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
      del hueco. Los estudios no: piden tipo y nombre antes del archivo. */
   const subir = async (type: Exclude<ProductDocumentType, 'STUDY'>, file: File) => {
     if (await upload(type, file)) {
-      toast.success(`${DOCUMENT_LABEL[type]} cargado`);
+      toast.success(`${documentLabel(type, product.sanitaryRegime)} cargado`);
     }
   };
 
@@ -146,17 +148,7 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
   };
 
   return (
-    <Modal
-      className='add-address-modal product-documents-modal'
-      size='lg'
-      centered
-      scrollable
-      isOpen={isOpen}
-      toggle={onClose}
-    >
-      <ModalHeader toggle={onClose}></ModalHeader>
-
-      <ModalBody>
+    <>
         <div className='box-head'>
           <h3>Documentos técnicos y sanitarios</h3>
         </div>
@@ -213,7 +205,12 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
                               que aclaraba. Lo que falte para enviar a revision lo
                               dice el envio. */}
                           <div className='document-slot-title'>
-                            <strong>{DOCUMENT_LABEL[type]}</strong>
+                            <strong>{documentLabel(type, product.sanitaryRegime)}</strong>
+                            {document?.shared && (
+                              <span className='document-state is-info'>
+                                Catálogo maestro de Suminia
+                              </span>
+                            )}
                           </div>
                           <small className='font-light'>
                             {dragging
@@ -222,7 +219,7 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
                                 : 'Suelta el archivo para cargarlo.'
                               : document
                                 ? `${document.filename ?? 'Documento cargado'} · subido el ${formatDateTime(document.createdAt)}`
-                                : DOCUMENT_HELP[type]}
+                                : documentHelp(type, product.sanitaryRegime)}
                           </small>
                         </div>
 
@@ -407,8 +404,6 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
           className='d-none'
           onChange={handleFile}
         />
-      </ModalBody>
-
       {pendingDelete && (
         <ConfirmModal
           isOpen={Boolean(pendingDelete)}
@@ -425,13 +420,31 @@ const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsMod
         </ConfirmModal>
       )}
 
-      <ModalFooter className='pt-0 text-end d-block'>
-        <button type='button' className='btn btn-outline-secondary' onClick={onClose}>
-          Cerrar
-        </button>
-      </ModalFooter>
-    </Modal>
+    </>
   );
 };
+
+/* El panel va aparte del modal para poder mostrarse tambien al final del
+   registro del producto, sin tener que cerrar uno y abrir otro. */
+const ProductDocumentsModal = ({ isOpen, onClose, product }: ProductDocumentsModalProps) => (
+  <Modal
+    className='add-address-modal product-documents-modal'
+    size='lg'
+    centered
+    scrollable
+    isOpen={isOpen}
+    toggle={onClose}
+  >
+    <ModalHeader toggle={onClose}></ModalHeader>
+    <ModalBody>
+      <ProductDocumentsPanel product={product} />
+    </ModalBody>
+    <ModalFooter className='pt-0 text-end d-block'>
+      <button type='button' className='btn btn-outline-secondary' onClick={onClose}>
+        Cerrar
+      </button>
+    </ModalFooter>
+  </Modal>
+);
 
 export default ProductDocumentsModal;

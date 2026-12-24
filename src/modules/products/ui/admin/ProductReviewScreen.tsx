@@ -20,7 +20,7 @@ import {
   PRODUCT_STATUS_TONE,
   formatPrice,
 } from '../../lib/productLabels';
-import { DOCUMENT_LABEL, requiredDocuments, studyTypeLabel } from '../../lib/productTypes';
+import { documentLabel, requiredDocuments, studyTypeLabel } from '../../lib/productTypes';
 import { taxLabel } from '../../lib/tax';
 import type { ReviewDecision } from '../../model/product.types';
 
@@ -64,6 +64,7 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
 
   const product = data.data;
   const isMedicine = product.type === 'MEDICINE';
+  const isMvnd = isMedicine && product.sanitaryRegime === 'MVND';
   const required = requiredDocuments(
     product.type,
     product.sanitaryRegistration,
@@ -92,13 +93,27 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
   const datos = [
     { label: 'Categoría', value: product.categoryName },
     { label: 'Marca', value: product.brand },
-    { label: 'Referencia / modelo', value: product.reference },
+    ...(isMedicine ? [] : [{ label: 'Referencia / modelo', value: product.reference }]),
+    ...(product.type === 'MEDICAL_DEVICE'
+      ? [{ label: 'Identificador UDI-DI', value: product.udiDi }]
+      : []),
     { label: 'Fabricante', value: product.manufacturer },
+    ...(isMedicine
+      ? [
+          {
+            label: 'Régimen sanitario',
+            value: isMvnd
+              ? 'Medicamento vital no disponible (MVND)'
+              : 'Registro sanitario INVIMA',
+          },
+        ]
+      : []),
     {
-      label: 'Registro sanitario',
-      value: isMedicine
-        ? (product.catalogMedicine?.registroSanitario ?? null)
-        : product.sanitaryRegistration,
+      label: isMvnd ? 'Autorización de importación' : 'Registro sanitario',
+      value:
+        isMedicine && !isMvnd
+          ? (product.catalogMedicine?.registroSanitario ?? null)
+          : product.sanitaryRegistration,
     },
     { label: 'IVA', value: taxLabel(product.taxCategory) },
   ];
@@ -187,6 +202,7 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
                     <th>Presentación</th>
                     <th>Unidad de venta</th>
                     {isMedicine && <th>CUM</th>}
+                    {isMedicine && <th>IUM</th>}
                     <th className='num'>Precio</th>
                     <th className='num'>Inventario</th>
                   </tr>
@@ -197,6 +213,7 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
                       <td>{presentation.name}</td>
                       <td className='font-light'>{presentation.packaging}</td>
                       {isMedicine && <td className='font-light'>{presentation.cum ?? '—'}</td>}
+                      {isMedicine && <td className='font-light'>{presentation.ium ?? '—'}</td>}
                       <td className='num'>
                         {presentation.price === null
                           ? '—'
@@ -286,7 +303,7 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
                     <p className='review-missing'>
                       <AlertTriangle size={16} />
                       Falta:{' '}
-                      {missingDocuments.map((type) => DOCUMENT_LABEL[type]).join(', ')}.
+                      {missingDocuments.map((type) => documentLabel(type, product.sanitaryRegime)).join(', ')}.
                     </p>
                   )}
                   <div className='order-actions'>
@@ -344,7 +361,7 @@ export const ProductReviewScreen = ({ productId }: { productId: string }) => {
                         <div className='document-slot-row'>
                         <div className='document-slot-text'>
                           <div className='document-slot-title'>
-                            <strong>{DOCUMENT_LABEL[type]}</strong>
+                            <strong>{documentLabel(type, product.sanitaryRegime)}</strong>
                             <span className={`document-state ${exigido ? 'is-neutral' : 'is-muted'}`}>
                               {exigido ? 'Obligatorio' : 'Opcional'}
                             </span>
