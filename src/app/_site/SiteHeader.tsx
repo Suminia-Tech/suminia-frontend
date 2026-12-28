@@ -73,12 +73,15 @@ const SearchForm = () => {
   };
 
   return (
-    <form className='site-search' role='search' onSubmit={submit}>
+    /* `action` y `name` son el respaldo: si el JavaScript no llega a cargar, el
+       navegador envia la busqueda al catalogo por su cuenta. */
+    <form className='site-search' role='search' action={SITE_PATHS.catalog} onSubmit={submit}>
       <label className='visually-hidden' htmlFor='site-search'>
         Buscar en el catálogo
       </label>
       <input
         id='site-search'
+        name='search'
         type='search'
         autoComplete='off'
         placeholder='Producto, marca o referencia'

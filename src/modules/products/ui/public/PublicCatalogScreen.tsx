@@ -371,7 +371,9 @@ export const PublicCatalogScreen = ({
             ) : products.length === 0 ? (
               <div className='store-empty'>
                 <p className='font-light'>
-                  No hay productos que cumplan los filtros seleccionados.
+                  {search
+                    ? `No se encontraron productos para «${search}». Verifica la ortografía o busca por categoría.`
+                    : 'No hay productos que cumplan los filtros seleccionados.'}
                 </p>
                 {activos > 0 && (
                   <button type='button' className='btn btn-outline-secondary btn-sm' onClick={limpia}>
