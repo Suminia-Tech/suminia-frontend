@@ -35,14 +35,14 @@ const useSession = () => {
   return { hydrated, conSesion: hydrated && isAuthenticated };
 };
 
-export const useCatalogProducts = (params: DatatableParams) => {
+export const useCatalogProducts = (params: DatatableParams, { skip = false } = {}) => {
   const { hydrated, conSesion } = useSession();
 
   const publico = useGetPublicProductsQuery(params, {
-    skip: !hydrated || conSesion,
+    skip: skip || !hydrated || conSesion,
   });
   const privado = useGetProductsQuery(params, {
-    skip: !conSesion,
+    skip: skip || !conSesion,
   });
 
   const query = conSesion ? privado : publico;

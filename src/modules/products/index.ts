@@ -18,6 +18,8 @@ export { FavoritesScreen } from './ui/buyer/FavoritesScreen';
 export { FavoriteToggle } from './ui/buyer/FavoriteToggle';
 /* Lo que suma al mismo envio que un producto del carrito. */
 export { EligibleProductsList } from './ui/buyer/EligibleProductsList';
+/* El buscador de la cabecera, con sugerencias. */
+export { CatalogSearch } from './ui/public/CatalogSearch';
 export { FeaturedProducts } from './ui/public/FeaturedProducts';
 export { CategoryPanels } from './ui/public/CategoryPanels';
 

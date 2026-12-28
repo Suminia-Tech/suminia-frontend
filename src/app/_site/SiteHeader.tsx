@@ -2,13 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { getAccountPath, getUserArea, useAuth } from '@/modules/auth';
 import { CartWidget } from '@/modules/cart';
 import { NotificationBell } from '@/modules/notifications';
 import { DeliveryCityPicker } from '@/modules/organizations';
+import { CatalogSearch } from '@/modules/products';
 import { SITE_PATHS } from '@/shared/config/site';
 import { useMounted } from '@/shared/hooks/useMounted';
 import { SiteIcon, useSessionHint } from '@/shared/ui';
@@ -62,39 +63,6 @@ const useCompact = (): boolean => {
   return compact;
 };
 
-const SearchForm = () => {
-  const router = useRouter();
-  const [term, setTerm] = useState('');
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const query = term.trim();
-    router.push(query ? `/catalog?search=${encodeURIComponent(query)}` : '/catalog');
-  };
-
-  return (
-    /* `action` y `name` son el respaldo: si el JavaScript no llega a cargar, el
-       navegador envia la busqueda al catalogo por su cuenta. */
-    <form className='site-search' role='search' action={SITE_PATHS.catalog} onSubmit={submit}>
-      <label className='visually-hidden' htmlFor='site-search'>
-        Buscar en el catálogo
-      </label>
-      <input
-        id='site-search'
-        name='search'
-        type='search'
-        autoComplete='off'
-        placeholder='Producto, marca o referencia'
-        value={term}
-        onChange={(event) => setTerm(event.target.value)}
-      />
-      <button type='submit' aria-label='Buscar'>
-        <SiteIcon name='search' />
-      </button>
-    </form>
-  );
-};
-
 export const SiteHeader = () => {
   const pathname = usePathname() ?? '';
   const compact = useCompact();
@@ -120,7 +88,7 @@ export const SiteHeader = () => {
               {isBuyer ? <DeliveryCityPicker /> : !waiting && <VisitorCityPicker />}
             </div>
           </div>
-          <SearchForm />
+          <CatalogSearch />
           <div className='site-header-tools'>
             <AccountMenu />
             <ul>
