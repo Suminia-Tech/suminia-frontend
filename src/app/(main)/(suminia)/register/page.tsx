@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import HomeScreen from '@/app/_home/HomeScreen';
-import { RegisterModal } from '@/modules/auth';
+import { AuthRouteModal } from '@/modules/auth';
 
 export const metadata: Metadata = {
   title: 'Registrarse',
@@ -10,11 +10,16 @@ export const metadata: Metadata = {
 
 /* Por su URL directa, el registro se abre como el modal que es, sobre la
    portada. Desde la aplicacion lo intercepta app/@modal/(.)register. */
-export default function RegisterPage() {
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string }>;
+}) {
+  const { type } = await searchParams;
   return (
     <>
       <HomeScreen />
-      <RegisterModal standalone />
+      <AuthRouteModal view='register' type={type} standalone />
     </>
   );
 }

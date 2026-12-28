@@ -1,4 +1,4 @@
-import Layout6 from '@/_template/Layout/Layout6';
+import { SiteShell } from '@/app/_site/SiteShell';
 import { PageSkeleton } from '@/shared/ui';
 
 /* Estas paginas montan su propio encabezado de tienda, de modo que mientras
@@ -6,12 +6,12 @@ import { PageSkeleton } from '@/shared/ui';
    desaparece y el clic cambia de pantalla al instante. */
 export default function Loading() {
   return (
-    <Layout6 isCategories={true}>
+    <SiteShell>
       <div className='store-page'>
         <div className='container'>
           <PageSkeleton variant='list' />
         </div>
       </div>
-    </Layout6>
+    </SiteShell>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Container } from 'reactstrap';
 
 import BreadCrumb from '@/_template/Components/Element/BreadCrumb';
-import Layout6 from '@/_template/Layout/Layout6';
+import { SiteShell } from '@/app/_site/SiteShell';
 
 export const metadata: Metadata = {
   title: 'Compromisos comerciales para proveedores',
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
    poder leer antes de aceptarla. El texto es el que entrego Suminia. */
 export default function CommercialCommitmentsPage() {
   return (
-    <Layout6 isCategories={true}>
+    <SiteShell>
       <BreadCrumb
         parent={'Compromisos comerciales'}
         title={'Compromisos comerciales para proveedores'}
@@ -81,6 +81,6 @@ export default function CommercialCommitmentsPage() {
           </article>
         </Container>
       </section>
-    </Layout6>
+    </SiteShell>
   );
 }

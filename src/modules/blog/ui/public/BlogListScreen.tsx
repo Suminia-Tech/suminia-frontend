@@ -1,14 +1,13 @@
 import Link from 'next/link';
-import { FileText } from 'react-feather';
 
-import { categoryPath } from '../../lib/blogPaths';
-import type { PublicArticleList } from '../../model/blog.types';
-import { BlogCard } from './BlogCard';
+import { formatDateTime } from '@/shared/lib/dates';
 
-/* La portada del blog y la de cada categoria. Se pinta en el servidor.
+import { articlePath, categoryPath } from '../../lib/blogPaths';
+import type { PublicArticleCard, PublicArticleList } from '../../model/blog.types';
 
-   La paginacion va con enlaces y no con botones: cada pagina tiene su URL y
-   un buscador puede recorrerlas. */
+/* La portada del blog y las paginas de categoria: el articulo mas reciente en
+   grande y los demas en rejilla. El orden, la paginacion y las categorias los da
+   el backend; esta pantalla se pinta en el servidor. */
 
 interface BlogListScreenProps {
   list: PublicArticleList | null;
@@ -22,81 +21,115 @@ const pageHref = (category: string | null, page: number): string => {
   return page > 1 ? `${base}?page=${page}` : base;
 };
 
+const Cover = ({ article, eager }: { article: PublicArticleCard; eager?: boolean }) => (
+  <figure>
+    {article.cover?.url && (
+      /* eslint-disable-next-line @next/next/no-img-element --
+         imagen de S3 ya optimizada por el backend. */
+      <img src={article.cover.url} alt={article.cover.alt} loading={eager ? 'eager' : 'lazy'} />
+    )}
+  </figure>
+);
+
+const Meta = ({ article }: { article: PublicArticleCard }) => (
+  <small>
+    {[article.category, formatDateTime(article.publishedAt), `${article.readingMinutes} min de lectura`]
+      .filter(Boolean)
+      .join(' · ')}
+  </small>
+);
+
 export const BlogListScreen = ({ list, category, categories }: BlogListScreenProps) => {
   const articles = list?.data ?? [];
   const meta = list?.meta;
+  /* El destacado, solo en la primera pagina: en la segunda ya no es el ultimo. */
+  const [lead, ...others] = articles;
+  const hasLead = Boolean(lead) && (meta?.page ?? 1) === 1;
+  const items = hasLead ? others : articles;
 
   return (
-    <section className='section-b-space blog-index'>
-      <div className='container-fluid-lg'>
-        <header className='blog-index-head'>
-          <h1>{category ?? 'Blog'}</h1>
-          <p className='font-light'>
-            {category
-              ? `Artículos de Suminia sobre ${category.toLowerCase()}.`
-              : 'Guías, normatividad y novedades del abastecimiento de medicamentos e insumos médicos.'}
-          </p>
-        </header>
+    <div className='site-ui site-page site-width blog-home'>
+      <h1>{category ?? 'Blog de Suminia'}</h1>
+      <p className='site-section-lead'>
+        {category
+          ? `Artículos de Suminia sobre ${category.toLowerCase()}.`
+          : 'Guías, normatividad y novedades del abastecimiento de medicamentos e insumos médicos.'}
+      </p>
 
-        {categories.length > 0 && (
-          <nav className='page-tabs blog-index-categories' aria-label='Categorías del blog'>
-            <Link href='/blog' className={category === null ? 'active' : undefined}>
-              Todos
+      {categories.length > 0 && (
+        <nav className='site-filters' aria-label='Categorías del blog'>
+          <Link href='/blog' aria-current={category === null ? 'page' : undefined}>
+            Todos
+          </Link>
+          {categories.map((name) => (
+            <Link
+              key={name}
+              href={categoryPath(name)}
+              aria-current={category === name ? 'page' : undefined}
+            >
+              {name}
             </Link>
-            {categories.map((name) => (
-              <Link
-                key={name}
-                href={categoryPath(name)}
-                className={category === name ? 'active' : undefined}
-                aria-current={category === name ? 'page' : undefined}
-              >
-                {name}
-              </Link>
-            ))}
-          </nav>
-        )}
+          ))}
+        </nav>
+      )}
 
-        {articles.length === 0 ? (
-          <div className='catalog-empty'>
-            <FileText size={30} />
-            <h5>{list ? 'Todavía no hay artículos publicados' : 'El blog no está disponible'}</h5>
-            <p className='font-light'>
-              {list
-                ? 'Vuelve pronto: estamos preparando contenido.'
-                : 'No fue posible cargar los artículos. Intenta de nuevo en unos minutos.'}
-            </p>
-          </div>
-        ) : (
-          <div className='blog-grid'>
-            {articles.map((article) => (
-              <BlogCard key={article.slug} article={article} />
-            ))}
-          </div>
-        )}
+      {articles.length === 0 && (
+        <div className='site-surface'>
+          <h2>{list ? 'Todavía no hay artículos publicados' : 'El blog no está disponible'}</h2>
+          <p className='site-section-lead'>
+            {list
+              ? 'Estamos preparando contenido para esta sección.'
+              : 'No fue posible cargar los artículos. Intenta de nuevo en unos minutos.'}
+          </p>
+        </div>
+      )}
 
-        {meta && meta.totalPages > 1 && (
-          <nav className='blog-pagination' aria-label='Páginas del blog'>
-            {meta.page > 1 ? (
-              <Link href={pageHref(category, meta.page - 1)} className='btn btn-outline-secondary btn-sm'>
-                Anterior
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span className='font-light'>
-              Página {meta.page} de {meta.totalPages}
-            </span>
-            {meta.page < meta.totalPages ? (
-              <Link href={pageHref(category, meta.page + 1)} className='btn btn-outline-secondary btn-sm'>
-                Siguiente
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        )}
-      </div>
-    </section>
+      {hasLead && (
+        <Link href={articlePath(lead.slug)} className='blog-lead'>
+          <Cover article={lead} eager />
+          <div>
+            <h2>{lead.title}</h2>
+            <p>{lead.excerpt}</p>
+            <Meta article={lead} />
+          </div>
+        </Link>
+      )}
+
+      {items.length > 0 && (
+        <div className={`blog-items${items.length === 4 ? ' is-four' : ''}`}>
+          {items.map((article) => (
+            <Link key={article.slug} href={articlePath(article.slug)}>
+              <Cover article={article} />
+              <h3>{article.title}</h3>
+              <p>{article.excerpt}</p>
+              <Meta article={article} />
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {meta && meta.totalPages > 1 && (
+        <nav className='blog-pages' aria-label='Páginas del blog'>
+          {meta.page > 1 ? (
+            <Link href={pageHref(category, meta.page - 1)} className='site-btn is-secondary'>
+              Anterior
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Página {meta.page} de {meta.totalPages}
+          </span>
+          {meta.page < meta.totalPages ? (
+            <Link href={pageHref(category, meta.page + 1)} className='site-btn is-secondary'>
+              Siguiente
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
+    </div>
   );
 };
 

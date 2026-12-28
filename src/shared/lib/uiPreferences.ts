@@ -9,6 +9,7 @@
 
 const SIDEBAR_COLLAPSED_KEY = 'ui.sidebarCollapsed';
 const DELIVERY_LOCATION_KEY = 'ui.deliveryLocationId';
+const VISITOR_CITY_KEY = 'ui.visitorCity';
 /* Con IVA o sin el vive en memoria y no en localStorage: la visualizacion
    predeterminada es sin IVA, y cada visita empieza en ella. */
 let pricesWithTax = false;
@@ -80,6 +81,16 @@ export const uiPreferences = {
 
   setDeliveryLocationId(id: string): void {
     write(DELIVERY_LOCATION_KEY, id || null);
+  },
+
+  /* La ciudad que indica un visitante sin sesion en la cabecera. No es una sede
+     —esas son de la empresa y salen del backend—, solo la ciudad. */
+  getVisitorCity(): string {
+    return read(VISITOR_CITY_KEY) ?? '';
+  },
+
+  setVisitorCity(city: string): void {
+    write(VISITOR_CITY_KEY, city || null);
   },
 
   /* Los precios del catalogo con IVA o sin el. Sin IVA por omision: asi

@@ -28,3 +28,8 @@ export { SessionHintProvider, useSessionHint } from './SessionHint';
 export { VideoDock } from './VideoDock';
 export { default as MoneyInput, formatMoneyInput } from './MoneyInput';
 export { default as SiteFooter } from './SiteFooter';
+export { SiteIcon } from './SiteIcon';
+export { ExpandingPanels } from './ExpandingPanels';
+export type { ExpandingPanel } from './ExpandingPanels';
+export { SectionHead } from './SectionHead';
+export { CookieBar } from './CookieBar';

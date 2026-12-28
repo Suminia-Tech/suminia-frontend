@@ -2,8 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import Cookie1 from '@/_template/Layout/Common/Cookie/Cookie1';
-import { SiteFooter } from '@/shared/ui';
+import { CookieBar, SiteFooter } from '@/shared/ui';
 import TapTop from '@/_template/Layout/Common/TapTop';
 
 import AreaHeader, { type AreaNavItem } from './AreaHeader';
@@ -28,7 +27,7 @@ const AreaShell = ({ nav, homeHref, children, headerTop }: AreaShellProps) => (
       {headerTop}
     </AreaHeader>
     {children}
-    <Cookie1 />
+    <CookieBar />
     <TapTop />
     <SiteFooter />
   </>

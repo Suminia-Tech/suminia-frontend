@@ -1,53 +1,47 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
-import { Modal, ModalBody, ModalHeader } from 'reactstrap';
+import { useState } from 'react';
 
-import { OPENLOGINMODAL } from '@/_template/ReduxToolkit/Reducers/ModalReducer';
-import { useAppDispatch } from '@/store/hooks';
+import type { OrganizationType } from '../model/auth.types';
+import { AuthModal } from './AuthModal';
 
-/* Una pantalla de acceso —registro, recuperar la contraseña— abierta como
-   modal sobre la pagina en la que se estaba, igual que el inicio de sesion.
-   La montan las rutas interceptadas de app/@modal cuando se llega desde la
+/* La ventana de acceso abierta por su ruta: /register y /forgot-password. La
+   montan las rutas interceptadas de app/@modal cuando se llega desde la
    aplicacion.
 
-   Cerrar es volver atras: el modal es una entrada del historial, de modo que
-   el boton de atras del navegador tambien lo cierra. Volver al acceso cierra
-   este modal y abre el de inicio de sesion.
-
-   Por su URL directa —la de un correo o un buscador— la pagina pinta la
-   portada debajo y este mismo modal encima (`standalone`). Ahi no hay atras
-   dentro de la aplicacion, y cerrar lleva a la portada. */
+   Cerrar es volver atras: el modal es una entrada del historial, de modo que el
+   boton de atras del navegador tambien lo cierra. Por su URL directa —la de un
+   correo o un buscador— la pagina pinta la portada debajo y este mismo modal
+   encima (`standalone`): ahi no hay atras dentro de la aplicacion, y cerrar
+   lleva a la portada. */
 interface AuthRouteModalProps {
-  className?: string;
-  size?: 'lg' | 'xl';
-  centered?: boolean;
+  view: 'register' | 'forgot';
+  /** El valor de ?type= en /register. */
+  type?: string;
   standalone?: boolean;
-  children: (volverAlAcceso: () => void) => ReactNode;
 }
 
-const AuthRouteModal = ({ className, size, centered, standalone, children }: AuthRouteModalProps) => {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
+const TYPES: Record<string, OrganizationType> = { buyer: 'BUYER', supplier: 'SUPPLIER' };
 
-  const cerrar = () => (standalone ? router.replace('/') : router.back());
-  const volverAlAcceso = () => {
-    cerrar();
-    dispatch(OPENLOGINMODAL());
+export const AuthRouteModal = ({ view, type, standalone }: AuthRouteModalProps) => {
+  const router = useRouter();
+  const [open, setOpen] = useState(true);
+
+  const close = () => {
+    setOpen(false);
+    if (standalone) router.replace('/');
+    else router.back();
   };
 
   return (
-    <Modal
-      className={className ? `login-modal ${className}` : 'login-modal'}
-      isOpen
-      toggle={cerrar}
-      size={size}
-      centered={centered}
-    >
-      <ModalHeader toggle={cerrar}></ModalHeader>
-      <ModalBody>{children(volverAlAcceso)}</ModalBody>
-    </Modal>
+    <AuthModal
+      isOpen={open}
+      initialView={view}
+      initialType={type ? TYPES[type] : undefined}
+      onClose={close}
+      onEntered={() => setOpen(false)}
+    />
   );
 };
 

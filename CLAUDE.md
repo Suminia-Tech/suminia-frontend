@@ -85,6 +85,7 @@ app/(main)/admin/       ← area del personal interno de Suminia
 app/(main)/(suminia)/   ← publico: registro, verificacion, recuperar contrasena
 app/(main)/(template)/  ← demos de Voxo, se borran por partes
 app/(site)/blog/        ← blog publico, pintado en el servidor y sin loading.tsx
+app/_site/              ← chasis del sitio publico y la tienda: SiteShell y SiteHeader
 ```
 
 **Las URLs van en ingles**, como los modulos y los endpoints del backend; el espanol se
@@ -116,7 +117,7 @@ verificacion de correo— va en `(suminia)/`.
   pintan en el servidor por SEO (el blog) leen con `shared/api/publicFetch.ts`, y viven
   en `app/(site)/`, fuera del `loading.tsx` de `(main)`, para responder 404 y 301 reales.
 - **`localStorage` solo en `shared/lib/`.** Hoy lo tocan `tokenStorage.ts` (la sesión),
-  `cookieConsent.ts` (el aviso de cookies) y `uiPreferences.ts` (el panel contraído y la sede de entrega de la cabecera).
+  `cookieConsent.ts` (las preferencias de cookies) y `uiPreferences.ts` (el panel contraído, la sede de entrega de la cabecera y la ciudad del visitante).
   Ningún otro archivo lo usa: si hace falta persistir algo nuevo, se añade un módulo ahí.
   Para leerlo desde un componente, `useSyncExternalStore` en lugar de un efecto: el
   servidor no ve `localStorage`, y arrancar con otro valor desajusta la hidratación.
@@ -134,6 +135,12 @@ verificacion de correo— va en `(suminia)/`.
   `_template/` y reutilizar sus clases y su estructura. No introducir componentes de
   Bootstrap sin estilar (`Card`, `Alert`, `FormGroup`) cuando el tema ya resuelve ese
   caso. Vocabulario del tema, con los archivos donde está definido:
+
+  El **sitio publico** —portada, guias, ecosistema, Quienes somos, cabecera, pie y ventanas
+  de acceso— tiene su propio diseño: cuelga de `.site-ui` y vive en `src/styles/_site-*.scss`,
+  con piezas en `shared/ui` (`SiteIcon`, `SectionHead`, `ExpandingPanels`) y pantallas en
+  `modules/site`. Iniciar sesion, crear cuenta y recuperar contraseña son una sola ventana
+  (`modules/auth/ui/AuthModal`). Las areas de trabajo, el catalogo y la ficha siguen con el tema:
 
   | Para | Usar | Definido en |
   |---|---|---|

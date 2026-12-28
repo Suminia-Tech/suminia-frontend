@@ -16,6 +16,13 @@ export const useDeliveryLocationId = (): string =>
     () => '',
   );
 
+export const useVisitorCity = (): string =>
+  useSyncExternalStore(
+    uiPreferences.subscribe,
+    () => uiPreferences.getVisitorCity(),
+    () => '',
+  );
+
 export const usePricesWithTax = (): boolean =>
   useSyncExternalStore(
     uiPreferences.subscribe,

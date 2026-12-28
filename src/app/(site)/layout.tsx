@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import Layout6 from '@/_template/Layout/Layout6';
+import { SiteShell } from '@/app/_site/SiteShell';
 
 /* El chasis del blog publico: el de la portada y la tienda, con su cabecera
    y su pie.
@@ -18,8 +18,8 @@ import Layout6 from '@/_template/Layout/Layout6';
    sin el, y la pagina empezaba con 70px de vacio bajo el menu. */
 export default function BlogLayout({ children }: { children: ReactNode }) {
   return (
-    <Layout6 isCategories={true}>
+    <SiteShell>
       <div className='store-page'>{children}</div>
-    </Layout6>
+    </SiteShell>
   );
 }

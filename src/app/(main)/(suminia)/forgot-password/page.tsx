@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import HomeScreen from '@/app/_home/HomeScreen';
-import { ForgotPasswordModal } from '@/modules/auth';
+import { AuthRouteModal } from '@/modules/auth';
 
 export const metadata: Metadata = {
   title: 'Olvidé mi contraseña',
@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <HomeScreen />
-      <ForgotPasswordModal standalone />
+      <AuthRouteModal view='forgot' standalone />
     </>
   );
 }

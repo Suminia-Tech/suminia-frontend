@@ -44,7 +44,8 @@ src/modules/
 ├── products/         ← producto: catálogo, filtros, detalle         (planificado)
 ├── orders/           ← pedidos, su pago por transferencia y las cotizaciones
 ├── finance/          ← lo de finanzas: configuración, liquidaciones, crédito y tablero
-└── blog/             ← editor del blog (admin) y blog público
+├── blog/             ← editor del blog (admin) y blog público
+└── site/             ← sitio público: portada, guías, ecosistema y Quiénes somos
 ```
 
 ### `organizations` consume dos módulos del backend
@@ -123,6 +124,8 @@ app/(main)/
 
 app/(site)/blog/     el blog publico, fuera de (main): ver "Paginas que se
                      leen desde el servidor"
+app/_site/           el chasis del sitio publico y la tienda. Va en app/ porque su
+                     cabecera reune piezas de varios modulos
 ```
 
 Las URLs van en inglés como el resto del código —los módulos y los endpoints del backend

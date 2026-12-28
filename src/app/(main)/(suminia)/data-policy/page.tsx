@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Container } from 'reactstrap';
 
 import BreadCrumb from '@/_template/Components/Element/BreadCrumb';
-import Layout6 from '@/_template/Layout/Layout6';
+import { SiteShell } from '@/app/_site/SiteShell';
 import { DATA_POLICY_EFFECTIVE_DATE, DATA_RESPONSIBLE } from '@/shared/config/legal';
 
 export const metadata: Metadata = {
@@ -24,7 +24,7 @@ export default function DataPolicyPage() {
   const { name, email, country } = DATA_RESPONSIBLE;
 
   return (
-    <Layout6 isCategories={true}>
+    <SiteShell>
       <BreadCrumb
         parent={'Política de Tratamiento de Datos'}
         title={'Política de Tratamiento de Datos'}
@@ -213,6 +213,6 @@ export default function DataPolicyPage() {
           </article>
         </Container>
       </section>
-    </Layout6>
+    </SiteShell>
   );
 }

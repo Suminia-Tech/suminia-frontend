@@ -2,13 +2,14 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Input } from 'reactstrap';
 
 import { OPENLOGINMODAL } from '@/_template/ReduxToolkit/Reducers/ModalReducer';
 import { extractErrorMessage } from '@/shared/lib/apiError';
+import { SiteIcon } from '@/shared/ui';
 import { useAppDispatch } from '@/store/hooks';
 
 import { useResendVerificationMutation, useVerifyEmailMutation } from '../api/authApi';
+import { AuthField } from './AuthField';
 
 /* Destino del enlace que envia el backend al registrarse:
    {FRONTEND_URL}/verify-email?token=<token>
@@ -73,80 +74,68 @@ export const VerifyEmailScreen = () => {
   };
 
   return (
-    <section className='log-in-section section-b-space'>
-      <div className='container-fluid-lg w-100'>
-        <div className='row justify-content-center'>
-          <div className='col-xxl-5 col-xl-6 col-lg-8 col-md-10'>
-            <div className='log-in-box text-center'>
-              {status === 'verifying' && (
-                <>
-                  <h3>Verificando tu correo...</h3>
-                  <p className='text-muted'>Esto toma solo un momento.</p>
-                </>
+    <div className='site-ui site-width auth-page'>
+      <div className='auth-form' aria-live='polite'>
+        {status === 'verifying' && (
+          <>
+            <h1>Verificando tu correo</h1>
+            <p>El proceso tarda unos segundos.</p>
+          </>
+        )}
+
+        {status === 'success' && (
+          <>
+            <span className='site-dialog-orb is-done'>
+              <SiteIcon name='check' />
+            </span>
+            <h1>Correo verificado</h1>
+            <p>Tu cuenta está activa. Inicia sesión para continuar.</p>
+            <button
+              type='button'
+              className='site-btn is-block'
+              onClick={() => {
+                router.push('/');
+                dispatch(OPENLOGINMODAL());
+              }}
+            >
+              Iniciar sesión
+            </button>
+          </>
+        )}
+
+        {(status === 'error' || status === 'missing-token') && (
+          <>
+            <h1>No fue posible verificar el correo</h1>
+            <p>
+              {status === 'missing-token'
+                ? 'El enlace está incompleto. Ábrelo de nuevo desde el correo que recibiste.'
+                : errorMessage}
+            </p>
+            <p>El enlace caduca en 2 horas. Escribe tu correo para recibir uno nuevo.</p>
+            <form onSubmit={handleResend}>
+              <AuthField label='Correo electrónico' htmlFor='verify-email'>
+                <input
+                  id='verify-email'
+                  type='email'
+                  autoComplete='username'
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+              </AuthField>
+              {resendMessage && (
+                <p className={resendMessage.type === 'ok' ? 'site-field-hint' : 'site-field-error'}>
+                  {resendMessage.text}
+                </p>
               )}
-
-              {status === 'success' && (
-                <>
-                  <h3>Correo verificado</h3>
-                  <p className='text-muted'>Tu cuenta ya está activa. Puedes iniciar sesión.</p>
-                  <button
-                    type='button'
-                    className='btn btn-animation w-100 mt-3'
-                    onClick={() => {
-                      router.push('/');
-                      dispatch(OPENLOGINMODAL());
-                    }}
-                  >
-                    Iniciar sesión
-                  </button>
-                </>
-              )}
-
-              {(status === 'error' || status === 'missing-token') && (
-                <>
-                  <h3>No pudimos verificar tu correo</h3>
-                  <p className='text-muted'>
-                    {status === 'missing-token'
-                      ? 'El enlace no incluye un token de verificación.'
-                      : errorMessage}
-                  </p>
-
-                  <p className='text-muted mt-4'>
-                    El enlace enviado a tu correo caduca en 2 horas. Escribe tu correo y te
-                    enviaremos uno nuevo.
-                  </p>
-
-                  <form onSubmit={handleResend} className='mt-3'>
-                    <Input
-                      type='email'
-                      placeholder='Tu correo electrónico'
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      required
-                    />
-                    <button
-                      type='submit'
-                      className='btn btn-animation w-100 mt-3'
-                      disabled={isResending}
-                    >
-                      {isResending ? 'Enviando...' : 'Reenviar correo de verificación'}
-                    </button>
-                  </form>
-
-                  {resendMessage && (
-                    <p
-                      className={`mt-3 ${resendMessage.type === 'ok' ? 'text-success' : 'text-danger'}`}
-                    >
-                      {resendMessage.text}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+              <button type='submit' className='site-btn is-block' disabled={isResending}>
+                {isResending ? 'Enviando...' : 'Reenviar correo de verificación'}
+              </button>
+            </form>
+          </>
+        )}
       </div>
-    </section>
+    </div>
   );
 };
 

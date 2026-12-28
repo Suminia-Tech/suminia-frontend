@@ -19,8 +19,7 @@ export { FavoriteToggle } from './ui/buyer/FavoriteToggle';
 /* Lo que suma al mismo envio que un producto del carrito. */
 export { EligibleProductsList } from './ui/buyer/EligibleProductsList';
 export { FeaturedProducts } from './ui/public/FeaturedProducts';
-export { CategoryGrid } from './ui/public/CategoryGrid';
-export { CategoryShowcase } from './ui/public/CategoryShowcase';
+export { CategoryPanels } from './ui/public/CategoryPanels';
 
 export {
   useGetPublicCategoriesQuery,

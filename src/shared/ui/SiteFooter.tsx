@@ -1,101 +1,106 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Mail, MapPin } from 'react-feather';
 
-import { COMMERCIAL_COMMITMENTS_PATH, DATA_POLICY_PATH, DATA_RESPONSIBLE } from '../config/legal';
+import { COMMERCIAL_COMMITMENTS_PATH, DATA_POLICY_PATH } from '../config/legal';
+import { SITE_CONTACT, SITE_PATHS, SITE_SOCIAL } from '../config/site';
+import { CookieSettingsButton } from './CookieSettingsButton';
+import { SiteIcon } from './SiteIcon';
 
-/* El pie publico de Suminia. Sustituye al de la plantilla, que mostraba un
-   telefono, una direccion y un correo de ejemplo, enlaces a paginas demo y
-   tarjetas de pago que Suminia no recibe.
+/* El pie publico de Suminia.
 
-   Solo publica lo que esta confirmado: el correo de soporte y el pais. El
-   telefono y la direccion se añaden en shared/config/legal.ts cuando la
-   empresa los tenga, en vez de publicar un dato inventado.
-
-   Va con estilos propios (site-footer en index.scss) porque el
-   pie del tema esta pensado para una tienda: columnas de enlaces sueltas y un
-   bloque de telefono que aqui no aplican. */
+   Solo publica lo que esta confirmado. WhatsApp y las redes salen de
+   shared/config/site.ts y no se pintan mientras esten vacios. */
 
 const COLUMNS = [
   {
     title: 'Plataforma',
     links: [
-      { label: 'Inicio', href: '/' },
-      { label: 'Quiénes somos', href: '/about' },
-      { label: 'Catálogo', href: '/catalog' },
-      { label: 'Blog', href: '/blog' },
+      { label: 'Catálogo', href: SITE_PATHS.catalog },
+      { label: 'Ecosistema Suminia', href: SITE_PATHS.ecosystem },
+      { label: 'Nosotros', href: SITE_PATHS.about },
+      { label: 'Cómo funciona Suminia', href: SITE_PATHS.howItWorks },
+      { label: 'Blog', href: SITE_PATHS.blog },
     ],
   },
   {
-    title: 'Empresas',
+    title: 'Accesos',
     links: [
-      { label: 'Registrar tu empresa', href: '/register' },
+      { label: 'Compradores', href: SITE_PATHS.buyers },
+      { label: 'Proveedores', href: SITE_PATHS.suppliers },
       { label: 'Compromisos comerciales', href: COMMERCIAL_COMMITMENTS_PATH },
+      { label: 'Crear cuenta', href: SITE_PATHS.register },
     ],
   },
 ];
 
-const SiteFooter = () => (
-  <footer className='site-footer'>
-    <div className='container'>
-      <div className='site-footer-cta'>
-        <div>
-          <p className='site-footer-cta-title'>Compra y vende medicamentos e insumos médicos entre empresas</p>
-          <p className='site-footer-cta-text'>
-            Farmacias, clínicas, IPS y proveedores validados en una misma plataforma.
-          </p>
-        </div>
-        <Link href='/register' className='site-footer-cta-button'>
-          Registrar tu empresa
-          <ArrowRight size={16} />
-        </Link>
-      </div>
+const SiteFooter = () => {
+  const social = SITE_SOCIAL.filter((item) => item.url);
 
-      <div className='site-footer-grid'>
-        <div className='site-footer-brand'>
-          <Link href='/' className='site-footer-logo' aria-label='Suminia'>
-            <Image src='/assets/images/favicon/icon-192.png' width={30} height={30} alt='' />
-            <Image src='/assets/images/logo.png' width={126} height={28} alt='Suminia' unoptimized />
-          </Link>
-          <p>
-            Marketplace B2B de medicamentos, dispositivos médicos e insumos para el sector salud en Colombia.
-          </p>
-        </div>
+  return (
+    <footer className='site-ui site-footer'>
+      <div className='site-width'>
+        <div className='site-footer-grid'>
+          <div>
+            <Link href='/' aria-label='Suminia, inicio'>
+              <Image src='/assets/images/site/logo.png' width={158} height={37} alt='Suminia' unoptimized />
+            </Link>
+            <p className='site-footer-tagline'>Tecnología para el abastecimiento en salud</p>
+            {social.length > 0 && (
+              <div className='site-footer-social'>
+                {social.map((item) => (
+                  <a key={item.icon} href={item.url} aria-label={`${item.label} de Suminia`} rel='noopener noreferrer' target='_blank'>
+                    <SiteIcon name={item.icon} />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
 
-        {COLUMNS.map((columna) => (
-          <nav key={columna.title} className='site-footer-column' aria-label={columna.title}>
-            <p className='site-footer-title'>{columna.title}</p>
-            <ul className='site-footer-links'>
-              {columna.links.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href}>{link.label}</Link>
+          {COLUMNS.map((column) => (
+            <nav key={column.title} aria-label={column.title}>
+              <h2>{column.title}</h2>
+              <ul>
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+
+          <div>
+            <h2>Contacto</h2>
+            <ul>
+              <li>
+                <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
+              </li>
+              {SITE_CONTACT.whatsapp && (
+                <li>
+                  <a href={`https://wa.me/${SITE_CONTACT.whatsapp}`} rel='noopener noreferrer' target='_blank'>
+                    WhatsApp Business
+                  </a>
                 </li>
-              ))}
+              )}
+              <li className='site-footer-text'>{SITE_CONTACT.city}</li>
             </ul>
-          </nav>
-        ))}
+          </div>
+        </div>
 
-        <div className='site-footer-column'>
-          <p className='site-footer-title'>Contacto</p>
-          <ul className='site-footer-links site-footer-contact'>
+        <div className='site-footer-bottom'>
+          <span>© {new Date().getFullYear()} Suminia</span>
+          <ul>
             <li>
-              <Mail size={16} />
-              <a href={`mailto:${DATA_RESPONSIBLE.email}`}>{DATA_RESPONSIBLE.email}</a>
+              <Link href={DATA_POLICY_PATH}>Política de tratamiento de datos</Link>
             </li>
             <li>
-              <MapPin size={16} />
-              <span>{DATA_RESPONSIBLE.country}</span>
+              <CookieSettingsButton />
             </li>
           </ul>
         </div>
       </div>
-
-      <div className='site-footer-bottom'>
-        <p>© {new Date().getFullYear()} Suminia. Todos los derechos reservados.</p>
-        <Link href={DATA_POLICY_PATH}>Política de tratamiento de datos</Link>
-      </div>
-    </div>
-  </footer>
-);
+    </footer>
+  );
+};
 
 export default SiteFooter;

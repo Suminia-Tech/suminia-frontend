@@ -2,15 +2,16 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Input } from 'reactstrap';
 
 import { OPENLOGINMODAL } from '@/_template/ReduxToolkit/Reducers/ModalReducer';
 import { extractErrorMessage } from '@/shared/lib/apiError';
-import { PasswordToggle } from '@/shared/ui';
+import { STRONG_PASSWORD_HINT } from '@/shared/lib/validators';
+import { PasswordField, SiteIcon } from '@/shared/ui';
 import { useAppDispatch } from '@/store/hooks';
 
 import { useResetPasswordMutation, useValidateResetTokenMutation } from '../api/authApi';
 import { validatePasswordFields } from '../lib/passwordForm';
+import { AuthField } from './AuthField';
 
 /* Destino del enlace que envia el backend al pedir un restablecimiento:
    {FRONTEND_URL}/reset-password?token=<token>
@@ -31,11 +32,10 @@ export const ResetPasswordScreen = () => {
 
   const [status, setStatus] = useState<Status>(token ? 'validating' : 'invalid');
   const [errorMessage, setErrorMessage] = useState<string | null>(
-    token ? null : 'El enlace no incluye un token de restablecimiento.',
+    token ? null : 'El enlace está incompleto. Ábrelo de nuevo desde el correo que recibiste.',
   );
   const [form, setForm] = useState({ password: '', confirmPassword: '' });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const [visible, setVisible] = useState({ password: false, confirmPassword: false });
 
   useEffect(() => {
     if (!token) return;
@@ -56,9 +56,6 @@ export const ResetPasswordScreen = () => {
       setErrors((current) => ({ ...current, [field]: undefined }));
     };
 
-  const toggleVisible = (field: 'password' | 'confirmPassword') => () =>
-    setVisible((current) => ({ ...current, [field]: !current[field] }));
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!token) return;
@@ -76,105 +73,87 @@ export const ResetPasswordScreen = () => {
   };
 
   return (
-    <div className='login-section'>
-      <div className='materialContainer'>
-        <div className='box'>
-          {status === 'validating' && (
-            <>
-              <div className='login-title'>
-                <h2>Comprobando el enlace</h2>
-              </div>
-              <p className='text-muted'>Esto toma solo un momento.</p>
-            </>
-          )}
+    <div className='site-ui site-width auth-page'>
+      <div className='auth-form' aria-live='polite'>
+        {status === 'validating' && (
+          <>
+            <h1>Comprobando el enlace</h1>
+            <p>El proceso tarda unos segundos.</p>
+          </>
+        )}
 
-          {status === 'ready' && (
-            <>
-              <div className='login-title'>
-                <h2>Nueva contraseña</h2>
-              </div>
-
-              <form onSubmit={handleSubmit} noValidate>
-                <div className='input'>
-                  <Input
-                    type={visible.password ? 'text' : 'password'}
-                    placeholder='Nueva contraseña'
-                    value={form.password}
-                    onChange={handleChange('password')}
-                    invalid={!!errors.password}
-                  />
-                  <PasswordToggle visible={visible.password} onToggle={toggleVisible('password')} />
-                  <span className='spin'></span>
-                  {errors.password && (
-                    <small className='text-danger d-block mt-1'>{errors.password}</small>
-                  )}
-                </div>
-
-                <div className='input'>
-                  <Input
-                    type={visible.confirmPassword ? 'text' : 'password'}
-                    placeholder='Confirmar contraseña'
-                    value={form.confirmPassword}
-                    onChange={handleChange('confirmPassword')}
-                    invalid={!!errors.confirmPassword}
-                  />
-                  <PasswordToggle
-                    visible={visible.confirmPassword}
-                    onToggle={toggleVisible('confirmPassword')}
-                  />
-                  <span className='spin'></span>
-                  {errors.confirmPassword && (
-                    <small className='text-danger d-block mt-1'>{errors.confirmPassword}</small>
-                  )}
-                </div>
-
-                <div className='button login button-1'>
-                  <button type='submit' className='btn btn-animation w-100' disabled={isLoading}>
-                    {isLoading ? 'Guardando...' : 'Restablecer contraseña'}
-                  </button>
-                </div>
-              </form>
-            </>
-          )}
-
-          {status === 'done' && (
-            <>
-              <div className='login-title'>
-                <h2>Contraseña actualizada</h2>
-              </div>
-              <p>Ya puedes iniciar sesión con tu nueva contraseña.</p>
-              <button
-                type='button'
-                className='btn btn-animation w-100 mt-3'
-                onClick={() => {
-                  router.push('/');
-                  dispatch(OPENLOGINMODAL());
-                }}
+        {status === 'ready' && (
+          <>
+            <h1>Nueva contraseña</h1>
+            <form onSubmit={handleSubmit} noValidate>
+              <AuthField
+                label='Contraseña'
+                htmlFor='reset-password'
+                error={errors.password}
+                hint={`${STRONG_PASSWORD_HINT}.`}
               >
-                Iniciar sesión
-              </button>
-            </>
-          )}
-
-          {status === 'invalid' && (
-            <>
-              <div className='login-title'>
-                <h2>Enlace no válido</h2>
-              </div>
-              <p className='text-muted'>{errorMessage}</p>
-              <p className='text-muted'>
-                El enlace enviado a tu correo caduca en 2 horas. Solicita uno nuevo.
-              </p>
-              <button
-                type='button'
-                className='btn btn-animation w-100 mt-3'
-                onClick={() => router.push('/forgot-password')}
+                <PasswordField
+                  id='reset-password'
+                  autoComplete='new-password'
+                  value={form.password}
+                  onChange={handleChange('password')}
+                  invalid={Boolean(errors.password)}
+                />
+              </AuthField>
+              <AuthField
+                label='Confirmar contraseña'
+                htmlFor='reset-confirm'
+                error={errors.confirmPassword}
               >
-                Solicitar otro enlace
+                <PasswordField
+                  id='reset-confirm'
+                  autoComplete='new-password'
+                  value={form.confirmPassword}
+                  onChange={handleChange('confirmPassword')}
+                  invalid={Boolean(errors.confirmPassword)}
+                />
+              </AuthField>
+              <button type='submit' className='site-btn is-block' disabled={isLoading}>
+                {isLoading ? 'Guardando...' : 'Restablecer contraseña'}
               </button>
-            </>
-          )}
-        </div>
+            </form>
+          </>
+        )}
+
+        {status === 'done' && (
+          <>
+            <span className='site-dialog-orb is-done'>
+              <SiteIcon name='check' />
+            </span>
+            <h1>Contraseña actualizada</h1>
+            <p>Inicia sesión con tu nueva contraseña.</p>
+            <button
+              type='button'
+              className='site-btn is-block'
+              onClick={() => {
+                router.push('/');
+                dispatch(OPENLOGINMODAL());
+              }}
+            >
+              Iniciar sesión
+            </button>
+          </>
+        )}
+
+        {status === 'invalid' && (
+          <>
+            <h1>Enlace no válido</h1>
+            <p>{errorMessage}</p>
+            <p>El enlace enviado a tu correo caduca en 2 horas. Solicita uno nuevo.</p>
+            <button
+              type='button'
+              className='site-btn is-block'
+              onClick={() => router.push('/forgot-password')}
+            >
+              Solicitar otro enlace
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
