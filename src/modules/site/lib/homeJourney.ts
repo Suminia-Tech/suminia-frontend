@@ -1050,12 +1050,14 @@ export function createHomeJourney({
     root.dataset.journeyActive = 'true';
   }
 
+  /* Arranca ya, sin esperar a la tipografia: el fondo tiene que verse desde el
+     principio. Al llegar la fuente se vuelven a medir los nombres. */
   let alive = true;
   document.fonts.ready.then(() => {
     if (!alive) return;
     measure();
-    start();
   });
+  start();
 
   return () => {
     alive = false;

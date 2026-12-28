@@ -98,14 +98,17 @@ void main() {
     float fold = .5 + .5 * sin(6.2832 * (b * 1.35 + a * .5));
     fold = fold * fold * (3. - 2. * fold);
 
-    vec3 tone = mix(BLUE, GREEN, smoothstep(.25, .75, cloud(k * .8 + 17.)));
+    /* La cantidad de color es casi fija: los pliegues se leen sobre todo por el
+       cambio de tono. Cuando dependian de la intensidad, el fondo iba de palido a
+       fuerte segun el momento. */
+    vec3 tone = mix(BLUE, GREEN, smoothstep(.25, .75, cloud(k * .8 + 17.) + (fold - .5) * .3));
     tone = mix(tone, NAVY, smoothstep(.52, .82, cloud(k * .95 + 31.)));
     float pulse = 0.;
     for (int i = 0; i < ${count}; i++) {
       vec2 o = (near - nodes[i].xy) / scale;
       pulse += nodes[i].z * exp(-dot(o, o) / 26000.);
     }
-    color = mix(WHITE, tone, clamp(.3 + .62 * fold + .25 * pulse, 0., 1.) * edges * awayFromTitle(p));
+    color = mix(WHITE, tone, clamp(.72 + .26 * fold + .1 * pulse, 0., 1.) * edges * awayFromTitle(p));
   }
   /* Trama minima: sin ella un degradado tan claro muestra escalones. */
   float dither = (hash(gl_FragCoord.xy + .37) + hash(gl_FragCoord.yx + 7.13) - 1.) / 255.;
