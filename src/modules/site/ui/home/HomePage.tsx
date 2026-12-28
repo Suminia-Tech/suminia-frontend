@@ -65,7 +65,7 @@ export const HomePage = ({ renderCategories, renderProducts, news }: HomePagePro
 
   return (
     <div className='site-ui home-page' ref={root}>
-      <canvas className='home-silk' data-rings-silk aria-hidden='true' />
+      <canvas className='home-galaxy' data-rings-galaxy aria-hidden='true' />
       <canvas className='home-glow' data-rings-glow aria-hidden='true' />
       <canvas className='home-rings' data-rings-canvas aria-hidden='true' />
 

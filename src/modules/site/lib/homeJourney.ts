@@ -2,8 +2,8 @@ import { CATEGORY_THEMES, type CategoryKey } from '@/shared/config/categoryTheme
 import { SITE_ICONS, type SiteIconName } from '@/shared/lib/siteIcons';
 
 import { approach, clamp, isNarrow, lerp, smooth } from './math';
+import { createRingGalaxy } from './ringGalaxy';
 import { clearBehindTitle, createRingGlow } from './ringGlow';
-import { createRingSilk } from './ringSilk';
 
 /* El movimiento de la portada: los anillos que rodean el titular y el recorrido
    de sus iconos por el resto de la pagina.
@@ -200,9 +200,9 @@ export function createHomeJourney({
       ? createRingGlow({ canvas: glowCanvas, stage, footer: promises, texts, nodes, links: LINKS, still })
       : null;
 
-  const silkCanvas = one<HTMLCanvasElement>('[data-rings-silk]');
-  const silk = silkCanvas && promises ? createRingSilk(silkCanvas, nodes.length, still) : null;
-  if (silk) cleanups.push(silk.destroy);
+  const galaxyCanvas = one<HTMLCanvasElement>('[data-rings-galaxy]');
+  const galaxy = galaxyCanvas && promises ? createRingGalaxy(galaxyCanvas, still) : null;
+  if (galaxy) cleanups.push(galaxy.destroy);
 
   /* ----- Medidas ----- */
   let width = 1;
@@ -220,7 +220,7 @@ export function createHomeJourney({
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     glow?.measure();
-    silk?.measure();
+    galaxy?.measure();
   };
 
   /* ----- Estado de los anillos ----- */
@@ -777,7 +777,6 @@ export function createHomeJourney({
         if (arrives && !still && descent < 0.02) {
           const reached = p === active ? q : p;
           glow?.touch(reached, focused >= 0);
-          silk?.touch(reached);
           nodes[reached].size *= 1.07;
         }
         state.pulse = pulse;
@@ -979,14 +978,12 @@ export function createHomeJourney({
     drawRings(box, dt);
     glow?.paint();
     if (promises) {
-      silk?.paint({
+      galaxy?.paint({
         stage: box,
         /* En celular los anillos van debajo del texto: el color empieza en el bloque. */
         top: (stage.parentElement ?? stage).getBoundingClientRect().top,
         bottom: promises.getBoundingClientRect().top,
         texts,
-        points: nodes.map((node) => (node.travelling && node.home ? node.home : [node.x, node.y])),
-        spin,
         dt,
       });
     }

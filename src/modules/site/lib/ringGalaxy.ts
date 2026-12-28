@@ -1,43 +1,35 @@
 import { isNarrow } from './math';
 
-/* El fondo de la portada: pliegues de color claro que rodean el titular y giran
-   con el anillo de dentro. Cuando una conexion llega a un icono, el pliegue se
-   aviva a su alrededor.
+/* El fondo de la portada: polvo de galaxia de color claro que gira alrededor del
+   titular, con hebras finas a lo largo de la espiral y pequeños puntos de luz.
 
    El color se apaga poco a poco hacia el titular —en ovalo, para que no se note
    un recuadro—, bajo la cabecera y sobre la fila de mensajes. Se dibuja con WebGL
    porque cada punto depende de varias capas de ruido; sin WebGL la portada queda
    en blanco y todo lo demas funciona igual. */
 
-type Point = [number, number];
-
-export interface SilkFrame {
+export interface GalaxyFrame {
   stage: DOMRect;
   /** Donde empieza y donde termina el color, en la ventana. */
   top: number;
   bottom: number;
   texts: HTMLElement[];
-  /** La posicion de cada icono en su anillo. */
-  points: Point[];
-  spin: number;
   dt: number;
 }
 
-export interface RingSilk {
+export interface RingGalaxy {
   measure: () => void;
-  touch: (index: number) => void;
-  paint: (frame: SilkFrame) => void;
+  paint: (frame: GalaxyFrame) => void;
   destroy: () => void;
 }
 
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 
 /* Los tonos se mezclan en OKLab: en sRGB, el azul y el verde pasan por gris. */
-const fragment = (count: number) => `
+const FRAGMENT = `
 precision highp float;
 uniform vec2 size;
-uniform float time, spin, narrow;
-uniform vec3 nodes[${count}]; /* x, y, pulso */
+uniform float time, narrow;
 uniform vec4 ring;   /* centro y radios */
 uniform vec4 title;  /* caja del titular, el texto y los botones */
 uniform vec2 limits; /* arriba y abajo */
@@ -46,6 +38,7 @@ const vec3 BLUE = vec3(0.8761, -0.0411, -0.0436); /* #addff5 */
 const vec3 GREEN = vec3(0.8906, -0.0618, 0.0103); /* #b2e9d5 */
 const vec3 NAVY = vec3(0.8636, -0.0074, -0.0542); /* #bfd3f7 */
 const vec3 WHITE = vec3(1., 0., 0.);
+const vec3 STAR = vec3(.70, -.06, -.085);
 
 vec3 toRgb(vec3 c) {
   float l = c.x + .3963377774 * c.y + .2158037573 * c.z;
@@ -70,57 +63,64 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-float cloud(vec2 p) { return .65 * noise(p) + .35 * noise(mat2(.8, .6, -.6, .8) * p * 1.9 + 11.); }
+mat2 turn(float a) { return mat2(cos(a), -sin(a), sin(a), cos(a)); }
+
+/* Dos mallas de puntos que giran a distinto ritmo; cada uno titila por su cuenta. */
+float stars(vec2 p) {
+  float light = 0.;
+  for (int i = 0; i < 2; i++) {
+    float layer = float(i), size = mix(58., 34., layer);
+    vec2 grid = turn(time * (.03 + .012 * layer)) * p / size, cell = floor(grid);
+    float a = hash(cell + layer * 31.), b = hash(cell + 7.7 + layer * 9.);
+    vec2 o = (fract(grid) - .5 - (vec2(a, b) - .5) * .7) * size;
+    float radius = mix(.9, 1.7, hash(cell + 3.1));
+    light += step(.5, hash(cell + 19.)) * exp(-dot(o, o) / (radius * radius))
+           * (.55 + .45 * sin(time * (.6 + a) + b * 6.28));
+  }
+  return clamp(light, 0., 1.);
+}
 
 float awayFromTitle(vec2 p) {
   vec2 q = abs(p - (title.xy + title.zw) * .5) / ((title.zw - title.xy) * .5 * vec2(1.06, 1.12));
   float r = pow(pow(q.x, 2.4) + pow(q.y, 2.4), 1. / 2.4);
-  return ease((r - .9) / mix(1.55, .75, narrow));
+  return ease((r - .9) / mix(1.05, .6, narrow));
 }
 
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
   /* Los bordes de arriba y abajo ondulan: rectos se leian como una franja. */
   float wave = (noise(vec2(p.x * .0022, time * .06)) - .5) * mix(110., 40., narrow);
-  float edges = ease((p.y - limits.x + 6.) / (mix(215., 110., narrow) + wave))
-              * ease((limits.y + 2. - p.y) / (mix(215., 120., narrow) - wave));
+  float edges = ease((p.y - limits.x + 6.) / (mix(150., 90., narrow) + wave))
+              * ease((limits.y + 2. - p.y) / (mix(150., 100., narrow) - wave));
   vec3 color = WHITE;
   if (edges > .001) {
-    float scale = mix(1., .6, narrow);
-    vec2 u = p * .0024 / scale;
-    vec2 near = p + (vec2(noise(u + vec2(time * .05, 3.)), noise(u + vec2(8., -time * .045))) - .5) * 150. * scale;
-
     vec2 v = (p - ring.xy) / ring.zw;
-    float turn = spin + .9 * (1. - length(v));
-    vec2 k = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * v;
-    float a = cloud(k * mix(.95, .6, narrow) + vec2(time * .03, 5.));
-    float b = cloud(k * mix(.8, .5, narrow) + 1.7 * a + vec2(9., -time * .035));
-    float fold = .5 + .5 * sin(6.2832 * (b * 1.35 + a * .5));
-    fold = fold * fold * (3. - 2. * fold);
+    float r = length(v) + .001, depth = log(r);
+    vec2 arm = turn(time * .1 - 1.5 * depth + .18 * (noise(v * .9 + time * .02) - .5)) * v / r;
 
-    /* La cantidad de color es casi fija: los pliegues se leen sobre todo por el
-       cambio de tono. Cuando dependian de la intensidad, el fondo iba de palido a
-       fuerte segun el momento. */
-    vec3 tone = mix(BLUE, GREEN, smoothstep(.25, .75, cloud(k * .8 + 17.) + (fold - .5) * .3));
-    tone = mix(tone, NAVY, smoothstep(.52, .82, cloud(k * .95 + 31.)));
-    float pulse = 0.;
-    for (int i = 0; i < ${count}; i++) {
-      vec2 o = (near - nodes[i].xy) / scale;
-      pulse += nodes[i].z * exp(-dot(o, o) / 26000.);
-    }
-    color = mix(WHITE, tone, clamp(.72 + .26 * fold + .1 * pulse, 0., 1.) * edges * awayFromTitle(p));
+    /* Solo hebras finas: las anchas se leian como pliegues. */
+    float threads = .4 * noise(arm * 24. + vec2(depth * 1.6, time * .04))
+                  + .35 * noise(arm * 48. + vec2(depth * 2., -time * .05))
+                  + .25 * noise(arm * 86. + vec2(depth * 2.4, time * .05));
+
+    float side = .5 + .5 * dot(arm, vec2(.8415, .5403));
+    vec3 tone = mix(NAVY, BLUE, smoothstep(0., .6, side));
+    tone = mix(tone, GREEN, smoothstep(.45, 1., side) * .7);
+    float fade = edges * awayFromTitle(p);
+    color = mix(WHITE, tone, clamp(.56 + .62 * (threads - .5), 0., 1.) * fade);
+    color = mix(color, STAR, stars(p - ring.xy) * fade * .55);
   }
   /* Trama minima: sin ella un degradado tan claro muestra escalones. */
   float dither = (hash(gl_FragCoord.xy + .37) + hash(gl_FragCoord.yx + 7.13) - 1.) / 255.;
   gl_FragColor = vec4(toRgb(color) + dither, 1.);
 }`;
 
-export function createRingSilk(canvas: HTMLCanvasElement, count: number, still: boolean): RingSilk | null {
+export function createRingGalaxy(canvas: HTMLCanvasElement, still: boolean): RingGalaxy | null {
   const context = canvas.getContext('webgl', { antialias: false });
   if (!context) return null;
   const gl = context;
 
-  const shaders = ([[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(count)]] as const).map(
+  const shaders = ([[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const).map(
     ([type, source]) => {
       const shader = gl.createShader(type);
       if (shader) {
@@ -149,18 +149,13 @@ export function createRingSilk(canvas: HTMLCanvasElement, count: number, still: 
   const uniforms = {
     size: at('size'),
     time: at('time'),
-    spin: at('spin'),
     narrow: at('narrow'),
-    nodes: at('nodes'),
     ring: at('ring'),
     title: at('title'),
     limits: at('limits'),
   };
 
-  const goals = new Float32Array(count);
-  const pulses = new Float32Array(count);
-  const data = new Float32Array(count * 3);
-  /* No arranca en cero para que el primer cuadro ya tenga pliegues formados. */
+  /* No arranca en cero para que el primer cuadro ya tenga la espiral formada. */
   let time = 20;
   let blank = true;
 
@@ -170,7 +165,7 @@ export function createRingSilk(canvas: HTMLCanvasElement, count: number, still: 
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
 
-  const paint = ({ stage, top, bottom, texts, points, spin, dt }: SilkFrame) => {
+  const paint = ({ stage, top, bottom, texts, dt }: GalaxyFrame) => {
     if (bottom < 0) {
       if (!blank) gl.clear(gl.COLOR_BUFFER_BIT);
       blank = true;
@@ -178,18 +173,11 @@ export function createRingSilk(canvas: HTMLCanvasElement, count: number, still: 
     }
     blank = false;
     if (!still) time += dt;
-    points.forEach(([x, y], index) => {
-      goals[index] *= Math.exp(-dt * 1.1);
-      pulses[index] += (goals[index] - pulses[index]) * Math.min(1, dt * 3);
-      data.set([x, y, pulses[index]], index * 3);
-    });
     const rects = texts.map((text) => text.getBoundingClientRect());
 
     gl.uniform2f(uniforms.size, canvas.width, canvas.height);
     gl.uniform1f(uniforms.time, time);
-    gl.uniform1f(uniforms.spin, spin);
     gl.uniform1f(uniforms.narrow, isNarrow() ? 1 : 0);
-    gl.uniform3fv(uniforms.nodes, data);
     gl.uniform4f(
       uniforms.ring,
       stage.left + stage.width / 2,
@@ -211,9 +199,6 @@ export function createRingSilk(canvas: HTMLCanvasElement, count: number, still: 
   return {
     measure,
     paint,
-    touch: (index) => {
-      goals[index] = 1;
-    },
     destroy: () => {
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
