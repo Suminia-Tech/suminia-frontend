@@ -787,6 +787,7 @@ body.site-dark {
 }
 
 /* ----- Aviso de cookies y contacto ----- */
+/* Azul noche: en blanco se perdia sobre la portada, que tambien es clara. */
 .cookie-bar.site-ui {
   position: fixed;
   z-index: 70;
@@ -798,22 +799,42 @@ body.site-dark {
   width: min(1180px, 100% - 40px);
   padding: 20px 22px 20px 32px;
   border-radius: var(--radius-large);
-  background: #fff;
-  box-shadow:
-    0 0 0 1px #dde6ed,
-    0 30px 70px -20px rgba(8, 37, 68, 0.45);
+  background: #0b2342;
+  box-shadow: 0 18px 40px -16px rgba(8, 37, 68, 0.38);
+  color: #fff;
   translate: -50% 0;
   animation: cookie-bar-in 0.7s var(--out);
 
   p {
     flex: 1;
     max-width: 66ch;
+    color: inherit;
     line-height: 1.5;
   }
   a {
-    color: #056487;
+    color: #cfeaf6;
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  /* Rechazar y aceptar se ven iguales: ninguno empuja a elegirlo. */
+  .site-btn {
+    border-color: #fff;
+    background: #fff;
+    color: #0b2342;
+
+    &:hover {
+      border-color: #d6ecf6;
+      background: #d6ecf6;
+    }
+    &.is-plain {
+      border-color: transparent;
+      background: none;
+      color: #cfeaf6;
+    }
+  }
+  a:focus-visible,
+  .site-btn:focus-visible {
+    outline-color: #8fd8f2;
   }
 
   @media (max-width: 1100px) {

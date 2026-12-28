@@ -42,12 +42,6 @@ interface Wave {
   passedOn: boolean;
 }
 
-interface Bloom {
-  index: number;
-  age: number;
-  at: Point;
-}
-
 interface Trace {
   wave: Wave;
   points: Point[];
@@ -63,15 +57,12 @@ export interface RingGlow {
 }
 
 const EDGE_COLOR = ['64,178,226', '70,194,150', '116,146,222'] as const;
-const BLOOM_COLOR = ['33,158,219', '26,184,133', '51,92,199'] as const;
 
 const SCALE = 0.5;
 const SEGMENTS = 30;
 const STOPS = 14;
 const TRAVEL = 2.8;
 const WAVE_LIFE = 5.6;
-const BLOOM_LIFE = 3.6;
-const MAX_BLOOMS = 12;
 /* Pausa entre olas: si cada toque soltara la suya, el fondo no descansaria. Al
    señalar un icono se atiende antes. */
 const PAUSE = 4.6;
@@ -149,7 +140,6 @@ export function createRingGlow({
   const ctx = context;
 
   const waves: Wave[] = [];
-  const blooms: Bloom[] = [];
   let traces: Trace[] = [];
   let sinceWave = Infinity;
   let width = 1;
@@ -173,14 +163,7 @@ export function createRingGlow({
     if (exits.length) waves.push({ origin, visited, strength, exits, age, passedOn: false });
   };
 
-  const bloom = (index: number, age = 0) => {
-    if (blooms.some((item) => item.index === index && item.age < 0.7)) return;
-    if (blooms.length >= MAX_BLOOMS) blooms.shift();
-    blooms.push({ index, age, at: [nodes[index].x, nodes[index].y] });
-  };
-
   const touch = (index: number, pointed: boolean) => {
-    bloom(index);
     if (sinceWave < (pointed ? PAUSE_POINTED : PAUSE)) return;
     sinceWave = 0;
     spread(index, new Set(), 1);
@@ -190,22 +173,14 @@ export function createRingGlow({
   if (still) {
     spread(5, new Set(), 1, 2.4);
     spread(10, new Set(), 1, 2.4);
-    [5, 6, 2, 10, 13].forEach((index) => bloom(index, 0.9));
   }
 
   const step: RingGlow['step'] = (dt, linkPoint) => {
     if (!still) {
       sinceWave += dt;
       for (const wave of waves) wave.age += dt;
-      for (const item of blooms) item.age += dt;
       for (let i = waves.length; i--; ) if (waves[i].age > WAVE_LIFE) waves.splice(i, 1);
-      while (blooms.length && blooms[0].age > BLOOM_LIFE) blooms.shift();
     }
-    for (const item of blooms) {
-      const node = nodes[item.index];
-      if (!node.travelling) item.at = [node.x, node.y];
-    }
-
     traces = [];
     for (const wave of [...waves]) {
       const from = nodes[wave.origin];
@@ -269,33 +244,6 @@ export function createRingGlow({
     target.restore();
   };
 
-  /* El color que se abre alrededor del icono tocado. Son tres manchas que se
-     separan al crecer, para que no se lea un circulo. */
-  const drawBlooms = (narrow: boolean) => {
-    for (const { index, age, at } of blooms) {
-      const open = 1 - Math.exp(-age * 1.15);
-      const radius = (26 + 46 * open) * (narrow ? 0.62 : 1) * 1.9;
-      const level =
-        smooth(age / 0.7) * Math.max(0, 1 - age / BLOOM_LIFE) ** 1.5 * lerp(1.25, 0.95, open);
-      const alpha = 0.2 * level;
-      if (alpha < 0.004) continue;
-      const color = BLOOM_COLOR[nodes[index].kind];
-      for (let i = 0; i < 3; i++) {
-        const angle = index * 1.7 + i * 2.1 + age * 0.12;
-        const x = at[0] + Math.cos(angle) * radius * 0.2 * open;
-        const y = at[1] + Math.sin(angle) * radius * 0.2 * open;
-        const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-        for (let stop = 0; stop <= 8; stop++) {
-          const u = stop / 8;
-          const falloff = Math.exp(-4.1 * u * u) * (1 - u * u);
-          gradient.addColorStop(u, `rgba(${color},${(alpha * falloff).toFixed(3)})`);
-        }
-        ctx.fillStyle = gradient;
-        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-      }
-    }
-  };
-
   /* Bajo la cabecera y sobre la fila de mensajes el color tambien se apaga en
      rampa: las dos quedan sobre blanco. */
   const fadeEdge = (solid: number, clear: number) => {
@@ -309,7 +257,7 @@ export function createRingGlow({
 
   const paint = () => {
     const bottom = footer.getBoundingClientRect().top;
-    const empty = bottom < 0 || (!traces.length && !blooms.length);
+    const empty = bottom < 0 || !traces.length;
     if (empty && blank) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -320,7 +268,6 @@ export function createRingGlow({
     const top = stage.getBoundingClientRect().top;
     const spreadWidth = (age: number) =>
       lerp(40, 70, smooth((age / WAVE_LIFE) * 1.2)) * (narrow ? 0.62 : 1);
-    drawBlooms(narrow);
     strokeTraces(ctx, spreadWidth, narrow ? 0.675 : 0.9, 0.65);
     clearBehindTitle(ctx, texts, narrow ? 1.35 : 2.1);
     ctx.globalCompositeOperation = 'destination-out';

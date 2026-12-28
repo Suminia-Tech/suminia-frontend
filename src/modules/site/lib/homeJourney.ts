@@ -3,6 +3,7 @@ import { SITE_ICONS, type SiteIconName } from '@/shared/lib/siteIcons';
 
 import { approach, clamp, isNarrow, lerp, smooth } from './math';
 import { clearBehindTitle, createRingGlow } from './ringGlow';
+import { createRingSilk } from './ringSilk';
 
 /* El movimiento de la portada: los anillos que rodean el titular y el recorrido
    de sus iconos por el resto de la pagina.
@@ -91,7 +92,8 @@ const INK = ['#077fad', '#0a7358', '#0d2e5c'] as const;
    toma el color pleno. */
 const VEIL = ['#d6ecf6', '#d6ece3', '#dbe4ef'] as const;
 const EDGE = ['#94c6db', '#98cab9', '#a3b4cb'] as const;
-const LINK_COLOR = '#a9cbdb';
+const LINK_COLOR = '#6fa9c4';
+const RING_COLOR = '#7db3cc';
 
 /* Los anillos no son elipses exactas: con hombros mas llenos rodean el texto sin
    alejarse de el mas de la cuenta. */
@@ -198,6 +200,10 @@ export function createHomeJourney({
       ? createRingGlow({ canvas: glowCanvas, stage, footer: promises, texts, nodes, links: LINKS, still })
       : null;
 
+  const silkCanvas = one<HTMLCanvasElement>('[data-rings-silk]');
+  const silk = silkCanvas && promises ? createRingSilk(silkCanvas, nodes.length, still) : null;
+  if (silk) cleanups.push(silk.destroy);
+
   /* ----- Medidas ----- */
   let width = 1;
   let height = 1;
@@ -214,6 +220,7 @@ export function createHomeJourney({
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     glow?.measure();
+    silk?.measure();
   };
 
   /* ----- Estado de los anillos ----- */
@@ -751,7 +758,7 @@ export function createHomeJourney({
       const state = linkState[index];
       const fade = Math.min(a.linkFade, b.linkFade);
       drawLink([a.x, a.y], [b.x, b.y], center, {
-        opacity: 0.28 * enter * Math.min(a.opacity, b.opacity) * fade,
+        opacity: 0.34 * enter * Math.min(a.opacity, b.opacity) * fade,
         line: 1.2,
         color: LINK_COLOR,
       });
@@ -770,6 +777,7 @@ export function createHomeJourney({
         if (arrives && !still && descent < 0.02) {
           const reached = p === active ? q : p;
           glow?.touch(reached, focused >= 0);
+          silk?.touch(reached);
           nodes[reached].size *= 1.07;
         }
         state.pulse = pulse;
@@ -801,9 +809,9 @@ export function createHomeJourney({
     /* Los anillos van despues y por debajo: ya rodean el titular sin tocarlo, y no
        deben desvanecerse con las aristas. */
     ctx.globalCompositeOperation = 'destination-over';
-    ctx.globalAlpha = 0.55 * enter;
+    ctx.globalAlpha = 0.6 * enter;
     ctx.lineWidth = 1.3;
-    ctx.strokeStyle = LINK_COLOR;
+    ctx.strokeStyle = RING_COLOR;
     for (const [rx, ry] of ringRadii(box)) {
       ctx.beginPath();
       for (let i = 0; i <= 120; i++) {
@@ -898,7 +906,7 @@ export function createHomeJourney({
       ctx.globalCompositeOperation = 'destination-out';
       ctx.strokeText(node.label, ...at);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = isFocused ? '#0b2342' : '#52677c';
+      ctx.fillStyle = isFocused ? '#0b2342' : '#3b5269';
       ctx.fillText(node.label, ...at);
     }
     ctx.globalAlpha = 1;
@@ -970,6 +978,18 @@ export function createHomeJourney({
     first = false;
     drawRings(box, dt);
     glow?.paint();
+    if (promises) {
+      silk?.paint({
+        stage: box,
+        /* En celular los anillos van debajo del texto: el color empieza en el bloque. */
+        top: (stage.parentElement ?? stage).getBoundingClientRect().top,
+        bottom: promises.getBoundingClientRect().top,
+        texts,
+        points: nodes.map((node) => (node.travelling && node.home ? node.home : [node.x, node.y])),
+        spin,
+        dt,
+      });
+    }
     if (!still) stepHops(dt);
     for (const node of nodes) {
       if (node.opacity <= 0.02 || node.size <= 3 || node.travelling) continue;
