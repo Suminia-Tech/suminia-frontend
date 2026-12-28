@@ -37,7 +37,7 @@ export const BuyersPage = ({ products }: { products: ReactNode }) => {
             Crea tu cuenta, completa la verificación y consulta precios y condiciones de todo el catálogo.
           </p>
           <div className='site-actions'>
-            <Link className='site-btn' href={guide.href}>
+            <Link className='site-btn' href={guide.href} scroll={false}>
               {guide.action} <SiteIcon name='arrow' />
             </Link>
             <Link className='site-btn is-secondary' href={SITE_PATHS.catalog}>

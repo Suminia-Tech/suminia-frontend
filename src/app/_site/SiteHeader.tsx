@@ -157,7 +157,7 @@ export const SiteHeader = () => {
           </Link>
         ))}
         {!isAuthenticated && !waiting && (
-          <Link className='site-btn site-nav-signup' href={SITE_PATHS.register} onClick={closeMenu}>
+          <Link className='site-btn site-nav-signup' href={SITE_PATHS.register} scroll={false} onClick={closeMenu}>
             Crear cuenta
           </Link>
         )}

@@ -27,7 +27,7 @@ export const SuppliersPage = () => {
               Cuatro pasos para ofrecer tus productos a instituciones y profesionales de la salud.
             </p>
             <div className='site-actions'>
-              <Link className='site-btn' href={guide.href}>
+              <Link className='site-btn' href={guide.href} scroll={false}>
                 {guide.action} <SiteIcon name='arrow' />
               </Link>
               <Link className='site-btn is-secondary' href={SITE_PATHS.howItWorks}>

@@ -227,7 +227,7 @@ export const CartScreen = ({
     return (
       <div className='alert alert-secondary'>
         El carrito es para empresas registradas y aprobadas.{' '}
-        <Link href='/register'>Registra la tuya</Link> para comprar en Suminia.
+        <Link href='/register' scroll={false}>Registra la tuya</Link> para comprar en Suminia.
       </div>
     );
   }

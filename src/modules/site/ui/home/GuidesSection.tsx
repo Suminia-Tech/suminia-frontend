@@ -34,7 +34,7 @@ export const GuidesSection = () => {
         <div aria-live='polite'>
           {/* La key vuelve a empezar el recorrido al cambiar de guia. */}
           <GuideSteps key={audience} steps={guide.steps} />
-          <Link className='site-btn' href={guide.href}>
+          <Link className='site-btn' href={guide.href} scroll={false}>
             {guide.action} <SiteIcon name='arrow' />
           </Link>
         </div>

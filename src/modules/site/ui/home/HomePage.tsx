@@ -166,7 +166,7 @@ export const HomePage = ({ renderCategories, renderProducts, news }: HomePagePro
         <div>
           <h2>Haz que más compradores encuentren tus productos</h2>
           <p>Presenta tu portafolio a instituciones y profesionales de la salud.</p>
-          <Link className='site-btn' href={GUIDES.supplier.href}>
+          <Link className='site-btn' href={GUIDES.supplier.href} scroll={false}>
             Quiero ser proveedor <SiteIcon name='arrow' />
           </Link>
         </div>

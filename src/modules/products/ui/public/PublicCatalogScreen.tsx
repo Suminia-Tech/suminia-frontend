@@ -272,7 +272,7 @@ export const PublicCatalogScreen = ({
             <Lock size={15} />
             <span>
               Los precios son visibles para empresas registradas y aprobadas.{' '}
-              <Link href='/register'>Registra la tuya</Link> para verlos.
+              <Link href='/register' scroll={false}>Registra la tuya</Link> para verlos.
             </span>
           </div>
         )}

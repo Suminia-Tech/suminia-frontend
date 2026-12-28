@@ -23,6 +23,8 @@ export const SITE_SOCIAL: readonly {
   { icon: 'facebook', label: 'Facebook', url: '' },
 ];
 
+/* `register` se abre como ventana encima de la pagina actual: sus enlaces llevan
+   `scroll={false}`, o Next desplaza la pagina hasta donde se monta la ventana. */
 export const SITE_PATHS = {
   catalog: '/catalog',
   buyers: '/for-buyers',

@@ -35,7 +35,7 @@ export const AccountMenu = () => {
         <button type='button' className='site-link site-login' onClick={() => dispatch(OPENLOGINMODAL())}>
           Iniciar sesión
         </button>
-        <Link className='site-btn site-signup' href={SITE_PATHS.register}>
+        <Link className='site-btn site-signup' href={SITE_PATHS.register} scroll={false}>
           Crear cuenta
         </Link>
       </>

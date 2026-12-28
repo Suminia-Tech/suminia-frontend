@@ -62,7 +62,7 @@ const SiteFooter = () => {
               <ul>
                 {column.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href}>{link.label}</Link>
+                    <Link href={link.href} scroll={link.href !== SITE_PATHS.register}>{link.label}</Link>
                   </li>
                 ))}
               </ul>

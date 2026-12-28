@@ -481,6 +481,7 @@ export const PublicProductScreen = ({
                     </p>
                     <Link
                       href='/register'
+                      scroll={false}
                       className='btn btn-primary btn-sm'
                     >
                       Registrar mi empresa

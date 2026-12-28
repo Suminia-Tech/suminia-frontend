@@ -55,7 +55,7 @@ export const CoverageMap = () => {
               <p>{message.text}</p>
               {message.action && (
                 <div className='site-actions'>
-                  <Link className='site-btn is-light' href={SITE_PATHS.registerSupplier}>
+                  <Link className='site-btn is-light' href={SITE_PATHS.registerSupplier} scroll={false}>
                     Quiero ser proveedor
                   </Link>
                 </div>
